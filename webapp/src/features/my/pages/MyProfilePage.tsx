@@ -18,9 +18,11 @@ import { Alert, Box, Typography } from "@wso2/oxygen-ui";
 import { useState } from "react";
 import ProfileHero from "../components/ProfileHero";
 import GeneralInfo from "../components/GeneralInfo";
+import ResignationDetails from "../components/ResignationDetails";
 import PersonalInfo from "../components/PersonalInfo";
 import EmergencyContacts from "../components/EmergencyContacts";
 import ConnectedServices from "../components/ConnectedServices";
+import EmployeeHistory from "../history/EmployeeHistory";
 import SectionHeader from "../../people-ops/components/SectionHeader";
 import { isPeopleBackendConfigured, useMeProfile, useMePersonalInfo } from "../api/useMeProfile";
 import CollapsibleSection from "../components/CollapsibleSection";
@@ -74,6 +76,9 @@ export default function MyProfilePage() {
       <SectionHeader>General information</SectionHeader>
       <GeneralInfo employee={employee} isLoading={isLoading} />
 
+      {/* Renders nothing unless the employee is leaving or has left. */}
+      <ResignationDetails employee={employee} />
+
       <CollapsibleSection
         title="Personal information"
         rememberAs="me-personal"
@@ -119,6 +124,12 @@ export default function MyProfilePage() {
             isLoading={personal.isPending}
           />
         )}
+      </CollapsibleSection>
+
+      {/* Mounted only once opened, so the timeline is fetched on demand — the
+          request people-app makes when its History accordion first expands. */}
+      <CollapsibleSection title="History" rememberAs="me-history">
+        <EmployeeHistory employeeId={userInfo?.employeeId ?? employee?.employeeId} />
       </CollapsibleSection>
 
       {/* Main dropped the dead scroll-anchor ids from these headers; the rail

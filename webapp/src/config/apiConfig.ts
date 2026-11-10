@@ -55,6 +55,13 @@ export const peopleServiceUrls = {
   // callers can only fetch their own (backend enforces isSelf check).
   employeeQrCode: (employeeId: string) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/qr-code`,
+  // GET. The employment history timeline: every employment period of the
+  // person behind this id (a rehire has several), the field-level changes
+  // from the audit trail, and approved promotions from HRIS. Self gets a
+  // reduced projection — no actionBy, no system rows; admins and a lead
+  // reading their own report get both.
+  employeeHistory: (employeeId: string) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/history`,
 
   // POST, but a READ — filters/sort/pagination are too large for a query
   // string. Consumed with useQuery and the payload in the query key, per the

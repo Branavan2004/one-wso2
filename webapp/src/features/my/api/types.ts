@@ -422,3 +422,59 @@ export interface ReportingLine {
    */
   through: { employeeId: string; firstName: string; lastName: string } | null;
 }
+
+// GET /employees/{id}/history — mirrors people-app's
+// src/slices/employeeSlice/employeeHistory.ts.
+
+/**
+ * One field-level change from the audit trail. `actionBy` is absent rather than
+ * null when the backend strips it, which it does for a self-view.
+ */
+export interface HistoryEvent {
+  employeePkId: number;
+  /** The raw audit column name, e.g. "designation_id". */
+  field: string;
+  /** Which audit table the change came from — this, not the field name, decides its category. */
+  sourceTable: string;
+  previousValue: string | null;
+  currentValue: string | null;
+  /** A raw SQL timestamp ("2026-03-01 10:15:00") or date. */
+  occurredOn: string;
+  actionBy?: string;
+  isSystem: boolean;
+}
+
+export interface PromotionRecord {
+  /** Often null in HRIS for approved promotions in ended cycles — never order by it. */
+  promotedDate: string | null;
+  /** When the request was raised. Always set, and always inside its employment period. */
+  createdOn: string;
+  currentJobBand: string;
+  nextJobBand: string;
+  jobRole: string | null;
+  promotionType: string;
+  cycleName: string;
+  businessUnit: string;
+  department: string | null;
+  team: string | null;
+  subTeam: string | null;
+}
+
+export interface EmploymentPeriod {
+  id: number;
+  employeeId: string | null;
+  employmentType: string;
+  startDate: string;
+  endDate: string | null;
+  workEmail: string;
+  /** The employee id of the period this one relocated from, when it did. */
+  continuousServiceRecord: string | null;
+  promotions: PromotionRecord[];
+}
+
+export interface EmployeeHistoryResponse {
+  periods: EmploymentPeriod[];
+  events: HistoryEvent[];
+  /** HRIS could not be reached; the rest of the timeline is still complete. */
+  promotionsUnavailable: boolean;
+}
