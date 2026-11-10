@@ -110,7 +110,7 @@ export default function PersonalInfo({
 
   const p = personalInfo;
   const isDirty = !stateEqual(form, initial);
-  const validation = validate(form);
+  const validation = validate(form, initial);
   const hasValidationError = Object.values(validation).some(Boolean);
   const canSave = editing && isDirty && !hasValidationError && !mutation.isPending && Boolean(employeeId);
 
@@ -241,8 +241,16 @@ function stateEqual(a: FormState, b: FormState): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-// Only send fields that actually changed. Cleared values → null so the
-// backend nullable column takes the update; unchanged values are omitted.
+// Only send fields that actually changed; unchanged values are omitted.
+//
+// A cleared value goes as "", not null. The backend treats a field it is sent
+// as null the same as one it is not sent — it leaves the column alone — and
+// only "" sets it to NULL (updateEmployeePersonalInfo in people-app's
+// db_queries.bal). Sending null showed "Personal information updated" while
+// nothing had been cleared.
+//
+// Email, phone and resident number can't reach here empty once they were
+// saved: validate() stops that, because the backend refuses "" for them.
 function buildPatch(initial: FormState, current: FormState): UpdatePersonalInfoPayload {
   const patch: UpdatePersonalInfoPayload = {};
   const keys: EditableKey[] = [
@@ -260,7 +268,7 @@ function buildPatch(initial: FormState, current: FormState): UpdatePersonalInfoP
     const before = (initial[key] ?? "").trim();
     const after = (current[key] ?? "").trim();
     if (before === after) continue;
-    patch[key] = after === "" ? null : after;
+    patch[key] = after;
   }
   return patch;
 }
@@ -287,8 +295,19 @@ const MAX_LENGTHS: Partial<Record<EditableKey, { label: string; max: number }>> 
 
 type ValidationErrors = Partial<Record<EditableKey, string>>;
 
-function validate(f: FormState): ValidationErrors {
+// The backend checks these three against a pattern that "" fails, so it
+// refuses to empty them: once saved, one can be replaced but not removed.
+const NOT_REMOVABLE: Partial<Record<EditableKey, string>> = {
+  personalEmail: "Personal email",
+  personalPhone: "Personal phone",
+  residentNumber: "Resident number",
+};
+
+function validate(f: FormState, saved: FormState): ValidationErrors {
   const errors: ValidationErrors = {};
+  for (const [key, label] of Object.entries(NOT_REMOVABLE) as [EditableKey, string][]) {
+    if (saved[key].trim() && !f[key].trim()) errors[key] = `${label} can't be removed, only changed`;
+  }
   for (const [key, limit] of Object.entries(MAX_LENGTHS) as [EditableKey, { label: string; max: number }][]) {
     if (f[key].trim().length > limit.max) errors[key] = `${limit.label} must be at most ${limit.max} characters`;
   }

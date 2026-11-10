@@ -305,16 +305,19 @@ export interface CreateBankAccountRequestResponse {
 // database:UpdateEmployeePersonalInfoPayload — every field is optional and
 // nullable. Non-admin callers can only update the contact/address block and
 // emergencyContacts (name/dob/gender/nationality etc. are 403 for self-edit).
+// A field left out is left alone, and so is one sent as null — the backend
+// only clears a column when it is sent "". So no null here: a cleared field
+// is sent as "".
 export interface UpdatePersonalInfoPayload {
-  personalEmail?: string | null;
-  personalPhone?: string | null;
-  residentNumber?: string | null;
-  addressLine1?: string | null;
-  addressLine2?: string | null;
-  city?: string | null;
-  stateOrProvince?: string | null;
-  postalCode?: string | null;
-  country?: string | null;
+  personalEmail?: string;
+  personalPhone?: string;
+  residentNumber?: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  stateOrProvince?: string;
+  postalCode?: string;
+  country?: string;
   // Backend replaces the whole array atomically — always send the full
   // desired end-state, not a diff.
   emergencyContacts?: EmergencyContact[];

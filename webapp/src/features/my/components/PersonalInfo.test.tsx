@@ -154,6 +154,34 @@ describe("PersonalInfo", () => {
     });
   });
 
+  // The backend refuses "" for these three — each has a pattern an empty
+  // value fails — so once one is saved it can be changed but not removed.
+  describe.each([
+    { field: "Personal email", key: "personalEmail", saved: "jane@gmail.com" },
+    { field: "Personal phone", key: "personalPhone", saved: "0771234567" },
+    { field: "Resident number", key: "residentNumber", saved: "0112345678" },
+  ] as const)("$field", ({ field, key, saved }) => {
+    it("can't be emptied once saved, and says so", async () => {
+      render(card({ ...info("Colombo"), [key]: saved }));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+      await userEvent.clear(screen.getByRole("textbox", { name: field }));
+
+      expect(screen.getByText(`${field} can't be removed, only changed`)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+
+    it("may stay empty when there was nothing saved", async () => {
+      render(card(info("Colombo")));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const input = screen.getByRole("textbox", { name: field });
+      await userEvent.type(input, "1");
+      await userEvent.clear(input);
+
+      expect(screen.queryByText(`${field} can't be removed, only changed`)).not.toBeInTheDocument();
+    });
+  });
+
   // The backend's PHONE_PATTERN, which people-app also checks: digits,
   // spaces and + - ( ), with at least one digit. Nothing about length or
   // what it starts with.
@@ -207,6 +235,19 @@ describe("PersonalInfo", () => {
 
       expect(mutate).toHaveBeenCalledTimes(1);
       expect(mutate.mock.calls[0][0]).toEqual({ city: "Galle" });
+    });
+
+    // The backend leaves a field alone when it is sent null, and clears it
+    // when sent "" — so a cleared field has to go as "".
+    it("really clears an address field that is emptied", async () => {
+      render(card(info("Colombo")));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      await userEvent.clear(screen.getByRole("textbox", { name: "City" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(mutate.mock.calls[0][0]).toEqual({ city: "" });
     });
 
     it("saves nothing when the confirmation is cancelled, and keeps the edit", async () => {
