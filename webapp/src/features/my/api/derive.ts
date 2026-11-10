@@ -68,16 +68,20 @@ function parseDateOnly(v: string | null | undefined): { y: number; m: number; d:
   return { y, m: m - 1, d }; // m is 0-indexed to match Date.getMonth()
 }
 
-// "5y 4m" style — same shape people-app renders for length of service.
-// `now` is a param so tests can fix "today"; it falls back to the real one.
+// "5 years 4 months" — people-app's calculateServiceLength and
+// formatServiceLength (src/utils/utils.ts), so both apps report the same
+// figure. `now` is a param so tests can fix "today"; it falls back to the
+// real one.
 //
 // Service stops on the employee's last day. Without `endDate` a leaver's
 // tenure keeps growing after they have gone, so the same finished employment
 // reports a different figure every time the page is opened — someone who left
-// in 2019 reading as "8y 1m" in 2026.
+// in 2019 reading as eight years in 2026.
 //
 // `endDate` is the final day of employment, and is ignored when absent or
-// unparseable, which is the correct behaviour for a current employee.
+// unparseable, which is the correct behaviour for a current employee. Once it
+// has come, the final day itself counts as served. Until it comes, it caps
+// nothing: someone leaving next month has served up to today.
 export function serviceLength(
   startDate: string | null | undefined,
   now: Date = new Date(),
@@ -94,15 +98,19 @@ export function serviceLength(
   // capping tenure on a day that does not exist. A failed round-trip falls
   // back to `now`, same as any other unusable end date.
   const finalDay = parseDateOnly(endDate);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let asOf = now;
   if (finalDay) {
     const candidate = new Date(finalDay.y, finalDay.m, finalDay.d);
     if (
       candidate.getFullYear() === finalDay.y &&
       candidate.getMonth() === finalDay.m &&
-      candidate.getDate() === finalDay.d
+      candidate.getDate() === finalDay.d &&
+      candidate <= today
     ) {
-      asOf = candidate;
+      // Up to the end of the final day — the next morning — because that
+      // day was worked. 1 Jan 2020 to 31 Dec 2022 is three years.
+      asOf = new Date(finalDay.y, finalDay.m, finalDay.d + 1);
     }
   }
 
@@ -117,13 +125,13 @@ export function serviceLength(
   // the placeholder rather than a negative tenure.
   if (years < 0) return DASH;
 
-  // Drop the zero year: "0y 8m" reads like a formatting artifact, and under
-  // a year the year is not information anyone needs. Same reasoning for a
-  // whole number of years — "3y 0m" is just "3y".
-  if (years === 0 && months === 0) return "< 1m";
-  if (years === 0) return `${months}m`;
-  if (months === 0) return `${years}y`;
-  return `${years}y ${months}m`;
+  // A zero unit is dropped: "3 years", not "3 years 0 months".
+  if (years === 0 && months === 0) return "Less than 1 month";
+  const y = `${years} ${years === 1 ? "year" : "years"}`;
+  const m = `${months} ${months === 1 ? "month" : "months"}`;
+  if (years === 0) return m;
+  if (months === 0) return y;
+  return `${y} ${m}`;
 }
 
 export function ageFromDob(dob: string | null | undefined, now: Date = new Date()): string {
