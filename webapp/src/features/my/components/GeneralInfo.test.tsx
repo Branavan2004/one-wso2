@@ -1,0 +1,185 @@
+// Copyright (c) 2026 WSO2 LLC. (https://www.wso2.com).
+//
+// WSO2 LLC. licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Employee } from "../api/types";
+
+// The lead names come from the staff directory query, which needs a signed-in
+// identity. These stand in for Asgardeo; the directory itself is seeded into
+// the query cache below, so no request is made.
+vi.mock("@asgardeo/react", () => ({ useAsgardeo: () => ({ isSignedIn: true }) }));
+vi.mock("@hooks/useAccessToken", () => ({ useAccessToken: () => async () => "token" }));
+vi.mock("@hooks/useAsgardeoSub", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@hooks/useAsgardeoSub")>()),
+  useAsgardeoSub: () => ({ state: { status: "ready", sub: "user-under-test" }, retry: () => {} }),
+}));
+
+const { default: GeneralInfo } = await import("./GeneralInfo");
+
+const directory = [
+  { employeeId: "LK0001", firstName: "John", lastName: "Smith", workEmail: "john@wso2.com" },
+  { employeeId: "LK0002", firstName: "Asha", lastName: "Perera", workEmail: "asha@wso2.com" },
+  { employeeId: "LK0003", firstName: "Ravi", lastName: "Silva", workEmail: "ravi@wso2.com" },
+];
+
+const employee = (overrides: Partial<Employee> = {}): Employee =>
+  ({
+    employeeId: "LK0123",
+    firstName: "Jane",
+    lastName: "Doe",
+    workEmail: "jane@wso2.com",
+    epf: "123",
+    designation: "Senior Software Engineer",
+    externalDesignation: null,
+    jobBand: 6,
+    businessUnit: "Engineering",
+    team: "Platform",
+    subTeam: null,
+    unit: null,
+    leadershipGroups: null,
+    company: "WSO2 Lanka",
+    office: "Colombo",
+    workLocation: "Colombo",
+    employmentType: "Permanent",
+    house: "Phoenix",
+    employeeStatus: "Active",
+    startDate: "2020-01-06",
+    continuousServiceDate: null,
+    probationEndDate: null,
+    agreementEndDate: null,
+    finalDayOfEmployment: null,
+    managerEmail: "john@wso2.com",
+    additionalManagerEmails: null,
+    subordinateCount: 0,
+    ...overrides,
+  }) as Employee;
+
+function renderInfo(e: Employee) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["people-ops", "employees-basic-info", "user-under-test"], directory);
+  return render(
+    <QueryClientProvider client={client}>
+      <GeneralInfo employee={e} />
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("GeneralInfo", () => {
+  // The backend sends these GROUP_CONCAT-joined, so one string of names.
+  it("lists each leadership attribute separately", () => {
+    renderInfo(employee({ leadershipGroups: "Mentor,Tech Lead" }));
+
+    expect(screen.getByText("Leadership attributes")).toBeInTheDocument();
+    expect(screen.getByText("Mentor")).toBeInTheDocument();
+    expect(screen.getByText("Tech Lead")).toBeInTheDocument();
+  });
+
+  it("shows the agreement end date for someone on a contract", () => {
+    renderInfo(employee({ agreementEndDate: "2027-03-31" }));
+
+    expect(screen.getByText("Agreement end date")).toBeInTheDocument();
+    expect(screen.getByText("2027-03-31")).toBeInTheDocument();
+  });
+
+  it("leaves out the agreement end date for someone without one", () => {
+    renderInfo(employee({ agreementEndDate: null }));
+
+    expect(screen.queryByText("Agreement end date")).not.toBeInTheDocument();
+  });
+
+  it("shows the continuous service date for someone who has one", () => {
+    renderInfo(employee({ continuousServiceDate: "2015-04-01" }));
+
+    expect(screen.getByText("Continuous service date")).toBeInTheDocument();
+    expect(screen.getByText("2015-04-01")).toBeInTheDocument();
+  });
+
+  it("leaves out the continuous service date for someone without one", () => {
+    renderInfo(employee({ continuousServiceDate: null }));
+
+    expect(screen.queryByText("Continuous service date")).not.toBeInTheDocument();
+  });
+
+  it("names the lead rather than showing their email", () => {
+    renderInfo(employee({ managerEmail: "john@wso2.com" }));
+
+    expect(screen.getByText("John Smith")).toBeInTheDocument();
+    expect(screen.queryByText("john@wso2.com")).not.toBeInTheDocument();
+  });
+
+  it("names each additional lead", () => {
+    renderInfo(employee({ additionalManagerEmails: "asha@wso2.com, ravi@wso2.com" }));
+
+    expect(screen.getByText("Asha Perera")).toBeInTheDocument();
+    expect(screen.getByText("Ravi Silva")).toBeInTheDocument();
+  });
+
+  // The directory holds only current staff, so a lead who has since left
+  // cannot be named — their address is still more than nothing.
+  it("shows a lead who has left by their email", () => {
+    renderInfo(employee({ managerEmail: "gone@wso2.com" }));
+
+    expect(screen.getByText("gone@wso2.com")).toBeInTheDocument();
+  });
+
+  it("colours the status chip the way the header does", () => {
+    renderInfo(employee({ employeeStatus: "Marked leaver" }));
+
+    expect(screen.getByText("Marked leaver").closest(".MuiChip-root")).toHaveClass("MuiChip-colorWarning");
+  });
+
+  describe("probation end date", () => {
+    // Only Date is faked, so the query cache's own timers keep running.
+    const onDay = (day: string) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(`${day}T09:00:00`));
+    };
+
+    it("is shown while probation is still running", () => {
+      onDay("2026-11-10");
+      renderInfo(employee({ probationEndDate: "2026-11-10" }));
+
+      expect(screen.getByText("Probation end date")).toBeInTheDocument();
+      expect(screen.getByText("2026-11-10")).toBeInTheDocument();
+    });
+
+    it("is left out once probation has ended", () => {
+      onDay("2026-11-10");
+      renderInfo(employee({ probationEndDate: "2026-11-09" }));
+
+      expect(screen.queryByText("Probation end date")).not.toBeInTheDocument();
+    });
+  });
+
+  it("shows the external designation for someone who has one", () => {
+    renderInfo(employee({ externalDesignation: "Technical Lead" }));
+
+    expect(screen.getByText("External designation")).toBeInTheDocument();
+    expect(screen.getByText("Technical Lead")).toBeInTheDocument();
+  });
+
+  it("leaves out the external designation for someone without one", () => {
+    renderInfo(employee({ externalDesignation: null }));
+
+    expect(screen.queryByText("External designation")).not.toBeInTheDocument();
+  });
+});

@@ -97,9 +97,11 @@ export const peopleServiceUrls = {
   // POST. Streams the FULL filtered dataset back as CSV text (not JSON), so
   // it is read with authedPostText rather than authedPost. ADMIN-only.
   reportsEmployees: `${peopleBackendUrl}/reports/employees/generate`,
-  // GET. Every ACTIVE employee's id/name/email — the backend filters on
-  // employee_status itself, so this never carries leavers. Backs the
-  // head-email pickers in Master Data. Admin-only.
+  // GET. Every current employee's id/name/email/photo — Active and Marked
+  // leaver; the backend filters on employee_status itself, so this never
+  // carries anyone who has Left. Open to every signed-in user, not only
+  // admins. Backs the head-email pickers in Master Data and the lead names
+  // on the profile's General information.
   employeesBasicInfo: `${peopleBackendUrl}/employees/basic-info`,
 
   // ---- Master Data: org chart entities ------------------------------------

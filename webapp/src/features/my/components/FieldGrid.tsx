@@ -22,7 +22,7 @@ import type { ReactNode } from "react";
 export interface FieldDef {
   label: string;
   value: ReactNode;
-  chip?: { label: string; color: "primary" | "success" };
+  chip?: { label: string; color: "primary" | "success" | "warning" | "error" | "info" | "default" };
   span?: 1 | 2;
 }
 
@@ -70,7 +70,13 @@ export default function FieldGrid({ fields }: { fields: FieldDef[] }) {
               }}
             />
           ) : (
-            <Typography sx={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.35, wordWrap: "break-word" }}>
+            // A div, not the default <p>: a value can be chips or a person
+            // (avatar + name), and those are block elements that may not
+            // nest inside a paragraph.
+            <Typography
+              component="div"
+              sx={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.35, wordWrap: "break-word" }}
+            >
               {f.value}
             </Typography>
           )}

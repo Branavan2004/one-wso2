@@ -91,6 +91,11 @@ export interface Employee {
   team: string;
   subTeam: string | null;
   unit: string | null;
+  /**
+   * The employee's leadership attribute names, comma-joined by the backend's
+   * GROUP_CONCAT rather than sent as a list. Null when they have none.
+   */
+  leadershipGroups: string | null;
   subordinateCount: number;
   employmentTypeId: number;
   careerFunctionId: number;
