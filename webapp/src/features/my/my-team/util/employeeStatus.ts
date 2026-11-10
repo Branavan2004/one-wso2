@@ -19,12 +19,15 @@
 // so a status the backend adds later renders as itself in a neutral chip rather
 // than crashing or vanishing.
 
-export type StatusChipColor = "success" | "warning" | "error" | "default";
+export type StatusChipColor = "success" | "warning" | "error" | "info" | "default";
 
 const STATUS_META: Record<string, { label: string; color: StatusChipColor }> = {
   active: { label: "Active", color: "success" },
   "marked leaver": { label: "Marked leaver", color: "warning" },
   left: { label: "Left", color: "error" },
+  // Onboarded with a start date still to come; people-app's scheduler makes
+  // them Active on that date.
+  "new joiner": { label: "New joiner", color: "info" },
 };
 
 export function employeeStatusMeta(status: string | null | undefined): {
