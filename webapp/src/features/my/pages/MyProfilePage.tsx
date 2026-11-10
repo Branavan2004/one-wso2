@@ -14,8 +14,10 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { Alert, Box, Typography } from "@wso2/oxygen-ui";
+import { Alert, Box, Card, Typography } from "@wso2/oxygen-ui";
+import { UserSearchIcon } from "@wso2/oxygen-ui-icons-react";
 import { useState } from "react";
+import { HttpError } from "@api/http";
 import ProfileHero from "../components/ProfileHero";
 import GeneralInfo from "../components/GeneralInfo";
 import ResignationDetails from "../components/ResignationDetails";
@@ -45,6 +47,14 @@ export default function MyProfilePage() {
   const [wantsPersonal, setWantsPersonal] = useState(false);
   const personal = useMePersonalInfo(undefined, wantsPersonal);
   const personalInfo = personal.data;
+
+  // people-app's "Profile Not Found". The backend answers 404 when it has no
+  // employee record for the signed-in person — typically a new joiner whose
+  // record isn't set up yet. That is not a fault to retry, so they are told
+  // what to do instead of being shown an error and an empty page.
+  if (isError && error instanceof HttpError && error.status === 404) {
+    return <ProfileNotFound />;
+  }
 
   return (
     <Box>
@@ -137,5 +147,40 @@ export default function MyProfilePage() {
       <SectionHeader>More about you</SectionHeader>
       <ConnectedServices />
     </Box>
+  );
+}
+
+function ProfileNotFound() {
+  return (
+    <Card variant="outlined" sx={{ p: { xs: 2.5, sm: 3.5 }, display: "flex", gap: 2.5, alignItems: "flex-start" }}>
+      <Box
+        sx={{
+          flexShrink: 0,
+          width: 56,
+          height: 56,
+          borderRadius: "50%",
+          display: "grid",
+          placeItems: "center",
+          border: 2,
+          borderStyle: "dashed",
+          borderColor: "primary.main",
+          color: "primary.main",
+        }}
+      >
+        <UserSearchIcon size={26} />
+      </Box>
+      <Box>
+        <Typography component="h1" variant="h5" sx={{ mb: 0.75 }}>
+          Profile not found
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.7 }}>
+          We couldn't find your employee profile yet. Please contact the{" "}
+          <Box component="span" sx={{ fontWeight: 600, color: "primary.main" }}>
+            People Operations
+          </Box>{" "}
+          team to set up your profile, then try signing in again.
+        </Typography>
+      </Box>
+    </Card>
   );
 }
