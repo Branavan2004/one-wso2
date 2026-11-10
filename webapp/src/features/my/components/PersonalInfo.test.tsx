@@ -18,11 +18,13 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmployeePersonalInfo } from "../api/types";
 
+// One spy for every render, so a test can see whether a save was sent.
+const mutate = vi.hoisted(() => vi.fn());
 vi.mock("../api/useUpdatePersonalInfo", () => ({
-  useUpdatePersonalInfo: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdatePersonalInfo: () => ({ mutate, isPending: false }),
 }));
 
 const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
@@ -85,7 +87,173 @@ describe("PersonalInfo", () => {
     rerender(card(info("Kandy")));
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel edit" }));
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
 
     expect(screen.getByText("Kandy")).toBeInTheDocument();
+  });
+
+  describe("discarding", () => {
+    const startEditing = async () => {
+      render(card(info("Colombo")));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    };
+    const changeCity = async () => {
+      const field = screen.getByRole("textbox", { name: "City" });
+      await userEvent.clear(field);
+      await userEvent.type(field, "Galle");
+    };
+
+    it("asks before throwing away unsaved changes", async () => {
+      await startEditing();
+      await changeCity();
+
+      await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+      expect(
+        screen.getByText("Are you sure you want to discard all unsaved changes? This action cannot be undone."),
+      ).toBeInTheDocument();
+    });
+
+    it("keeps the edit when asked to", async () => {
+      await startEditing();
+      await changeCity();
+      await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+
+      expect(screen.getByRole("textbox", { name: "City" })).toHaveValue("Galle");
+    });
+
+    it("throws the edit away once confirmed", async () => {
+      await startEditing();
+      await changeCity();
+      await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+
+      expect(screen.queryByRole("textbox", { name: "City" })).not.toBeInTheDocument();
+      expect(screen.getByText("Colombo")).toBeInTheDocument();
+    });
+
+    it("asks the same when the edit is closed from the corner", async () => {
+      await startEditing();
+      await changeCity();
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel edit" }));
+
+      expect(screen.getByRole("button", { name: "Keep changes" })).toBeInTheDocument();
+    });
+
+    it("closes without asking when nothing was changed", async () => {
+      await startEditing();
+
+      await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+      expect(screen.queryByRole("button", { name: "Keep changes" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "City" })).not.toBeInTheDocument();
+    });
+  });
+
+  // The backend's PHONE_PATTERN, which people-app also checks: digits,
+  // spaces and + - ( ), with at least one digit. Nothing about length or
+  // what it starts with.
+  describe.each([
+    { field: "Personal phone", message: "Enter a valid phone number" },
+    { field: "Resident number", message: "Enter a valid resident number" },
+  ])("$field", ({ field, message }) => {
+    const enter = async (value: string) => {
+      render(card(info("Colombo")));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const input = screen.getByRole("textbox", { name: field });
+      await userEvent.click(input);
+      await userEvent.paste(value);
+    };
+
+    it.each(["(011) 234 5678", "+94 77 123 4567", "12345", "077-1234567"])("accepts %s", async (value) => {
+      await enter(value);
+
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+
+    it.each(["abc", "077 123 abc", "+-()"])("refuses %s", async (value) => {
+      await enter(value);
+
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+  });
+
+  describe("saving", () => {
+    beforeEach(() => {
+      mutate.mockClear();
+    });
+
+    const editCity = async (city: string) => {
+      render(card(info("Colombo")));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const field = screen.getByRole("textbox", { name: "City" });
+      await userEvent.clear(field);
+      await userEvent.type(field, city);
+      await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    };
+
+    it("asks before saving, and saves only once confirmed", async () => {
+      await editCity("Galle");
+
+      expect(screen.getByText("Are you sure you want to save these changes?")).toBeInTheDocument();
+      expect(mutate).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(mutate).toHaveBeenCalledTimes(1);
+      expect(mutate.mock.calls[0][0]).toEqual({ city: "Galle" });
+    });
+
+    it("saves nothing when the confirmation is cancelled, and keeps the edit", async () => {
+      await editCity("Galle");
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(mutate).not.toHaveBeenCalled();
+      expect(screen.getByRole("textbox", { name: "City" })).toHaveValue("Galle");
+    });
+  });
+
+  // people-app's limits, field by field: the longest value accepted, and the
+  // message for one character more.
+  describe.each([
+    { field: "Personal email", max: 254, fill: (n: number) => `${"a".repeat(n - 9)}@wso2.com` },
+    { field: "Address line 1", max: 255, fill: (n: number) => "a".repeat(n) },
+    { field: "Address line 2", max: 255, fill: (n: number) => "a".repeat(n) },
+    { field: "City", max: 100, fill: (n: number) => "a".repeat(n) },
+    { field: "State / province", max: 100, fill: (n: number) => "a".repeat(n) },
+    { field: "Country", max: 100, fill: (n: number) => "a".repeat(n) },
+    { field: "Postal code", max: 20, fill: (n: number) => "1".repeat(n) },
+    // Not checked by people-app, but the backend refuses more than 100.
+    { field: "Personal phone", max: 100, fill: (n: number) => "1".repeat(n) },
+    { field: "Resident number", max: 100, fill: (n: number) => "1".repeat(n) },
+  ])("$field", ({ field, max, fill }) => {
+    const enter = async (value: string) => {
+      render(card(info("Colombo")));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const input = screen.getByRole("textbox", { name: field });
+      await userEvent.clear(input);
+      await userEvent.click(input);
+      await userEvent.paste(value);
+    };
+
+    it(`accepts ${max} characters`, async () => {
+      await enter(fill(max));
+
+      expect(screen.queryByText(`${field} must be at most ${max} characters`)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    });
+
+    it(`refuses ${max + 1} characters`, async () => {
+      await enter(fill(max + 1));
+
+      expect(screen.getByText(`${field} must be at most ${max} characters`)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
   });
 });

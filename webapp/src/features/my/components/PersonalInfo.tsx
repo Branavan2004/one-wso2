@@ -26,6 +26,9 @@ import {
   Typography,
 } from "@wso2/oxygen-ui";
 import { humanizeHttpError } from "@api/http";
+import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
+import { isPhoneNumber } from "../util/phoneNumber";
+import { CONFIRM_DISCARD, CONFIRM_SAVE } from "./confirmations";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import type { EmployeePersonalInfo, UpdatePersonalInfoPayload } from "../api/types";
 import { ageFromDob, display, formatDate } from "../api/derive";
@@ -74,6 +77,7 @@ export default function PersonalInfo({
   const [form, setForm] = useState<FormState>(initial);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<ConfirmationContent | null>(null);
   const mutation = useUpdatePersonalInfo(employeeId);
   const { showSuccess, showError } = useNotifications();
 
@@ -120,6 +124,12 @@ export default function PersonalInfo({
     setError(null);
     setEditing(false);
   };
+  // Both ways out of an edit — Discard changes and the corner ✕ — throw it
+  // away, so both ask first when there is something to lose.
+  const askDiscard = () => {
+    if (!isDirty) discardEdit();
+    else setConfirmation({ ...CONFIRM_DISCARD, confirmAction: discardEdit });
+  };
   const submit = () => {
     if (!canSave) return;
     setError(null);
@@ -158,7 +168,7 @@ export default function PersonalInfo({
           <EditToggle
             editing={editing}
             onEnter={enterEdit}
-            onCancel={discardEdit}
+            onCancel={askDiscard}
             canEdit={Boolean(employeeId)}
             pending={mutation.isPending}
           />
@@ -192,19 +202,25 @@ export default function PersonalInfo({
             justifyContent="flex-end"
             sx={{ mt: 2.25, pt: 1.75, borderTop: 1, borderColor: "divider" }}
           >
-            <Button variant="outlined" size="small" onClick={discardEdit} disabled={mutation.isPending}>
+            <Button variant="outlined" size="small" onClick={askDiscard} disabled={mutation.isPending}>
               Discard changes
             </Button>
-            <Button variant="contained" size="small" onClick={submit} disabled={!canSave}>
+            <Button
+              variant="contained"
+              size="small"
+              // Asked first, as people-app asks — see CONFIRM_SAVE.
+              onClick={() => setConfirmation({ ...CONFIRM_SAVE, confirmAction: submit })}
+              disabled={!canSave}
+            >
               {mutation.isPending ? "Saving…" : "Save changes"}
             </Button>
           </Stack>
         </>
       )}
+      <ConfirmationDialog content={confirmation} onClose={() => setConfirmation(null)} />
     </Card>
   );
 }
-
 // ---- helpers ---------------------------------------------------------------
 
 function toFormState(p?: EmployeePersonalInfo): FormState {
@@ -249,24 +265,38 @@ function buildPatch(initial: FormState, current: FormState): UpdatePersonalInfoP
   return patch;
 }
 
-// Client-side patterns match the backend's regex constraints — backend
-// still has the final say and any 4xx message is surfaced verbatim.
+// The backend has the final say and any 4xx message is surfaced verbatim;
+// these only catch what it would refuse before a request is made. Phone
+// numbers follow the backend's own pattern — see isPhoneNumber.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^[+\d][\d\s\-()]{5,}$/;
 
-interface ValidationErrors {
-  personalEmail?: string;
-  personalPhone?: string;
-  residentNumber?: string;
-}
+// people-app's limits (its personalInfoSchema in view/me/index.tsx), checked
+// against the trimmed value because that is what buildPatch sends. The two
+// phone limits are the backend's: people-app leaves them to it.
+const MAX_LENGTHS: Partial<Record<EditableKey, { label: string; max: number }>> = {
+  personalEmail: { label: "Personal email", max: 254 },
+  personalPhone: { label: "Personal phone", max: 100 },
+  residentNumber: { label: "Resident number", max: 100 },
+  addressLine1: { label: "Address line 1", max: 255 },
+  addressLine2: { label: "Address line 2", max: 255 },
+  city: { label: "City", max: 100 },
+  stateOrProvince: { label: "State / province", max: 100 },
+  country: { label: "Country", max: 100 },
+  postalCode: { label: "Postal code", max: 20 },
+};
+
+type ValidationErrors = Partial<Record<EditableKey, string>>;
 
 function validate(f: FormState): ValidationErrors {
   const errors: ValidationErrors = {};
-  if (f.personalEmail.trim() && !EMAIL_RE.test(f.personalEmail.trim()))
+  for (const [key, limit] of Object.entries(MAX_LENGTHS) as [EditableKey, { label: string; max: number }][]) {
+    if (f[key].trim().length > limit.max) errors[key] = `${limit.label} must be at most ${limit.max} characters`;
+  }
+  if (!errors.personalEmail && f.personalEmail.trim() && !EMAIL_RE.test(f.personalEmail.trim()))
     errors.personalEmail = "Enter a valid email address";
-  if (f.personalPhone.trim() && !PHONE_RE.test(f.personalPhone.trim()))
+  if (!errors.personalPhone && f.personalPhone.trim() && !isPhoneNumber(f.personalPhone.trim()))
     errors.personalPhone = "Enter a valid phone number";
-  if (f.residentNumber.trim() && !PHONE_RE.test(f.residentNumber.trim()))
+  if (!errors.residentNumber && f.residentNumber.trim() && !isPhoneNumber(f.residentNumber.trim()))
     errors.residentNumber = "Enter a valid resident number";
   return errors;
 }
@@ -294,12 +324,12 @@ function EditableGrid({
       <LabelledInput label="Personal email" value={form.personalEmail} onChange={onScalarChange("personalEmail")} error={validation.personalEmail} />
       <LabelledInput label="Personal phone" value={form.personalPhone} onChange={onScalarChange("personalPhone")} error={validation.personalPhone} />
       <LabelledInput label="Resident number" value={form.residentNumber} onChange={onScalarChange("residentNumber")} error={validation.residentNumber} />
-      <LabelledInput label="Postal code" value={form.postalCode} onChange={onScalarChange("postalCode")} />
-      <LabelledInput label="Address line 1" value={form.addressLine1} onChange={onScalarChange("addressLine1")} span={2} />
-      <LabelledInput label="Address line 2" value={form.addressLine2} onChange={onScalarChange("addressLine2")} span={2} />
-      <LabelledInput label="City" value={form.city} onChange={onScalarChange("city")} />
-      <LabelledInput label="State / province" value={form.stateOrProvince} onChange={onScalarChange("stateOrProvince")} />
-      <LabelledInput label="Country" value={form.country} onChange={onScalarChange("country")} />
+      <LabelledInput label="Postal code" value={form.postalCode} onChange={onScalarChange("postalCode")} error={validation.postalCode} />
+      <LabelledInput label="Address line 1" value={form.addressLine1} onChange={onScalarChange("addressLine1")} span={2} error={validation.addressLine1} />
+      <LabelledInput label="Address line 2" value={form.addressLine2} onChange={onScalarChange("addressLine2")} span={2} error={validation.addressLine2} />
+      <LabelledInput label="City" value={form.city} onChange={onScalarChange("city")} error={validation.city} />
+      <LabelledInput label="State / province" value={form.stateOrProvince} onChange={onScalarChange("stateOrProvince")} error={validation.stateOrProvince} />
+      <LabelledInput label="Country" value={form.country} onChange={onScalarChange("country")} error={validation.country} />
     </Box>
   );
 }
@@ -353,6 +383,9 @@ function LabelledInput({
         onChange={onChange}
         error={Boolean(error)}
         helperText={error}
+        // The visible label above is a Typography, not a <label>, so the
+        // input is named here — otherwise a screen reader announces it bare.
+        slotProps={{ htmlInput: { "aria-label": label } }}
       />
     </Box>
   );

@@ -27,6 +27,9 @@ import {
   Typography,
 } from "@wso2/oxygen-ui";
 import { humanizeHttpError } from "@api/http";
+import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
+import { isPhoneNumber } from "../util/phoneNumber";
+import { CONFIRM_DISCARD, CONFIRM_SAVE } from "./confirmations";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import type { EmergencyContact } from "../api/types";
 import { display } from "../api/derive";
@@ -36,8 +39,16 @@ import Pager from "@features/people-ops/components/Pager";
 
 // Read mode paginates 2 rows per page; edit mode shows all rows so the
 // user can work across their whole list without being interrupted by
-// paging. No max-contacts cap — the backend has none.
+// paging.
 const READ_PAGE_SIZE = 2;
+
+// people-app's rules (the emergencyContacts part of its personalInfoSchema).
+// The backend enforces none of them — no cap on contacts, no lengths — so
+// they hold only because both screens apply them.
+const MAX_CONTACTS = 4;
+const NAME_MAX = 100;
+const RELATIONSHIP_MAX = 50;
+const MAX_CONTACTS_NOTE = `You can have at most ${MAX_CONTACTS} emergency contacts.`;
 
 // Client-side row wrapper. Because the backend's EmergencyContact has no
 // stable identifier, we assign a synthetic `_id` at normalize / addContact
@@ -80,6 +91,7 @@ export default function EmergencyContacts({
   const [editing, setEditing] = useState(false);
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<ConfirmationContent | null>(null);
   const mutation = useUpdatePersonalInfo(employeeId);
   const { showSuccess, showError } = useNotifications();
 
@@ -109,10 +121,12 @@ export default function EmergencyContacts({
   // change when the user reorders rows.
   const isDirty =
     JSON.stringify(form.map(stripId)) !== JSON.stringify(initial.map(stripId));
-  const badRow = form.find(rowIsIncomplete);
-  const hasValidationError = isDirty && Boolean(badRow);
+  // Someone who had a contact when they started must keep one; someone
+  // starting from none may stay at none, as in people-app.
+  const problem = isDirty ? contactsProblem(form, initial.length > 0) : null;
   const canSave =
-    editing && isDirty && !hasValidationError && !mutation.isPending && Boolean(employeeId);
+    editing && isDirty && !problem && !mutation.isPending && Boolean(employeeId);
+  const atMax = form.length >= MAX_CONTACTS;
 
   const enterEdit = () => {
     setForm(initial);
@@ -123,6 +137,12 @@ export default function EmergencyContacts({
     setForm(initial);
     setError(null);
     setEditing(false);
+  };
+  // Both ways out of an edit — Discard changes and the corner ✕ — throw it
+  // away, so both ask first when there is something to lose.
+  const askDiscard = () => {
+    if (!isDirty) discardEdit();
+    else setConfirmation({ ...CONFIRM_DISCARD, confirmAction: discardEdit });
   };
   const submit = () => {
     if (!canSave) return;
@@ -198,7 +218,7 @@ export default function EmergencyContacts({
             canEdit={Boolean(employeeId)}
             pending={mutation.isPending}
             onEnter={enterEdit}
-            onCancel={discardEdit}
+            onCancel={askDiscard}
           />
         )}
       </Box>
@@ -232,30 +252,35 @@ export default function EmergencyContacts({
       )}
 
       {editing && (
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={addContact}
-          startIcon={<PlusIcon />}
-          sx={{
-            mt: 1.25,
-            fontSize: 12,
-            fontWeight: 600,
-            borderStyle: "dashed",
-            borderColor: "primary.main",
-            color: "primary.main",
-            "&:hover": { bgcolor: "primary.light", borderStyle: "solid" },
-          }}
-        >
-          Add contact
-        </Button>
+        <Stack direction="row" alignItems="center" spacing={1.25} sx={{ mt: 1.25 }}>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={addContact}
+            disabled={atMax}
+            startIcon={<PlusIcon />}
+            sx={{
+              fontSize: 12,
+              fontWeight: 600,
+              borderStyle: "dashed",
+              borderColor: "primary.main",
+              color: "primary.main",
+              "&:hover": { bgcolor: "primary.light", borderStyle: "solid" },
+            }}
+          >
+            Add contact
+          </Button>
+          {atMax && (
+            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{MAX_CONTACTS_NOTE}</Typography>
+          )}
+        </Stack>
       )}
 
       {editing && (
         <>
-          {(error || (isDirty && badRow)) && (
+          {(error || problem) && (
             <Alert severity={error ? "error" : "warning"} sx={{ mt: 2, fontSize: 12.5 }}>
-              {error ?? "Fill in every required field (name, relationship, mobile) to save."}
+              {error ?? problem}
             </Alert>
           )}
           <Stack
@@ -264,15 +289,22 @@ export default function EmergencyContacts({
             justifyContent="flex-end"
             sx={{ mt: 2.25, pt: 1.75, borderTop: 1, borderColor: "divider" }}
           >
-            <Button variant="outlined" size="small" onClick={discardEdit} disabled={mutation.isPending}>
+            <Button variant="outlined" size="small" onClick={askDiscard} disabled={mutation.isPending}>
               Discard changes
             </Button>
-            <Button variant="contained" size="small" onClick={submit} disabled={!canSave}>
+            <Button
+              variant="contained"
+              size="small"
+              // Asked first, as people-app asks — see CONFIRM_SAVE.
+              onClick={() => setConfirmation({ ...CONFIRM_SAVE, confirmAction: submit })}
+              disabled={!canSave}
+            >
               {mutation.isPending ? "Saving…" : "Save changes"}
             </Button>
           </Stack>
         </>
       )}
+      <ConfirmationDialog content={confirmation} onClose={() => setConfirmation(null)} />
     </Card>
   );
 }
@@ -297,6 +329,26 @@ function stripId(r: EmergencyContactRow): EmergencyContact {
 
 function rowIsIncomplete(c: EmergencyContact): boolean {
   return !c.name.trim() || !c.relationship.trim() || !c.mobile.trim();
+}
+
+// The telephone is optional: only a filled-in one is checked.
+function hasBadTelephone(c: EmergencyContact): boolean {
+  const telephone = (c.telephone ?? "").trim();
+  return telephone !== "" && !isPhoneNumber(telephone);
+}
+
+// The first thing stopping a save, or null when there is nothing. One at a
+// time, in the order a person would fix them.
+function contactsProblem(rows: EmergencyContact[], mustKeepOne: boolean): string | null {
+  if (mustKeepOne && rows.length === 0) return "At least one emergency contact is required.";
+  if (rows.length > MAX_CONTACTS) return `Remove contacts until there are ${MAX_CONTACTS} or fewer to save.`;
+  if (rows.some(rowIsIncomplete)) return "Fill in every required field (name, relationship, mobile) to save.";
+  if (rows.some((c) => !isPhoneNumber(c.mobile.trim()))) return "Invalid mobile number format";
+  if (rows.some(hasBadTelephone)) return "Invalid telephone number format";
+  if (rows.some((c) => c.name.trim().length > NAME_MAX)) return `Name must be at most ${NAME_MAX} characters`;
+  if (rows.some((c) => c.relationship.trim().length > RELATIONSHIP_MAX))
+    return `Relationship must be at most ${RELATIONSHIP_MAX} characters`;
+  return null;
 }
 
 
@@ -373,12 +425,15 @@ function EditRow({
   last: boolean;
   showErrors: boolean;
 }) {
-  // Only render the red-error state once the user has made changes AND
-  // the required field is empty. Suppresses noise on rows that are
-  // brand-new-and-untouched, but still calls out required-and-cleared.
-  const nameError = showErrors && !contact.name.trim();
-  const relError = showErrors && !contact.relationship.trim();
-  const mobileError = showErrors && !contact.mobile.trim();
+  // Only render the red-error state once the user has made changes AND the
+  // field is empty when required, too long, or not a phone number. Suppresses
+  // noise on rows that are brand-new-and-untouched, but still calls out
+  // required-and-cleared.
+  const nameError = showErrors && (!contact.name.trim() || contact.name.trim().length > NAME_MAX);
+  const relError =
+    showErrors && (!contact.relationship.trim() || contact.relationship.trim().length > RELATIONSHIP_MAX);
+  const mobileError = showErrors && !isPhoneNumber(contact.mobile.trim());
+  const telephoneError = showErrors && hasBadTelephone(contact);
 
   return (
     <Box
@@ -398,6 +453,7 @@ function EditRow({
         onChange={(e) => onChange({ ...contact, name: e.target.value })}
         placeholder="Full name"
         error={nameError}
+        slotProps={{ htmlInput: { "aria-label": "Name" } }}
       />
       <TextField
         size="small"
@@ -405,18 +461,22 @@ function EditRow({
         onChange={(e) => onChange({ ...contact, relationship: e.target.value })}
         placeholder="e.g. Spouse"
         error={relError}
+        slotProps={{ htmlInput: { "aria-label": "Relationship" } }}
       />
       <TextField
         size="small"
         value={contact.telephone ?? ""}
         onChange={(e) => onChange({ ...contact, telephone: e.target.value })}
         placeholder="Optional"
+        error={telephoneError}
+        slotProps={{ htmlInput: { "aria-label": "Telephone" } }}
       />
       <TextField
         size="small"
         value={contact.mobile}
         onChange={(e) => onChange({ ...contact, mobile: e.target.value })}
         error={mobileError}
+        slotProps={{ htmlInput: { "aria-label": "Mobile" } }}
       />
       <IconButton
         size="small"

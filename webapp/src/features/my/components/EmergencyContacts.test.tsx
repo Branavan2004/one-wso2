@@ -18,11 +18,13 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmergencyContact } from "../api/types";
 
+// One spy for every render, so a test can see whether a save was sent.
+const mutate = vi.hoisted(() => vi.fn());
 vi.mock("../api/useUpdatePersonalInfo", () => ({
-  useUpdatePersonalInfo: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdatePersonalInfo: () => ({ mutate, isPending: false }),
 }));
 
 const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
@@ -61,5 +63,203 @@ describe("EmergencyContacts", () => {
     rerender(card([contact("Ravi")]));
 
     expect(screen.getByDisplayValue("Nimal")).toBeInTheDocument();
+  });
+
+  describe("saving", () => {
+    beforeEach(() => {
+      mutate.mockClear();
+    });
+
+    const renameFirst = async (contacts: EmergencyContact[], name: string) => {
+      render(card(contacts));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const field = screen.getAllByRole("textbox", { name: "Name" })[0];
+      await userEvent.clear(field);
+      await userEvent.click(field);
+      await userEvent.paste(name);
+    };
+
+    it("asks before saving, and saves only once confirmed", async () => {
+      await renameFirst([contact("Asha")], "Nimal");
+      await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+      expect(screen.getByText("Are you sure you want to save these changes?")).toBeInTheDocument();
+      expect(mutate).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(mutate).toHaveBeenCalledTimes(1);
+      expect(mutate.mock.calls[0][0]).toEqual({
+        emergencyContacts: [{ name: "Nimal", relationship: "Sibling", telephone: null, mobile: "0771234567" }],
+      });
+    });
+
+    it("saves nothing when the confirmation is cancelled, and keeps the edit", async () => {
+      await renameFirst([contact("Asha")], "Nimal");
+      await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(mutate).not.toHaveBeenCalled();
+      expect(screen.getByDisplayValue("Nimal")).toBeInTheDocument();
+    });
+
+    it("accepts a name of 100 characters and refuses 101", async () => {
+      await renameFirst([contact("Asha")], "a".repeat(100));
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+
+      await userEvent.type(screen.getAllByRole("textbox", { name: "Name" })[0], "a");
+
+      expect(screen.getByText("Name must be at most 100 characters")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+
+    it("accepts a relationship of 50 characters and refuses 51", async () => {
+      render(card([contact("Asha")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const field = screen.getByRole("textbox", { name: "Relationship" });
+      await userEvent.clear(field);
+      await userEvent.click(field);
+      await userEvent.paste("a".repeat(50));
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+
+      await userEvent.type(field, "a");
+
+      expect(screen.getByText("Relationship must be at most 50 characters")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+  });
+
+  describe("discarding", () => {
+    const renameAsha = async () => {
+      render(card([contact("Asha")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const field = screen.getByRole("textbox", { name: "Name" });
+      await userEvent.clear(field);
+      await userEvent.type(field, "Nimal");
+    };
+
+    it("asks before throwing away unsaved changes, and keeps them when asked to", async () => {
+      await renameAsha();
+      await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+      expect(
+        screen.getByText("Are you sure you want to discard all unsaved changes? This action cannot be undone."),
+      ).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+
+      expect(screen.getByDisplayValue("Nimal")).toBeInTheDocument();
+    });
+
+    it("throws the edit away once confirmed, from either button", async () => {
+      await renameAsha();
+      await userEvent.click(screen.getByRole("button", { name: "Cancel edit" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+
+      expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+      expect(screen.getByText("Asha")).toBeInTheDocument();
+    });
+
+    it("closes without asking when nothing was changed", async () => {
+      render(card([contact("Asha")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+      expect(screen.queryByRole("button", { name: "Keep changes" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+    });
+  });
+
+  // people-app checks both numbers against the backend's PHONE_PATTERN —
+  // the backend itself checks neither on a contact.
+  describe.each([
+    { field: "Mobile", message: "Invalid mobile number format" },
+    { field: "Telephone", message: "Invalid telephone number format" },
+  ])("$field", ({ field, message }) => {
+    const enter = async (value: string) => {
+      render(card([contact("Asha")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const input = screen.getByRole("textbox", { name: field });
+      await userEvent.clear(input);
+      await userEvent.click(input);
+      await userEvent.paste(value);
+    };
+
+    it.each(["(011) 234 5678", "+94 77 123 4567", "077-1234567"])("accepts %s", async (value) => {
+      await enter(value);
+
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    });
+
+    it.each(["abc", "077 123 abc", "+-()"])("refuses %s", async (value) => {
+      await enter(value);
+
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+  });
+
+  it("lets the telephone be left empty", async () => {
+    render(card([{ ...contact("Asha"), telephone: "0112345678" }]));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+    await userEvent.clear(screen.getByRole("textbox", { name: "Telephone" }));
+
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  });
+
+  describe("how many contacts", () => {
+    it("stops at four: no fifth contact can be added", async () => {
+      render(card([contact("Asha"), contact("Ravi"), contact("Nimal"), contact("Kumari")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+      expect(screen.getByRole("button", { name: "Add contact" })).toBeDisabled();
+      expect(screen.getByText("You can have at most 4 emergency contacts.")).toBeInTheDocument();
+    });
+
+    it("lets a fourth be added to three", async () => {
+      render(card([contact("Asha"), contact("Ravi"), contact("Nimal")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+      expect(screen.getByRole("button", { name: "Add contact" })).toBeEnabled();
+    });
+
+    // Contacts saved before the cap existed: the list can be edited, but not
+    // saved until it is back within it.
+    it("won't save more than four", async () => {
+      render(card([contact("Asha"), contact("Ravi"), contact("Nimal"), contact("Kumari"), contact("Saman")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      await userEvent.type(screen.getAllByRole("textbox", { name: "Name" })[0], "x");
+
+      expect(screen.getByText("You can have at most 4 emergency contacts.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+
+      await userEvent.click(screen.getAllByRole("button", { name: "Remove contact" })[4]);
+
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    });
+
+    it("won't save with every contact removed when there was one to begin with", async () => {
+      render(card([contact("Asha")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Remove contact" }));
+
+      expect(screen.getByText("At least one emergency contact is required.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+
+    it("lets one of two be removed", async () => {
+      render(card([contact("Asha"), contact("Ravi")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+      await userEvent.click(screen.getAllByRole("button", { name: "Remove contact" })[1]);
+
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    });
   });
 });
