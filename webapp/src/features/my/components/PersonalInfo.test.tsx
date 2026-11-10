@@ -219,6 +219,37 @@ describe("PersonalInfo", () => {
     });
   });
 
+  // The backend's EMAIL_PATTERN. Anything it would refuse at save time is
+  // refused here first, so the reason shows on the field.
+  describe("Personal email", () => {
+    const enter = async (value: string) => {
+      render(card(info("Colombo")));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      await userEvent.click(screen.getByRole("textbox", { name: "Personal email" }));
+      await userEvent.paste(value);
+    };
+
+    it.each(["jane@gmail.com", "jane.doe+hr@wso2.co.uk", "j_d%1@mail-server.lk"])("accepts %s", async (value) => {
+      await enter(value);
+
+      expect(screen.queryByText("Enter a valid email address")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    });
+
+    it.each([
+      "a@b.c", // last part one letter
+      "jane@gmail.c0m", // digit in the last part
+      "jäne@gmail.com", // a letter outside A–Z
+      "jane!@gmail.com", // a symbol the backend doesn't allow
+      "jane@gmail", // no last part at all
+    ])("refuses %s", async (value) => {
+      await enter(value);
+
+      expect(screen.getByText("Enter a valid email address")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+  });
+
   // The backend's PHONE_PATTERN, which people-app also checks: digits,
   // spaces and + - ( ), with at least one digit. Nothing about length or
   // what it starts with.

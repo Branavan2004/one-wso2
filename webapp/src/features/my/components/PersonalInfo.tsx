@@ -27,6 +27,7 @@ import {
 } from "@wso2/oxygen-ui";
 import { humanizeHttpError } from "@api/http";
 import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
+import { isEmailAddress } from "../util/emailAddress";
 import { isPhoneNumber } from "../util/phoneNumber";
 import { CONFIRM_DISCARD, CONFIRM_SAVE } from "./confirmations";
 import { useNotifications } from "@context/notifications/NotificationsContext";
@@ -274,9 +275,9 @@ function buildPatch(initial: FormState, current: FormState): UpdatePersonalInfoP
 }
 
 // The backend has the final say and any 4xx message is surfaced verbatim;
-// these only catch what it would refuse before a request is made. Phone
-// numbers follow the backend's own pattern — see isPhoneNumber.
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// these only catch what it would refuse before a request is made. Email and
+// phone numbers follow the backend's own patterns — see isEmailAddress and
+// isPhoneNumber.
 
 // people-app's limits (its personalInfoSchema in view/me/index.tsx), checked
 // against the trimmed value because that is what buildPatch sends. The two
@@ -311,7 +312,7 @@ function validate(f: FormState, saved: FormState): ValidationErrors {
   for (const [key, limit] of Object.entries(MAX_LENGTHS) as [EditableKey, { label: string; max: number }][]) {
     if (f[key].trim().length > limit.max) errors[key] = `${limit.label} must be at most ${limit.max} characters`;
   }
-  if (!errors.personalEmail && f.personalEmail.trim() && !EMAIL_RE.test(f.personalEmail.trim()))
+  if (!errors.personalEmail && f.personalEmail.trim() && !isEmailAddress(f.personalEmail.trim()))
     errors.personalEmail = "Enter a valid email address";
   if (!errors.personalPhone && f.personalPhone.trim() && !isPhoneNumber(f.personalPhone.trim()))
     errors.personalPhone = "Enter a valid phone number";
