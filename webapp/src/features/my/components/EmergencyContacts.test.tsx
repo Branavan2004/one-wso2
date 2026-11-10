@@ -218,7 +218,7 @@ describe("EmergencyContacts", () => {
       await userEvent.click(screen.getByRole("button", { name: "Edit" }));
 
       expect(screen.getByRole("button", { name: "Add contact" })).toBeDisabled();
-      expect(screen.getByText("You can have at most 4 emergency contacts.")).toBeInTheDocument();
+      expect(screen.getByText("Maximum 4 emergency contacts reached.")).toBeInTheDocument();
     });
 
     it("lets a fourth be added to three", async () => {
@@ -235,7 +235,7 @@ describe("EmergencyContacts", () => {
       await userEvent.click(screen.getByRole("button", { name: "Edit" }));
       await userEvent.type(screen.getAllByRole("textbox", { name: "Name" })[0], "x");
 
-      expect(screen.getByText("You can have at most 4 emergency contacts.")).toBeInTheDocument();
+      expect(screen.getByText("Maximum 4 emergency contacts reached.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
 
       await userEvent.click(screen.getAllByRole("button", { name: "Remove contact" })[4]);
@@ -243,14 +243,45 @@ describe("EmergencyContacts", () => {
       expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
     });
 
-    it("won't save with every contact removed when there was one to begin with", async () => {
+    // people-app disables Remove on the last row, so the rule shows before
+    // anyone acts on it rather than only blocking Save afterwards.
+    it("keeps the last contact: it can't be removed, and says why", async () => {
       render(card([contact("Asha")]));
       await userEvent.click(screen.getByRole("button", { name: "Edit" }));
 
-      await userEvent.click(screen.getByRole("button", { name: "Remove contact" }));
+      const remove = screen.getByRole("button", { name: "Remove contact" });
+      expect(remove).toBeDisabled();
 
-      expect(screen.getByText("At least one emergency contact is required.")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+      await userEvent.hover(remove.parentElement!);
+      expect(await screen.findByText("At least one emergency contact is required")).toBeInTheDocument();
+    });
+
+    it("keeps a contact that was just added to an empty list", async () => {
+      render(card([]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Add contact" }));
+
+      expect(screen.getByRole("button", { name: "Remove contact" })).toBeDisabled();
+    });
+
+    it("counts the contacts against the limit as they change", async () => {
+      render(card([contact("Asha"), contact("Ravi")]));
+      expect(screen.getByText("2/4 contacts")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      await userEvent.click(screen.getByRole("button", { name: "Add contact" }));
+
+      expect(screen.getByText("3/4 contacts")).toBeInTheDocument();
+    });
+
+    it("says when there are none yet", async () => {
+      render(card([]));
+      expect(screen.getByText("No emergency contacts added yet.")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+      expect(screen.getByText("No emergency contacts added yet.")).toBeInTheDocument();
     });
 
     it("lets one of two be removed", async () => {

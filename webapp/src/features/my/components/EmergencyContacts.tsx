@@ -21,6 +21,7 @@ import {
   Button,
   Card,
   IconButton,
+  Tooltip,
   Skeleton,
   Stack,
   TextField,
@@ -48,7 +49,7 @@ const READ_PAGE_SIZE = 2;
 const MAX_CONTACTS = 4;
 const NAME_MAX = 100;
 const RELATIONSHIP_MAX = 50;
-const MAX_CONTACTS_NOTE = `You can have at most ${MAX_CONTACTS} emergency contacts.`;
+const MAX_CONTACTS_NOTE = `Maximum ${MAX_CONTACTS} emergency contacts reached.`;
 
 // Client-side row wrapper. Because the backend's EmergencyContact has no
 // stable identifier, we assign a synthetic `_id` at normalize / addContact
@@ -121,9 +122,9 @@ export default function EmergencyContacts({
   // change when the user reorders rows.
   const isDirty =
     JSON.stringify(form.map(stripId)) !== JSON.stringify(initial.map(stripId));
-  // Someone who had a contact when they started must keep one; someone
-  // starting from none may stay at none, as in people-app.
-  const problem = isDirty ? contactsProblem(form, initial.length > 0) : null;
+  // "At least one" is not checked here: the last row's Remove is disabled
+  // (see EditRow), so a list can't be emptied, only left empty.
+  const problem = isDirty ? contactsProblem(form) : null;
   const canSave =
     editing && isDirty && !problem && !mutation.isPending && Boolean(employeeId);
   const atMax = form.length >= MAX_CONTACTS;
@@ -223,14 +224,17 @@ export default function EmergencyContacts({
         )}
       </Box>
 
+      {/* people-app's "(2/4)" beside its heading: how full the list is, as
+          it changes during an edit. */}
+      <Typography sx={{ fontSize: 11.5, color: "text.secondary", fontWeight: 600, mb: 0.5 }}>
+        {form.length}/{MAX_CONTACTS} contacts
+      </Typography>
       {editing && <RequiredLegend />}
       {form.length > 0 && <GridHeader showRequired={editing} />}
 
       {form.length === 0 ? (
         <Typography sx={{ fontSize: 12.5, color: "text.disabled", py: 1.25 }}>
-          {editing
-            ? "No emergency contacts yet — click Add contact to add one."
-            : "No emergency contacts on file."}
+          No emergency contacts added yet.
         </Typography>
       ) : editing ? (
         visible.map((c, idx) => (
@@ -242,6 +246,7 @@ export default function EmergencyContacts({
               setForm((f) => f.map((x) => (x._id === c._id ? { ...updated, _id: c._id } : x)))
             }
             onRemove={() => setForm((f) => f.filter((x) => x._id !== c._id))}
+            canRemove={form.length > 1}
             last={idx === visible.length - 1}
           />
         ))
@@ -339,8 +344,7 @@ function hasBadTelephone(c: EmergencyContact): boolean {
 
 // The first thing stopping a save, or null when there is nothing. One at a
 // time, in the order a person would fix them.
-function contactsProblem(rows: EmergencyContact[], mustKeepOne: boolean): string | null {
-  if (mustKeepOne && rows.length === 0) return "At least one emergency contact is required.";
+function contactsProblem(rows: EmergencyContact[]): string | null {
   if (rows.length > MAX_CONTACTS) return `Remove contacts until there are ${MAX_CONTACTS} or fewer to save.`;
   if (rows.some(rowIsIncomplete)) return "Fill in every required field (name, relationship, mobile) to save.";
   if (rows.some((c) => !isPhoneNumber(c.mobile.trim()))) return "Invalid mobile number format";
@@ -416,12 +420,15 @@ function EditRow({
   contact,
   onChange,
   onRemove,
+  canRemove,
   last,
   showErrors,
 }: {
   contact: EmergencyContactRow;
   onChange: (updated: EmergencyContactRow) => void;
   onRemove: () => void;
+  /** False on the only row: people-app keeps at least one contact. */
+  canRemove: boolean;
   last: boolean;
   showErrors: boolean;
 }) {
@@ -478,22 +485,29 @@ function EditRow({
         error={mobileError}
         slotProps={{ htmlInput: { "aria-label": "Mobile" } }}
       />
-      <IconButton
-        size="small"
-        aria-label="Remove contact"
-        onClick={onRemove}
-        sx={{
-          width: 26,
-          height: 26,
-          border: 1,
-          borderColor: "divider",
-          borderRadius: 0.75,
-          color: "text.secondary",
-          "&:hover": { color: "error.main", borderColor: "error.main" },
-        }}
-      >
-        <TrashIcon />
-      </IconButton>
+      <Tooltip title={canRemove ? "Remove contact" : "At least one emergency contact is required"}>
+        {/* A disabled button takes no pointer events, so the tooltip hangs
+            off this wrapper instead. */}
+        <span>
+          <IconButton
+            size="small"
+            aria-label="Remove contact"
+            onClick={onRemove}
+            disabled={!canRemove}
+            sx={{
+              width: 26,
+              height: 26,
+              border: 1,
+              borderColor: "divider",
+              borderRadius: 0.75,
+              color: "text.secondary",
+              "&:hover": { color: "error.main", borderColor: "error.main" },
+            }}
+          >
+            <TrashIcon />
+          </IconButton>
+        </span>
+      </Tooltip>
     </Box>
   );
 }
