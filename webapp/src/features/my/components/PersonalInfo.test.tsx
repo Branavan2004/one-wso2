@@ -92,6 +92,37 @@ describe("PersonalInfo", () => {
     expect(screen.getByText("Kandy")).toBeInTheDocument();
   });
 
+  // people-app's order: contact details, then the address top to bottom,
+  // ending with the postal code.
+  const PEOPLE_APP_ORDER = [
+    "Personal email",
+    "Personal phone",
+    "Resident number",
+    "Address line 1",
+    "Address line 2",
+    "City",
+    "State / province",
+    "Country",
+    "Postal code",
+  ];
+
+  it("lists the editable fields in people-app's order", async () => {
+    render(card(info("Colombo")));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+    const names = screen.getAllByRole("textbox").map((input) => input.getAttribute("aria-label"));
+    expect(names).toEqual(PEOPLE_APP_ORDER);
+  });
+
+  it("shows them in the same order when not editing", () => {
+    render(card(info("Colombo")));
+
+    const shown = PEOPLE_APP_ORDER.map((label) => screen.getByText(label));
+    shown.slice(1).forEach((label, i) => {
+      expect(shown[i].compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
   it("shows the date of birth as people-app does", () => {
     render(card(info("Colombo")));
 

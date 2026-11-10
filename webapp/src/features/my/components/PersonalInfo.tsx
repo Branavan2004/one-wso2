@@ -343,12 +343,13 @@ function EditableGrid({
       <LabelledInput label="Personal email" value={form.personalEmail} onChange={onScalarChange("personalEmail")} error={validation.personalEmail} />
       <LabelledInput label="Personal phone" value={form.personalPhone} onChange={onScalarChange("personalPhone")} error={validation.personalPhone} />
       <LabelledInput label="Resident number" value={form.residentNumber} onChange={onScalarChange("residentNumber")} error={validation.residentNumber} />
-      <LabelledInput label="Postal code" value={form.postalCode} onChange={onScalarChange("postalCode")} error={validation.postalCode} />
+      {/* people-app's order: the address top to bottom, postal code last. */}
       <LabelledInput label="Address line 1" value={form.addressLine1} onChange={onScalarChange("addressLine1")} span={2} error={validation.addressLine1} />
       <LabelledInput label="Address line 2" value={form.addressLine2} onChange={onScalarChange("addressLine2")} span={2} error={validation.addressLine2} />
       <LabelledInput label="City" value={form.city} onChange={onScalarChange("city")} error={validation.city} />
       <LabelledInput label="State / province" value={form.stateOrProvince} onChange={onScalarChange("stateOrProvince")} error={validation.stateOrProvince} />
       <LabelledInput label="Country" value={form.country} onChange={onScalarChange("country")} error={validation.country} />
+      <LabelledInput label="Postal code" value={form.postalCode} onChange={onScalarChange("postalCode")} error={validation.postalCode} />
     </Box>
   );
 }
@@ -358,12 +359,12 @@ function ReadOnlyContactGrid({ form }: { form: FormState }) {
     { label: "Personal email", value: display(form.personalEmail) },
     { label: "Personal phone", value: display(form.personalPhone) },
     { label: "Resident number", value: display(form.residentNumber) },
-    { label: "Postal code", value: display(form.postalCode) },
     { label: "Address line 1", value: display(form.addressLine1), span: 2 },
     { label: "Address line 2", value: display(form.addressLine2), span: 2 },
     { label: "City", value: display(form.city) },
     { label: "State / province", value: display(form.stateOrProvince) },
     { label: "Country", value: display(form.country) },
+    { label: "Postal code", value: display(form.postalCode) },
   ];
   return <FieldGrid fields={rows} />;
 }
