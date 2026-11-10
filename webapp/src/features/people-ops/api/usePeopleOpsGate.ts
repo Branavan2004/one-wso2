@@ -20,11 +20,18 @@
 // Ops has to ask its own backend's /api/me, whereas every fact this gate
 // needs is already in the app-wide /user-info query, so this adds no request.
 //
-// The reports are ADMIN-only, and that is enforced by the BACKEND: both
-// POST /employees/search (in its org-wide, non-leadOnly form) and
-// POST /reports/employees/generate reject non-admins with 403. This gate
-// exists so an unauthorized caller sees an explanation instead of a failed
-// request — it is not the security boundary and must never be treated as one.
+// Two levels, both mirroring the BACKEND, which is what enforces them:
+//
+// - canReadAnyEmployee — people-app's canReadAnyEmployee (service.bal):
+//   ADMIN, EMPLOYEE_VIEW or RESIGNATION. It opens the org-wide forms of
+//   POST /employees/search and POST /reports/employees/generate, and any
+//   employee's record; everyone else gets 403. The reports and employee
+//   detail pages need this.
+// - isAdmin — ADMIN alone, for Master Data.
+//
+// This gate exists so an unauthorized caller sees an explanation instead of a
+// failed request — it is not the security boundary and must never be treated
+// as one.
 
 import { useUserInfo } from "@api/useUserInfo";
 import { capabilitiesFromPrivileges } from "@constants/appMenu";
@@ -33,6 +40,8 @@ import { describeError } from "@api/errors";
 export interface PeopleOpsGate {
   /** Caller holds people-app ADMIN privilege (999). */
   isAdmin: boolean;
+  /** Caller holds ADMIN, EMPLOYEE_VIEW (989) or RESIGNATION (985). */
+  canReadAnyEmployee: boolean;
   /** The decision hasn't landed yet — render a spinner, never a denial. */
   isResolving: boolean;
   /** /user-info itself failed. Distinct from "decided: not an admin". */
@@ -47,6 +56,7 @@ export function usePeopleOpsGate(): PeopleOpsGate {
 
   return {
     isAdmin: caps.has("admin"),
+    canReadAnyEmployee: caps.has("admin") || caps.has("employeeView") || caps.has("resignation"),
     // `isPending` rather than `isLoading`, for the same reason the Marketing
     // Ops gate documents: while the Asgardeo sub is still resolving the query
     // is disabled and merely "not fetching", which `isLoading` reports as a

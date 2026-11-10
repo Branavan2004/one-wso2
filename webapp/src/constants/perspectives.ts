@@ -321,19 +321,22 @@ export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
       },
     ],
   },
+  // people-app's allowRoles for its reports: admin, Employee View and
+  // Resignation — the roles its backend lets read any employee. The pages
+  // check the same (PeopleOpsShell access="readAnyEmployee").
   {
     id: "people-active-employee-report",
     label: "Active Employees",
     icon: UserRoundIcon,
     path: "/people-ops/reports/active-employees",
-    requires: ["admin"],
+    requires: ["admin", "employeeView", "resignation"],
   },
   {
     id: "people-resignation-report",
     label: "Resignations",
     icon: UserRoundMinusIcon,
     path: "/people-ops/reports/resignations",
-    requires: ["admin"],
+    requires: ["admin", "employeeView", "resignation"],
   },
   // A group, not a leaf: people-app's Master Data has several screens (org
   // structure, career functions, …) and Org Structure is the first ported.

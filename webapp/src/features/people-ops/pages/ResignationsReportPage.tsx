@@ -40,6 +40,7 @@ export default function ResignationsReportPage() {
   return (
     <PeopleOpsShell
       eyebrow={REPORTS_EYEBROW}
+      access="readAnyEmployee"
       title="Resignations"
       subtitle="Everyone who has left, with their resignation dates and reasons. Preview here, then export the full dataset as CSV."
     >

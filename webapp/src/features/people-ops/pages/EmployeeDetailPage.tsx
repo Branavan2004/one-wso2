@@ -44,7 +44,9 @@ import { ACTIVE_EMPLOYEES_REPORT_PATH, REPORTS_EYEBROW } from "../reports/report
 // self-only server-side, with no admin bypass.
 export default function EmployeeDetailPage() {
   const { employeeId } = useParams<{ employeeId: string }>();
-  // Held until the admin check has actually passed. PeopleOpsShell gates its
+  // Held until the access check has actually passed — admin, Employee View or
+  // Resignation, the people-app roles that may read any employee's record
+  // (canReadAnyEmployee in its backend). PeopleOpsShell gates its
   // CHILDREN, so a fetch started here would already have completed by the
   // time the shell decided to hide the page — a guard in appearance only.
   // The backend permits a lead to read their own subordinate, so a lead
@@ -56,7 +58,7 @@ export default function EmployeeDetailPage() {
   // viewer's own employee id when none is passed, so an empty :employeeId would
   // fetch and cache the viewer's own record behind a page that says no employee
   // was specified.
-  const wanted = gate.isAdmin && Boolean(employeeId);
+  const wanted = gate.canReadAnyEmployee && Boolean(employeeId);
   const { data, isLoading, isError, error } = useMeProfile(employeeId, wanted);
   const navigate = useNavigate();
   const location = useLocation();
@@ -64,7 +66,7 @@ export default function EmployeeDetailPage() {
   const employee = data?.employee;
   // Personal details are their own request now. Fetched up front here, unlike
   // the Me overview: this page exists to review one person's full record, and
-  // it is already behind the admin gate that authorises reading it.
+  // it is already behind the access gate that authorises reading it.
   const personal = useMePersonalInfo(employeeId, wanted);
   const personalInfo = personal.data;
 
@@ -83,6 +85,7 @@ export default function EmployeeDetailPage() {
   return (
     <PeopleOpsShell
       eyebrow={REPORTS_EYEBROW}
+      access="readAnyEmployee"
       title={employee ? `${employee.firstName} ${employee.lastName}` : "Employee"}
       subtitle={employee?.workEmail ?? "Loading employee record…"}
     >

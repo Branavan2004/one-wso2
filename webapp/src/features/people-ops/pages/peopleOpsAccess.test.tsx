@@ -1,0 +1,136 @@
+// Copyright (c) 2026 WSO2 LLC. (https://www.wso2.com).
+//
+// WSO2 LLC. licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+// Who gets into which People Ops page — people-app's allowRoles, page by page.
+// Only /user-info is faked: the privileges it returns run through the real
+// capability mapping, gate and shell. What each page shows once let in is
+// stubbed; its own tests cover that.
+
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const access = vi.hoisted(() => ({ privileges: [] as number[] }));
+vi.mock("@api/useUserInfo", () => ({
+  useUserInfo: () => ({
+    data: { privileges: access.privileges },
+    isPending: false,
+    isError: false,
+    refetch: () => {},
+  }),
+}));
+vi.mock("../api/useEmployeeReport", () => ({ isPeopleBackendConfigured: () => true }));
+vi.mock("../reports/EmployeeReportTable", () => ({ default: () => <p>report table</p> }));
+vi.mock("../masterdata/OrgEntityTab", () => ({ default: () => <p>org entities</p> }));
+vi.mock("../masterdata/HierarchyTab", () => ({ default: () => <p>hierarchy</p> }));
+
+const profile = vi.hoisted(() => ({
+  useMeProfile: vi.fn(() => ({ data: undefined, isLoading: false, isError: false, error: null })),
+  useMePersonalInfo: vi.fn(() => ({ data: undefined, isPending: false, isError: false })),
+}));
+vi.mock("@features/my/api/useMeProfile", () => profile);
+vi.mock("@features/my/components/ProfileHero", () => ({ default: () => <p>employee record</p> }));
+vi.mock("@features/my/components/GeneralInfo", () => ({ default: () => null }));
+vi.mock("@features/my/components/PersonalInfo", () => ({ default: () => null }));
+vi.mock("@features/my/components/EmergencyContacts", () => ({ default: () => null }));
+
+const { default: ActiveEmployeesReportPage } = await import("./ActiveEmployeesReportPage");
+const { default: ResignationsReportPage } = await import("./ResignationsReportPage");
+const { default: EmployeeDetailPage } = await import("./EmployeeDetailPage");
+const { default: OrgStructurePage } = await import("./OrgStructurePage");
+
+// people-app's /user-info privilege numbers.
+const EMPLOYEE = 987;
+const ROLES = {
+  admin: 999,
+  "Employee View": 989,
+  Resignation: 985,
+  lead: 993,
+  "Service Desk": 991,
+  "QR Export": 983,
+} as const;
+type RoleName = keyof typeof ROLES;
+
+const as = (role: RoleName | "employee") => {
+  access.privileges = role === "employee" ? [EMPLOYEE] : [EMPLOYEE, ROLES[role]];
+};
+
+const READ_ANY_EMPLOYEE: RoleName[] = ["admin", "Employee View", "Resignation"];
+const NOT_READ_ANY_EMPLOYEE: (RoleName | "employee")[] = ["lead", "Service Desk", "QR Export", "employee"];
+
+const renderDetail = () =>
+  render(
+    <MemoryRouter initialEntries={["/people-ops/employees/LK0001"]}>
+      <Routes>
+        <Route path="/people-ops/employees/:employeeId" element={<EmployeeDetailPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+beforeEach(() => {
+  profile.useMeProfile.mockClear();
+  profile.useMePersonalInfo.mockClear();
+});
+
+describe.each([
+  ["Active Employees", () => render(<ActiveEmployeesReportPage />)],
+  ["Resignations", () => render(<ResignationsReportPage />)],
+])("the %s report", (_name, renderPage) => {
+  it.each(READ_ANY_EMPLOYEE)("is open to %s", (role) => {
+    as(role);
+    renderPage();
+    expect(screen.getByText("report table")).toBeInTheDocument();
+  });
+
+  it.each(NOT_READ_ANY_EMPLOYEE)("is closed to %s, and says who it is open to", (role) => {
+    as(role);
+    renderPage();
+    expect(screen.queryByText("report table")).not.toBeInTheDocument();
+    expect(screen.getByText(/People Ops admins, and to people with Employee View or Resignation access/)).toBeInTheDocument();
+  });
+});
+
+describe("an employee's record", () => {
+  it.each(READ_ANY_EMPLOYEE)("is fetched and shown to %s", (role) => {
+    as(role);
+    renderDetail();
+    expect(profile.useMeProfile).toHaveBeenCalledWith("LK0001", true);
+    expect(screen.getByText("employee record")).toBeInTheDocument();
+  });
+
+  // Not just hidden: the request is never made, because the shell only hides
+  // what the page has already asked for.
+  it.each(NOT_READ_ANY_EMPLOYEE)("is not even requested for %s", (role) => {
+    as(role);
+    renderDetail();
+    expect(profile.useMeProfile).not.toHaveBeenCalledWith("LK0001", true);
+    expect(screen.queryByText("employee record")).not.toBeInTheDocument();
+  });
+});
+
+describe("Master Data → Org Structure", () => {
+  it("is open to admins", () => {
+    as("admin");
+    render(<OrgStructurePage />);
+    expect(screen.queryByText(/You don't have access/)).not.toBeInTheDocument();
+  });
+
+  it.each(["Employee View", "Resignation", "lead"] as RoleName[])("stays closed to %s, as in people-app", (role) => {
+    as(role);
+    render(<OrgStructurePage />);
+    expect(screen.getByText(/limited to the People Ops admin team/)).toBeInTheDocument();
+  });
+});

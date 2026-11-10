@@ -15,7 +15,8 @@
 // under the License.
 
 // The two backend calls behind an employee report: the paged preview search
-// and the full-dataset CSV generator. Both are ADMIN-only server-side — see
+// and the full-dataset CSV generator. Server-side both are limited to admin,
+// Employee View and Resignation (people-app's canReadAnyEmployee) — see
 // usePeopleOpsGate for why callers still gate in the UI.
 
 import { useMutation, useQuery } from "@tanstack/react-query";

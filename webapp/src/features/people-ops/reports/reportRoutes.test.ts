@@ -36,7 +36,7 @@ describe("People Ops rail sections", () => {
     expect(section("people-active-employee-report")).toMatchObject({
       label: "Active Employees",
       path: ACTIVE_EMPLOYEES_REPORT_PATH,
-      requires: ["admin"],
+      requires: ["admin", "employeeView", "resignation"],
     });
   });
 
@@ -44,7 +44,7 @@ describe("People Ops rail sections", () => {
     expect(section("people-resignation-report")).toMatchObject({
       label: "Resignations",
       path: RESIGNATIONS_REPORT_PATH,
-      requires: ["admin"],
+      requires: ["admin", "employeeView", "resignation"],
     });
   });
 
@@ -62,11 +62,16 @@ describe("People Ops rail sections", () => {
     });
   });
 
-  it("gates every live screen on admin, nested ones included, except the documented exceptions", () => {
-    // These screens are org-wide and the backend serves them to admins only.
-    // A live section without `requires` would advertise itself to everyone
-    // and hand them a 403. Children count: that is where Master data's
-    // route lives, so checking only the top level would miss it entirely.
+  it("gates every live screen, nested ones included, except the documented exceptions", () => {
+    // These screens are org-wide and the backend serves them only to some
+    // people-app roles. A live section without `requires` would advertise
+    // itself to everyone and hand them a 403. Children count: that is where
+    // Master data's route lives, so checking only the top level would miss it
+    // entirely.
+    //
+    // Most are admin-only. The two employee reports are open to the three
+    // roles people-app's backend lets read any employee — admin, Employee View
+    // and Resignation (canReadAnyEmployee) — and nothing wider.
     //
     // Org Chart is one deliberate exception — same people-app backend, a
     // different endpoint with its own access model (any employee in that
@@ -135,9 +140,12 @@ describe("People Ops rail sections", () => {
       (s) => s.path,
     );
     expect(live.length).toBeGreaterThan(0);
+    const READ_ANY_EMPLOYEE_GATED = new Set(["people-active-employee-report", "people-resignation-report"]);
     for (const s of live) {
       if (NOT_ADMIN_GATED.has(s.id)) {
         expect(s.requires).toBeUndefined();
+      } else if (READ_ANY_EMPLOYEE_GATED.has(s.id)) {
+        expect(s.requires).toEqual(["admin", "employeeView", "resignation"]);
       } else {
         expect(s.requires).toEqual(["admin"]);
       }

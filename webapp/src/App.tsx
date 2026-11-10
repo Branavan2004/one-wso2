@@ -890,10 +890,11 @@ export default function App() {
             <Route path="by-cycle" element={<CycleHistoryTab />} />
             <Route path="people-hr-archive" element={<PeopleHrArchiveTab />} />
           </Route>
-          {/* People Ops reports. Admin-only, but enforced by the backend and
-              explained by PeopleOpsShell — there is no route-level guard, so
-              a non-admin reaching this URL gets the shell's "no access"
-              message rather than a blank page. */}
+          {/* People Ops reports. Open to admin, Employee View and Resignation
+              (people-app's allowRoles), enforced by the backend and explained
+              by PeopleOpsShell — there is no route-level guard, so anyone
+              else reaching this URL gets the shell's "no access" message
+              rather than a blank page. */}
           <Route
             path="people-ops/reports/active-employees"
             element={<ActiveEmployeesReportPage />}
@@ -908,8 +909,8 @@ export default function App() {
             path="people-ops/master-data/org-structure"
             element={<OrgStructurePage />}
           />
-          {/* One employee's record, reached from a report row. Same admin
-              gate; the backend allows an admin to read any employee. */}
+          {/* One employee's record, reached from a report row. Same gate as
+              the reports; the backend lets those roles read any employee. */}
           <Route
             path="people-ops/employees/:employeeId"
             element={<EmployeeDetailPage />}
