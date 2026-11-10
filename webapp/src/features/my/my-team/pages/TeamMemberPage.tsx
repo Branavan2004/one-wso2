@@ -19,7 +19,7 @@ import { Link as RouterLink, useParams } from "react-router";
 import { HttpError } from "@api/http";
 import FieldGrid, { type FieldDef } from "../../components/FieldGrid";
 import SectionHeader from "../../../people-ops/components/SectionHeader";
-import { display, formatDate, fullName, serviceLength } from "../../api/derive";
+import { display, formatProfileDate, fullName, serviceLength } from "../../api/derive";
 import { useTeamMember, useTeamMemberReportingLine } from "../api/useTeamSearch";
 import { employeeStatusMeta } from "../util/employeeStatus";
 import EmployeeAvatar from "../components/EmployeeAvatar";
@@ -110,10 +110,10 @@ export default function TeamMemberPage() {
     { label: "Team", value: display(e.team) },
     { label: "Sub team", value: display(e.subTeam) },
     { label: "Unit", value: display(e.unit) },
-    { label: "Start date", value: formatDate(e.startDate) },
+    { label: "Start date", value: formatProfileDate(e.startDate) },
     { label: "Length of service", value: serviceLength(e.startDate) },
-    { label: "Probation ends", value: formatDate(e.probationEndDate) },
-    { label: "Agreement ends", value: formatDate(e.agreementEndDate) },
+    { label: "Probation ends", value: formatProfileDate(e.probationEndDate) },
+    { label: "Agreement ends", value: formatProfileDate(e.agreementEndDate) },
     { label: "Reports to", value: display(e.managerName ?? e.managerEmail) },
     // A single comma-separated string on the wire, not a list.
     { label: "Additional leads", value: display(e.additionalManagerEmails) },
@@ -124,9 +124,9 @@ export default function TeamMemberPage() {
   // rather than shown as a row of dashes.
   if (e.resignationDate || e.finalDayOfEmployment) {
     jobFields.push(
-      { label: "Resignation date", value: formatDate(e.resignationDate) },
-      { label: "Final day in office", value: formatDate(e.finalDayInOffice) },
-      { label: "Final day of employment", value: formatDate(e.finalDayOfEmployment) },
+      { label: "Resignation date", value: formatProfileDate(e.resignationDate) },
+      { label: "Final day in office", value: formatProfileDate(e.finalDayInOffice) },
+      { label: "Final day of employment", value: formatProfileDate(e.finalDayOfEmployment) },
     );
   }
 

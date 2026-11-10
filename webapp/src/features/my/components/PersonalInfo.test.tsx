@@ -92,6 +92,12 @@ describe("PersonalInfo", () => {
     expect(screen.getByText("Kandy")).toBeInTheDocument();
   });
 
+  it("shows the date of birth as people-app does", () => {
+    render(card(info("Colombo")));
+
+    expect(screen.getByText("1 Jan 1990")).toBeInTheDocument();
+  });
+
   describe("discarding", () => {
     const startEditing = async () => {
       render(card(info("Colombo")));

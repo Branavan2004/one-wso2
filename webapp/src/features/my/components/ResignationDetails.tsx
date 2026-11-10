@@ -17,7 +17,7 @@
 import { Box, Card } from "@wso2/oxygen-ui";
 import SectionHeader from "@features/people-ops/components/SectionHeader";
 import type { Employee } from "../api/types";
-import { display, formatDate } from "../api/derive";
+import { display, formatProfileDate } from "../api/derive";
 import FieldGrid, { type FieldDef } from "./FieldGrid";
 
 // people-app's "Resignation Details" section: the three leaver details an
@@ -63,7 +63,7 @@ function DateWithCountdown({ date }: { date: string | null }) {
   const until = daysUntil(date);
   return (
     <>
-      {formatDate(date)}
+      {formatProfileDate(date)}
       {until && (
         <Box component="span" sx={{ ml: 0.75, fontSize: 12.5, fontWeight: 400, color: "text.secondary" }}>
           {until}

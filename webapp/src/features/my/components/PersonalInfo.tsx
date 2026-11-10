@@ -31,7 +31,7 @@ import { isPhoneNumber } from "../util/phoneNumber";
 import { CONFIRM_DISCARD, CONFIRM_SAVE } from "./confirmations";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import type { EmployeePersonalInfo, UpdatePersonalInfoPayload } from "../api/types";
-import { ageFromDob, display, formatDate } from "../api/derive";
+import { ageFromDob, display, formatProfileDate } from "../api/derive";
 import { useUpdatePersonalInfo } from "../api/useUpdatePersonalInfo";
 import EditToggle from "./EditToggle";
 import FieldGrid, { type FieldDef } from "./FieldGrid";
@@ -152,7 +152,7 @@ export default function PersonalInfo({
     { label: "Last name", value: display(p.lastName) },
     { label: "Full name", value: display(p.fullName) },
     { label: "NIC", value: display(p.nicOrPassport) },
-    { label: "Date of birth", value: formatDate(p.dob) },
+    { label: "Date of birth", value: formatProfileDate(p.dob) },
     { label: "Age", value: ageFromDob(p.dob) },
     { label: "Gender", value: display(p.gender) },
     { label: "Nationality", value: display(p.nationality) },

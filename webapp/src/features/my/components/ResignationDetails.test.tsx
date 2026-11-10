@@ -53,9 +53,9 @@ describe("ResignationDetails", () => {
 
     expect(screen.getByText("Resignation details")).toBeInTheDocument();
     expect(screen.getByText("Last day in office")).toBeInTheDocument();
-    expect(screen.getByText("2026-11-28")).toBeInTheDocument();
+    expect(screen.getByText("28 Nov 2026")).toBeInTheDocument();
     expect(screen.getByText("Final day of employment")).toBeInTheDocument();
-    expect(screen.getByText("2026-11-30")).toBeInTheDocument();
+    expect(screen.getByText("30 Nov 2026")).toBeInTheDocument();
     expect(screen.getByText("Resignation reason")).toBeInTheDocument();
     expect(screen.getByText("Higher studies")).toBeInTheDocument();
   });
@@ -80,7 +80,7 @@ describe("ResignationDetails", () => {
   it("adds nothing after a date that has passed", () => {
     render(<ResignationDetails employee={leaver({ employeeStatus: "Left", finalDayInOffice: "2026-11-01" })} />);
 
-    expect(screen.getByText("2026-11-01")).toBeInTheDocument();
+    expect(screen.getByText("1 Nov 2026")).toBeInTheDocument();
     expect(screen.queryByText(/days?$|today|tomorrow/)).not.toBeInTheDocument();
   });
 

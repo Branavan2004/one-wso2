@@ -18,7 +18,7 @@ import type { ReactNode } from "react";
 import { Box, Card, Chip, Skeleton, Stack, Typography } from "@wso2/oxygen-ui";
 import PersonCell from "@features/people-ops/components/PersonCell";
 import type { Employee } from "../api/types";
-import { DASH, display, formatDate, fullName, serviceLength } from "../api/derive";
+import { DASH, display, formatProfileDate, fullName, serviceLength } from "../api/derive";
 import { employeeStatusMeta } from "../my-team/util/employeeStatus";
 import FieldGrid, { type FieldDef } from "./FieldGrid";
 
@@ -86,10 +86,10 @@ export default function GeneralInfo({
       ? [{ label: "Employee status", value: status, chip: statusMeta }]
       : [{ label: "Employee status", value: DASH }]),
 
-    { label: "Start date", value: formatDate(employee.startDate) },
+    { label: "Start date", value: formatProfileDate(employee.startDate) },
     ...optional(Boolean(employee.continuousServiceDate), {
       label: "Continuous service date",
-      value: formatDate(employee.continuousServiceDate),
+      value: formatProfileDate(employee.continuousServiceDate),
     }),
     {
       label: "Length of service",
@@ -103,11 +103,11 @@ export default function GeneralInfo({
     },
     ...optional(isTodayOrLater(employee.probationEndDate), {
       label: "Probation end date",
-      value: formatDate(employee.probationEndDate),
+      value: formatProfileDate(employee.probationEndDate),
     }),
     ...optional(Boolean(employee.agreementEndDate), {
       label: "Agreement end date",
-      value: formatDate(employee.agreementEndDate),
+      value: formatProfileDate(employee.agreementEndDate),
     }),
 
     // 1 + 2 + 1 = the grid's four columns, so these three share one row. The

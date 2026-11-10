@@ -27,6 +27,7 @@ const member = {
   designation: "Senior Engineer",
   employeeStatus: "Active",
   employeeThumbnail: null,
+  startDate: "2021-03-07",
 } as Employee;
 
 let reportingLine: { data?: ReportingLine; isError: boolean } = { isError: false };
@@ -70,5 +71,12 @@ describe("TeamMemberPage reporting line", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: "Jane Perera" })).toBeInTheDocument();
     expect(screen.queryByText(/additional manager/)).toBeNull();
+  });
+});
+
+describe("TeamMemberPage dates", () => {
+  it("shows dates as people-app does", () => {
+    renderPage();
+    expect(screen.getByText("7 Mar 2021")).toBeInTheDocument();
   });
 });

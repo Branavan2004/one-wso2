@@ -97,7 +97,7 @@ describe("GeneralInfo", () => {
     renderInfo(employee({ agreementEndDate: "2027-03-31" }));
 
     expect(screen.getByText("Agreement end date")).toBeInTheDocument();
-    expect(screen.getByText("2027-03-31")).toBeInTheDocument();
+    expect(screen.getByText("31 Mar 2027")).toBeInTheDocument();
   });
 
   it("leaves out the agreement end date for someone without one", () => {
@@ -110,7 +110,7 @@ describe("GeneralInfo", () => {
     renderInfo(employee({ continuousServiceDate: "2015-04-01" }));
 
     expect(screen.getByText("Continuous service date")).toBeInTheDocument();
-    expect(screen.getByText("2015-04-01")).toBeInTheDocument();
+    expect(screen.getByText("1 Apr 2015")).toBeInTheDocument();
   });
 
   it("leaves out the continuous service date for someone without one", () => {
@@ -159,7 +159,7 @@ describe("GeneralInfo", () => {
       renderInfo(employee({ probationEndDate: "2026-11-10" }));
 
       expect(screen.getByText("Probation end date")).toBeInTheDocument();
-      expect(screen.getByText("2026-11-10")).toBeInTheDocument();
+      expect(screen.getByText("10 Nov 2026")).toBeInTheDocument();
     });
 
     it("is left out once probation has ended", () => {

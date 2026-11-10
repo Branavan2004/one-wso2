@@ -24,7 +24,7 @@ import type {
   HistoryEvent,
   PromotionRecord,
 } from "../api/types";
-import { DASH } from "../api/derive";
+import { DASH, formatProfileDate } from "../api/derive";
 
 // Raw audit column names -> reader-facing labels. Keep in sync with the
 // TRACKED_*_FIELDS lists in people-app's backend/modules/database/history.bal.
@@ -83,18 +83,13 @@ export function fieldLabel(field: string): string {
   return FIELD_LABELS[field] ?? field.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 // The audit tables use TIMESTAMP columns, so a value may be "2026-03-01
-// 10:15:00" as well as a plain date. Only the calendar day is shown, read
-// straight off the string: going through Date would shift it across a time
-// zone boundary for some viewers.
+// 10:15:00" as well as a plain date; only the calendar day is shown. A value
+// that isn't a readable date is shown as it came, as people-app's timeline
+// shows it, rather than hidden behind a dash.
 export function formatEventDate(value: string | null | undefined): string {
   if (!value) return DASH;
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
-  if (!match || !month) return value;
-  return `${Number(match[3])} ${month} ${match[1]}`;
+  return formatProfileDate(value, "") || value;
 }
 
 // Filter categories. Relocations are deliberately absent: they link two

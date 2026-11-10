@@ -143,11 +143,36 @@ export function ageFromDob(dob: string | null | undefined, now: Date = new Date(
   return age >= 0 ? String(age) : DASH;
 }
 
-// people-app renders dates as ISO YYYY-MM-DD from the backend, so we just
-// pass them through and trim any trailing time component.
+// The backend's ISO YYYY-MM-DD, passed through with any trailing time
+// trimmed. Kept for the non-People-App screens that show dates this way (PAR,
+// Banking, promotion history). The People App's own screens show "6 Jan 2020"
+// — use formatProfileDate there.
 export function formatDate(v: string | null | undefined): string {
   if (!v) return DASH;
   return v.length > 10 ? v.slice(0, 10) : v;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * "6 Jan 2020" — people-app's formatDate ("d MMM yyyy"), for the screens
+ * ported from it: the profile, My Team, and the history timeline.
+ *
+ * Read off the string rather than through `new Date("YYYY-MM-DD")`, which is
+ * UTC midnight and renders as the previous day in any negative offset. A date
+ * that cannot exist ("2021-02-31") is the placeholder, not a date presented as
+ * fact: Date rolls overflow forward instead of rejecting it, so the parts are
+ * compared back after the round trip.
+ */
+export function formatProfileDate(raw: string | null | undefined, placeholder: string = DASH): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((raw ?? "").trim());
+  if (!match) return placeholder;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const name = MONTHS[month - 1];
+  if (!name) return placeholder;
+  const d = new Date(year, month - 1, day);
+  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return placeholder;
+  return `${day} ${name} ${year}`;
 }
 
 // Not every UI surface needs the whole EmployeePersonalInfo. This picks

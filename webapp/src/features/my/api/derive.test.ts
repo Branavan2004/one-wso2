@@ -15,7 +15,30 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { DASH, serviceLength } from "@features/my/api/derive";
+import { DASH, formatProfileDate, serviceLength } from "@features/my/api/derive";
+
+// people-app's formatDate (src/utils/utils.ts): "d MMM yyyy".
+describe("formatProfileDate", () => {
+  it("shows a date as day, short month, year", () => {
+    expect(formatProfileDate("2020-01-06")).toBe("6 Jan 2020");
+    expect(formatProfileDate("2026-12-25")).toBe("25 Dec 2026");
+  });
+
+  it("reads the date half of a timestamp", () => {
+    expect(formatProfileDate("2026-03-01T10:15:00Z")).toBe("1 Mar 2026");
+    expect(formatProfileDate("2026-03-01 10:15:00")).toBe("1 Mar 2026");
+  });
+
+  it("shows the placeholder for no date, or one that cannot exist", () => {
+    for (const bad of [null, undefined, "", "soon", "2021-02-31", "2021-13-01", "2021-02-00"]) {
+      expect(formatProfileDate(bad)).toBe(DASH);
+    }
+  });
+
+  it("takes another placeholder where a screen uses one", () => {
+    expect(formatProfileDate(null, "-")).toBe("-");
+  });
+});
 
 // people-app's calculateServiceLength + formatServiceLength (src/utils/utils.ts).
 describe("serviceLength", () => {
