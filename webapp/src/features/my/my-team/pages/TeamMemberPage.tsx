@@ -13,44 +13,63 @@
 // KIND, either express or implied.  See the License for the
 // specific language governing permissions and limitations
 // under the License.
-import { Box, Button, Chip, Skeleton, Typography } from "@wso2/oxygen-ui";
+import { useState } from "react";
+import { Box, Button } from "@wso2/oxygen-ui";
 import { ArrowLeftIcon } from "@wso2/oxygen-ui-icons-react";
 import { Link as RouterLink, useParams } from "react-router";
 import { HttpError } from "@api/http";
-import FieldGrid, { type FieldDef } from "../../components/FieldGrid";
-import SectionHeader from "../../../people-ops/components/SectionHeader";
-import { display, formatProfileDate, fullName, serviceLength } from "../../api/derive";
-import { useTeamMember, useTeamMemberReportingLine } from "../api/useTeamSearch";
-import { employeeStatusMeta } from "../util/employeeStatus";
-import EmployeeAvatar from "../components/EmployeeAvatar";
-import ReportingLineNote from "../components/ReportingLineNote";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
+import SectionHeader from "../../../people-ops/components/SectionHeader";
+import { usePeopleOpsGate } from "../../../people-ops/api/usePeopleOpsGate";
+import ProfileHero from "../../components/ProfileHero";
+import GeneralInfo from "../../components/GeneralInfo";
+import ResignationDetails from "../../components/ResignationDetails";
+import PersonalInfo from "../../components/PersonalInfo";
+import EmergencyContacts from "../../components/EmergencyContacts";
+import CollapsibleSection from "../../components/CollapsibleSection";
+import EmployeeHistory from "../../history/EmployeeHistory";
+import { useMePersonalInfo } from "../../api/useMeProfile";
+import { useTeamMember, useTeamMemberReportingLine } from "../api/useTeamSearch";
+import ReportingLineNote from "../components/ReportingLineNote";
 
-// One team member's record, read-only.
+// One team member's record, read-only — people-app's own profile view, which
+// is what its team-member page is: the Me component given an employee id and
+// `readOnly`. So this composes the Me page's cards rather than a thinner page
+// of its own: the header with the QR code, General information, resignation
+// details, and History.
 //
-// There is no client-side lead check here on purpose: the server's rule is more
+// There is no client-side lead check on the record: the server's rule is more
 // specific than ours — admin, yourself, or someone in your own subtree — so we
-// ask and then handle its answer. A capability check would only duplicate it
-// less accurately.
+// ask and then handle its answer. The QR code and History are served to a lead
+// for their current reports by the same rule.
 //
-// This page shows job information ONLY. It deliberately does not show, request,
-// or link to personal details — NIC or passport, date of birth, gender,
-// nationality, personal email or phone, home address, emergency contacts.
-//
-// A lead needs to know who reports to them, their designation and their dates.
-// None of that requires their subordinate's identity documents or home address,
-// and a page that will fetch them on request is a page that eventually does.
-// Anyone with a genuine need has People Ops > Employee detail, which shows
-// personal information behind the admin gate that governs it.
-//
-// `useTeamMemberPersonalInfo` was removed with it rather than left unused: a
-// hook that fetches PII and has no caller is an invitation.
+// Personal information and emergency contacts are a different matter. The
+// backend serves them only to admin, Employee View and Resignation
+// (canReadAnyEmployee), never to a lead as such, so people-app shows them only
+// to a lead who also holds one of those roles — and so does this page. For
+// everyone else the sections are not rendered and the request is never made;
+// for those roles it waits until a section is opened.
 export default function TeamMemberPage() {
   const { employeeId } = useParams<{ employeeId: string }>();
+  // Keyed by the member, so moving to another one — the reporting-line note
+  // links to a colleague's page — starts from closed sections. Otherwise a
+  // section opened for one person would open, and fetch, for the next.
+  return <TeamMemberRecord key={employeeId} employeeId={employeeId} />;
+}
+
+function TeamMemberRecord({ employeeId }: { employeeId: string | undefined }) {
   const member = useTeamMember(employeeId);
   // Fetched alongside the record, never instead of it: a failure here leaves
   // the note out and nothing else.
   const reportingLine = useTeamMemberReportingLine(employeeId);
+
+  const gate = usePeopleOpsGate();
+  const [wantsPersonal, setWantsPersonal] = useState(false);
+  const personal = useMePersonalInfo(
+    employeeId,
+    gate.canReadAnyEmployee && wantsPersonal && Boolean(employeeId),
+  );
+  const openPersonal = () => setWantsPersonal(true);
 
   const back = (
     <Button
@@ -63,15 +82,6 @@ export default function TeamMemberPage() {
       My Team
     </Button>
   );
-
-  if (member.isLoading) {
-    return (
-      <Box>
-        {back}
-        <Skeleton variant="rectangular" height={220} sx={{ borderRadius: 1.5 }} />
-      </Box>
-    );
-  }
 
   if (member.isError) {
     const status = member.error instanceof HttpError ? member.error.status : undefined;
@@ -94,71 +104,66 @@ export default function TeamMemberPage() {
   }
 
   const e = member.data;
-  if (!e) return null;
-  const status = employeeStatusMeta(e.employeeStatus);
-
-  const jobFields: FieldDef[] = [
-    { label: "Employee ID", value: display(e.employeeId) },
-    { label: "Work email", value: display(e.workEmail) },
-    { label: "Designation", value: display(e.designation) },
-    { label: "External designation", value: display(e.externalDesignation) },
-    { label: "Employment type", value: display(e.employmentType) },
-    { label: "Job band", value: display(e.jobBand) },
-    { label: "Company", value: display(e.company) },
-    { label: "Office", value: display(e.office) },
-    { label: "Business unit", value: display(e.businessUnit) },
-    { label: "Team", value: display(e.team) },
-    { label: "Sub team", value: display(e.subTeam) },
-    { label: "Unit", value: display(e.unit) },
-    { label: "Start date", value: formatProfileDate(e.startDate) },
-    { label: "Length of service", value: serviceLength(e.startDate) },
-    { label: "Probation ends", value: formatProfileDate(e.probationEndDate) },
-    { label: "Agreement ends", value: formatProfileDate(e.agreementEndDate) },
-    { label: "Reports to", value: display(e.managerName ?? e.managerEmail) },
-    // A single comma-separated string on the wire, not a list.
-    { label: "Additional leads", value: display(e.additionalManagerEmails) },
-    { label: "Subordinates", value: display(e.subordinateCount) },
-  ];
-
-  // Only meaningful for someone on their way out — omitted entirely otherwise
-  // rather than shown as a row of dashes.
-  if (e.resignationDate || e.finalDayOfEmployment) {
-    jobFields.push(
-      { label: "Resignation date", value: formatProfileDate(e.resignationDate) },
-      { label: "Final day in office", value: formatProfileDate(e.finalDayInOffice) },
-      { label: "Final day of employment", value: formatProfileDate(e.finalDayOfEmployment) },
-    );
-  }
+  const isLoading = member.isPending;
 
   return (
     <Box>
       {back}
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>
-        <EmployeeAvatar employee={e} size={56} />
-        <Box sx={{ minWidth: 0 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <Typography component="h1" variant="h5">
-              {fullName(e)}
-            </Typography>
-            <Chip
-              label={status.label}
-              color={status.color}
-              size="small"
-              variant="outlined"
-              sx={{ height: 20, fontSize: 10.5, fontWeight: 600, borderWidth: 1.5 }}
-            />
-          </Box>
-          <Typography variant="body2" color="text.secondary">
-            {display(e.designation)} · {display(e.workEmail)}
-          </Typography>
-          <ReportingLineNote line={reportingLine.data} />
-        </Box>
+      {/* userInfo is deliberately not passed: ProfileHero falls back to it for
+          the name and photo, which would paint the viewer over their colleague
+          while the record is still loading. */}
+      <ProfileHero employee={e} isLoading={isLoading} />
+      <Box sx={{ mt: -0.75, mb: 1 }}>
+        <ReportingLineNote line={reportingLine.data} />
       </Box>
 
-      <SectionHeader id="member-job">Job information</SectionHeader>
-      <FieldGrid fields={jobFields} />
+      <SectionHeader>General information</SectionHeader>
+      <GeneralInfo employee={e} isLoading={isLoading} />
 
+      {/* Renders nothing unless the member is leaving or has left. */}
+      <ResignationDetails employee={e} />
+
+      {gate.canReadAnyEmployee && (
+        <>
+          <CollapsibleSection title="Personal information" onOpen={openPersonal}>
+            {personal.isError ? (
+              <ErrorNotice
+                error={personal.error}
+                onRetry={() => personal.refetch()}
+                retrying={personal.isFetching}
+              >
+                Couldn&apos;t load this employee&apos;s personal information.
+              </ErrorNotice>
+            ) : (
+              <PersonalInfo personalInfo={personal.data} isLoading={personal.isPending} viewOnly />
+            )}
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Emergency contacts" onOpen={openPersonal}>
+            {personal.isError ? (
+              <ErrorNotice
+                error={personal.error}
+                onRetry={() => personal.refetch()}
+                retrying={personal.isFetching}
+              >
+                Couldn&apos;t load this employee&apos;s emergency contacts.
+              </ErrorNotice>
+            ) : (
+              <EmergencyContacts
+                contacts={personal.data?.emergencyContacts ?? undefined}
+                isLoading={personal.isPending}
+                viewOnly
+              />
+            )}
+          </CollapsibleSection>
+        </>
+      )}
+
+      {/* Mounted only once opened, so the timeline is fetched on demand. */}
+      <CollapsibleSection title="History">
+        <EmployeeHistory employeeId={employeeId} />
+      </CollapsibleSection>
     </Box>
   );
 }

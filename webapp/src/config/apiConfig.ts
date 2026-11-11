@@ -51,8 +51,9 @@ export const peopleServiceUrls = {
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeEmail)}/vehicles`,
   employeeVehicle: (employeeEmail: string, vehicleId: number) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeEmail)}/vehicles/${vehicleId}`,
-  // Returns the employee's building-access QR as a PNG binary. Non-admin
-  // callers can only fetch their own (backend enforces isSelf check).
+  // Returns the employee's building-access QR as a PNG binary. The backend
+  // serves it to admin, Service Desk and QR Export for anyone, to everyone
+  // else for themselves, and to a lead for someone in their team.
   employeeQrCode: (employeeId: string) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/qr-code`,
   // GET. The employment history timeline: every employment period of the
