@@ -124,13 +124,13 @@ describe("an employee's record", () => {
 describe("Master Data → Org Structure", () => {
   it("is open to admins", () => {
     as("admin");
-    render(<OrgStructurePage />);
+    render(<OrgStructurePage />, { wrapper: MemoryRouter });
     expect(screen.queryByText(/You don't have access/)).not.toBeInTheDocument();
   });
 
   it.each(["Employee View", "Resignation", "lead"] as RoleName[])("stays closed to %s, as in people-app", (role) => {
     as(role);
-    render(<OrgStructurePage />);
+    render(<OrgStructurePage />, { wrapper: MemoryRouter });
     expect(screen.getByText(/limited to the People Ops admin team/)).toBeInTheDocument();
   });
 });
