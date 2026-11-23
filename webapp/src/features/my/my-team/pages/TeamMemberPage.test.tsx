@@ -281,6 +281,60 @@ describe("TeamMemberPage history", () => {
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(history.useEmployeeHistory).toHaveBeenCalledWith("LK100003");
   });
+
+  // The backend sends a lead every change to a report's personal details,
+  // with the new value — which is the current value. A lead who can't open
+  // Personal information mustn't read it out of History instead.
+  describe("personal-info changes", () => {
+    beforeEach(() => {
+      history.useEmployeeHistory.mockReturnValue({
+        data: {
+          periods: [
+            {
+              id: 1,
+              employeeId: "LK100003",
+              employmentType: "Permanent",
+              startDate: "2021-03-07",
+              endDate: null,
+              workEmail: "jane@wso2.com",
+              continuousServiceRecord: null,
+              promotions: [],
+            },
+          ],
+          events: [
+            {
+              employeePkId: 1,
+              field: "personal_email",
+              sourceTable: "personal_info_audit",
+              previousValue: "jane.old@example.com",
+              currentValue: "jane.new@example.com",
+              occurredOn: "2025-05-01 09:00:00",
+              isSystem: false,
+            },
+          ],
+          promotionsUnavailable: false,
+        },
+        isPending: false,
+        isError: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      });
+    });
+
+    it("are hidden from a lead without a People Ops role", () => {
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "History" }));
+      expect(screen.queryByText("jane.new@example.com")).toBeNull();
+      expect(screen.queryByRole("tab", { name: /Personal Info/ })).toBeNull();
+    });
+
+    it("are shown to a lead who also has Employee View", () => {
+      access.privileges = [EMPLOYEE, LEAD, 989];
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "History" }));
+      expect(screen.getByText("jane.new@example.com")).toBeInTheDocument();
+    });
+  });
 });
 
 describe("TeamMemberPage personal information", () => {

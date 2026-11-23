@@ -169,6 +169,23 @@ describe("EmployeeHistory", () => {
     expect(screen.getByText("Joined")).toBeInTheDocument();
   });
 
+  // A plain lead may not see a report's personal information, and a change's
+  // "new value" IS the current value — so for them the changes go entirely:
+  // no tab, not in All, not in any count.
+  it("leaves personal-info changes out for someone who may not see personal information", () => {
+    loaded({
+      periods: [period()],
+      events: [event(), event({ field: "city", sourceTable: "personal_info_audit", previousValue: "Kandy", currentValue: "Galle" })],
+    });
+    render(<EmployeeHistory employeeId="LK0123" showPersonalInfo={false} />);
+
+    expect(screen.getByRole("tab", { name: "All 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Personal Info/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("City")).not.toBeInTheDocument();
+    expect(screen.queryByText("Galle")).not.toBeInTheDocument();
+    expect(screen.getByText("Designation")).toBeInTheDocument();
+  });
+
   it("links a relocated employment to the one it came from", () => {
     loaded({
       periods: [

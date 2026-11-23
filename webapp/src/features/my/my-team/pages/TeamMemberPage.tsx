@@ -160,9 +160,11 @@ function TeamMemberRecord({ employeeId }: { employeeId: string | undefined }) {
         </>
       )}
 
-      {/* Mounted only once opened, so the timeline is fetched on demand. */}
+      {/* Mounted only once opened, so the timeline is fetched on demand.
+          Personal-info changes follow the Personal information rule above:
+          a lead who can't open that section doesn't read it here either. */}
       <CollapsibleSection title="History">
-        <EmployeeHistory employeeId={employeeId} />
+        <EmployeeHistory employeeId={employeeId} showPersonalInfo={gate.canReadAnyEmployee} />
       </CollapsibleSection>
     </Box>
   );

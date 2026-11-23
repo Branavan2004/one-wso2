@@ -43,13 +43,31 @@ import {
 // Takes any employee id, so the employee detail page can show a colleague's
 // timeline with the same component. What it holds is the backend's call: on
 // your own profile there is no "by …" and no system runs.
-export default function EmployeeHistory({ employeeId }: { employeeId: string | undefined }) {
+//
+// `showPersonalInfo={false}` drops personal-info changes before anything is
+// counted or listed. The backend sends a lead every change to a report's
+// personal details, and a change's new value is the current value — so for
+// someone who may not open Personal information, the changes must go from
+// every view, "All" and the counts included, not just lose their tab.
+export default function EmployeeHistory({
+  employeeId,
+  showPersonalInfo = true,
+}: {
+  employeeId: string | undefined;
+  showPersonalInfo?: boolean;
+}) {
   const history = useEmployeeHistory(employeeId);
   // Not remembered: a filter set days ago and forgotten is how a reader
   // concludes data is missing. Every visit starts showing everything.
   const [view, setView] = useState<HistoryView>("all");
 
-  const data = history.data;
+  const data = useMemo(
+    () =>
+      history.data && !showPersonalInfo
+        ? { ...history.data, events: history.data.events.filter((e) => e.sourceTable !== "personal_info_audit") }
+        : history.data,
+    [history.data, showPersonalInfo],
+  );
   const counts = useMemo(() => (data ? countByCategory(data) : null), [data]);
   const periods = useMemo(() => newestFirst(data?.periods ?? []), [data]);
 
