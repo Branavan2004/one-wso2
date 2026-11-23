@@ -21,6 +21,7 @@ import { HttpError } from "@api/http";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import SectionHeader from "../../../people-ops/components/SectionHeader";
 import { usePeopleOpsGate } from "../../../people-ops/api/usePeopleOpsGate";
+import { useUserInfo } from "@api/useUserInfo";
 import ProfileHero from "../../components/ProfileHero";
 import GeneralInfo from "../../components/GeneralInfo";
 import ResignationDetails from "../../components/ResignationDetails";
@@ -46,9 +47,10 @@ import ReportingLineNote from "../components/ReportingLineNote";
 // Personal information and emergency contacts are a different matter. The
 // backend serves them only to admin, Employee View and Resignation
 // (canReadAnyEmployee), never to a lead as such, so people-app shows them only
-// to a lead who also holds one of those roles — and so does this page. For
-// everyone else the sections are not rendered and the request is never made;
-// for those roles it waits until a section is opened.
+// to a lead who also holds one of those roles, or who is looking at their own
+// record — and so does this page. For everyone else the sections are not
+// rendered and the request is never made; otherwise it waits until a section
+// is opened.
 export default function TeamMemberPage() {
   const { employeeId } = useParams<{ employeeId: string }>();
   // Keyed by the member, so moving to another one — the reporting-line note
@@ -64,10 +66,16 @@ function TeamMemberRecord({ employeeId }: { employeeId: string | undefined }) {
   const reportingLine = useTeamMemberReportingLine(employeeId);
 
   const gate = usePeopleOpsGate();
+  // A lead can sit in their own chain, so their own row opens here. That's
+  // their own record, which the backend serves them — the People App treats
+  // it as the self view and shows it, and so does this page.
+  const viewer = useUserInfo();
+  const isSelf = Boolean(employeeId) && viewer.data?.employeeId === employeeId;
+  const canSeePersonal = gate.canReadAnyEmployee || isSelf;
   const [wantsPersonal, setWantsPersonal] = useState(false);
   const personal = useMePersonalInfo(
     employeeId,
-    gate.canReadAnyEmployee && wantsPersonal && Boolean(employeeId),
+    canSeePersonal && wantsPersonal && Boolean(employeeId),
   );
   const openPersonal = () => setWantsPersonal(true);
 
@@ -124,7 +132,7 @@ function TeamMemberRecord({ employeeId }: { employeeId: string | undefined }) {
       {/* Renders nothing unless the member is leaving or has left. */}
       <ResignationDetails employee={e} />
 
-      {gate.canReadAnyEmployee && (
+      {canSeePersonal && (
         <>
           <CollapsibleSection title="Personal information" onOpen={openPersonal}>
             {personal.isError ? (
@@ -164,7 +172,7 @@ function TeamMemberRecord({ employeeId }: { employeeId: string | undefined }) {
           Personal-info changes follow the Personal information rule above:
           a lead who can't open that section doesn't read it here either. */}
       <CollapsibleSection title="History">
-        <EmployeeHistory employeeId={employeeId} showPersonalInfo={gate.canReadAnyEmployee} />
+        <EmployeeHistory employeeId={employeeId} showPersonalInfo={canSeePersonal} />
       </CollapsibleSection>
     </Box>
   );

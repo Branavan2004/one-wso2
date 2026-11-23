@@ -46,10 +46,10 @@ vi.mock("../api/useTeamSearch", () => ({
 // people-app's /user-info privileges, run through the real capability mapping.
 const EMPLOYEE = 987;
 const LEAD = 993;
-const access = vi.hoisted(() => ({ privileges: [] as number[] }));
+const access = vi.hoisted(() => ({ privileges: [] as number[], employeeId: "LK999999" }));
 vi.mock("@api/useUserInfo", () => ({
   useUserInfo: () => ({
-    data: { privileges: access.privileges },
+    data: { privileges: access.privileges, employeeId: access.employeeId },
     isPending: false,
     isError: false,
     refetch: () => {},
@@ -145,6 +145,7 @@ beforeEach(() => {
   team.error = null;
   team.reportingLine = { isError: false };
   access.privileges = [EMPLOYEE, LEAD];
+  access.employeeId = "LK999999";
   personal.data = undefined;
   personal.useMePersonalInfo.mockReset();
   personal.useMePersonalInfo.mockImplementation((_id?: string, enabled?: boolean) => ({
@@ -370,6 +371,16 @@ describe("TeamMemberPage personal information", () => {
 
   // The reporting-line note links straight to a colleague's page. Opening a
   // section for one person must not open it — and fetch it — for the next.
+  // A lead can be in their own chain (their own row in My Team). That's
+  // their own record, which they may read — the People App treats it as the
+  // self view and shows it.
+  it("is shown to a lead opening their own record", () => {
+    access.employeeId = "LK100003";
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Personal information" }));
+    expect(personal.useMePersonalInfo).toHaveBeenLastCalledWith("LK100003", true);
+  });
+
   it("starts closed again on the next member's page", () => {
     access.privileges = [EMPLOYEE, LEAD, 989];
     team.reportingLine = {
