@@ -21,6 +21,7 @@ import { HttpError } from "@api/http";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import SectionHeader from "../../../people-ops/components/SectionHeader";
 import { usePeopleOpsGate } from "../../../people-ops/api/usePeopleOpsGate";
+import PendingChangesBanner from "../../../people-ops/components/PendingChangesBanner";
 import { useUserInfo } from "@api/useUserInfo";
 import ProfileHero from "../../components/ProfileHero";
 import GeneralInfo from "../../components/GeneralInfo";
@@ -125,6 +126,13 @@ function TeamMemberRecord({ employeeId }: { employeeId: string | undefined }) {
       <Box sx={{ mt: -0.75, mb: 1 }}>
         <ReportingLineNote line={reportingLine.data} />
       </Box>
+
+      {/* As in the People App: what's queued for this report, for a lead who
+          also holds a People Ops role (the backend refuses a plain lead), and
+          never with a cancel — nothing is edited from My Team. */}
+      {employeeId && !isSelf && (
+        <PendingChangesBanner employeeId={employeeId} canCancel={false} enabled={gate.canReadAnyEmployee} />
+      )}
 
       <SectionHeader>General information</SectionHeader>
       <GeneralInfo employee={e} isLoading={isLoading} />

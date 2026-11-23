@@ -48,6 +48,26 @@ vi.mock("../api/useOrgChartEntities", async (importOriginal) => ({
   useEmployeesBasicInfo: () => ({ data: [], isPending: false, isLoading: false, isError: false }),
 }));
 vi.mock("@hooks/useAccessToken", () => ({ useAccessToken: () => async () => "token" }));
+vi.mock("../api/useScheduledChanges", () => ({
+  useScheduledChanges: () => ({
+    data: [
+      {
+        id: 7,
+        employeeId: 1,
+        effectiveDate: "2026-12-01",
+        changes: { team_id: 12 },
+        expected: {},
+        status: "PENDING",
+        appliedOn: null,
+        failureReason: null,
+        createdBy: "admin@wso2.com",
+        createdOn: "2026-11-20T10:00:00",
+      },
+    ],
+    isError: false,
+  }),
+  useCancelScheduledChange: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 
 const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
 const { default: EmployeeDetailPage } = await import("./EmployeeDetailPage");
@@ -116,6 +136,14 @@ describe("EmployeeDetailPage", () => {
     expect(history.useEmployeeHistory).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(history.useEmployeeHistory).toHaveBeenCalledWith("LK100003");
+  });
+
+  // A change queued for a later date is shown above the record, so nobody
+  // works from a value about to change. Employee View can see it, not cancel it.
+  it("shows changes scheduled for later, without a cancel for Employee View", () => {
+    show();
+    expect(screen.getByText("Team changes on 1 Dec 2026")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
   // Collapsed, as the People App has them, and not requested until opened.

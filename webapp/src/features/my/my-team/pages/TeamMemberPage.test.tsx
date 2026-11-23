@@ -68,6 +68,12 @@ vi.mock("../../api/useMeProfile", async (importOriginal) => ({
 const history = vi.hoisted(() => ({ useEmployeeHistory: vi.fn() }));
 vi.mock("../../api/useEmployeeHistory", () => ({ useEmployeeHistory: history.useEmployeeHistory }));
 
+const scheduled = vi.hoisted(() => ({ useScheduledChanges: vi.fn() }));
+vi.mock("@features/people-ops/api/useScheduledChanges", () => ({
+  useScheduledChanges: scheduled.useScheduledChanges,
+  useCancelScheduledChange: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
 vi.mock("../../api/useUpdatePersonalInfo", () => ({
   useUpdatePersonalInfo: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -146,6 +152,8 @@ beforeEach(() => {
   team.reportingLine = { isError: false };
   access.privileges = [EMPLOYEE, LEAD];
   access.employeeId = "LK999999";
+  scheduled.useScheduledChanges.mockReset();
+  scheduled.useScheduledChanges.mockReturnValue({ data: undefined, isError: false });
   personal.data = undefined;
   personal.useMePersonalInfo.mockReset();
   personal.useMePersonalInfo.mockImplementation((_id?: string, enabled?: boolean) => ({
@@ -398,6 +406,49 @@ describe("TeamMemberPage personal information", () => {
 
     expect(screen.getByRole("button", { name: "Personal information" })).toHaveAttribute("aria-expanded", "false");
     expect(personal.useMePersonalInfo).toHaveBeenLastCalledWith("LK100002", false);
+  });
+});
+
+// As in the People App: a lead who also holds admin, Employee View or
+// Resignation sees what's scheduled for their report — never with a cancel,
+// since nothing is edited from My Team. A plain lead is refused the list by
+// the backend, so it isn't asked for.
+describe("TeamMemberPage scheduled changes", () => {
+  beforeEach(() => {
+    scheduled.useScheduledChanges.mockReset();
+    scheduled.useScheduledChanges.mockImplementation((_id: string, enabled: boolean) => ({
+      data: enabled
+        ? [
+            {
+              id: 7,
+              employeeId: 1,
+              effectiveDate: "2026-12-01",
+              changes: { team_id: 12 },
+              expected: {},
+              status: "PENDING",
+              appliedOn: null,
+              failureReason: null,
+              createdBy: "admin@wso2.com",
+              createdOn: "2026-11-20T10:00:00",
+            },
+          ]
+        : undefined,
+      isError: false,
+    }));
+  });
+
+  it("are shown, without a cancel, to a lead who also has admin", () => {
+    access.privileges = [EMPLOYEE, LEAD, 999];
+    renderPage();
+    expect(screen.getByText("Team changes on 1 Dec 2026")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
+  it("aren't asked for by a plain lead", () => {
+    renderPage();
+    expect(screen.queryByText(/changes on/)).toBeNull();
+    const enabledCalls = scheduled.useScheduledChanges.mock.calls.filter(([, enabled]) => enabled);
+    expect(enabledCalls).toEqual([]);
   });
 });
 

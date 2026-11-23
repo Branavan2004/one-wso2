@@ -30,6 +30,8 @@ import { describeError } from "@api/errors";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import PeopleOpsShell from "../components/PeopleOpsShell";
 import { usePeopleOpsGate } from "../api/usePeopleOpsGate";
+import { useUserInfo } from "@api/useUserInfo";
+import PendingChangesBanner from "../components/PendingChangesBanner";
 import SectionHeader from "../components/SectionHeader";
 import { ALL_EMPLOYEES_PATH, EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
 
@@ -64,6 +66,8 @@ export default function EmployeeDetailPage() {
   // fetch and cache the viewer's own record behind a page that says no employee
   // was specified.
   const wanted = gate.canReadAnyEmployee && Boolean(employeeId);
+  const viewer = useUserInfo();
+  const isSelf = Boolean(employeeId) && viewer.data?.employeeId === employeeId;
   const { data, isLoading, isError, error } = useMeProfile(employeeId, wanted);
   const navigate = useNavigate();
   const location = useLocation();
@@ -121,6 +125,12 @@ export default function EmployeeDetailPage() {
               colleague's record whenever the employee fetch is still in
               flight or came back empty. */}
           <ProfileHero employee={employee} isLoading={isLoading} />
+
+          {/* Not on your own record, as in the People App; cancelling is the
+              same permission as editing — admin. */}
+          {!isSelf && (
+            <PendingChangesBanner employeeId={employeeId} canCancel={gate.isAdmin} enabled={wanted} />
+          )}
 
           <SectionHeader>General information</SectionHeader>
           <GeneralInfo employee={employee} isLoading={isLoading} />

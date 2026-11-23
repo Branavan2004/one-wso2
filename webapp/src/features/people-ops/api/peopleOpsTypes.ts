@@ -231,6 +231,25 @@ export interface EmploymentType {
   isActive: boolean;
 }
 
+// GET /employees/{id}/scheduled-changes — a General information change queued
+// for a later date. `changes` is keyed by DATABASE column (team_id,
+// manager_email, …); the banner turns those into labels.
+export interface ScheduledChange {
+  id: number;
+  employeeId: number;
+  /** The employee ID as people say it; checked against the one asked for. */
+  employeeIdentifier?: string;
+  /** YYYY-MM-DD, a calendar day where the employee works. */
+  effectiveDate: string;
+  changes: Record<string, unknown>;
+  expected: Record<string, unknown>;
+  status: string;
+  appliedOn: string | null;
+  failureReason: string | null;
+  createdBy: string;
+  createdOn: string;
+}
+
 // GET /leadership-groups. Without includeInactive (admin only) it returns the
 // active attributes, which is all a filter should offer.
 export interface LeadershipGroup {

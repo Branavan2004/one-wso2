@@ -63,6 +63,13 @@ export const peopleServiceUrls = {
   // reading their own report get both.
   employeeHistory: (employeeId: string) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/history`,
+  // GET (admin, Employee View, Resignation) / POST (admin): changes to General
+  // information queued for a later date. `?pendingOnly=true` on the GET.
+  scheduledChanges: (employeeId: string) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/scheduled-changes`,
+  // DELETE (admin): cancel one that hasn't been applied.
+  scheduledChange: (employeeId: string, changeId: number) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/scheduled-changes/${changeId}`,
 
   // POST, but a READ — filters/sort/pagination are too large for a query
   // string. Consumed with useQuery and the payload in the query key, per the
