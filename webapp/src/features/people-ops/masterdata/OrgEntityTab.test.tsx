@@ -71,6 +71,15 @@ describe("OrgEntityTab paging", () => {
   });
 });
 
+describe("OrgEntityTab editing", () => {
+  // As in the People App, the edit dialog names what's being edited.
+  it("names the entity in the edit dialog's title", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Team 03" }));
+    expect(screen.getByText("Edit team: Team 03")).toBeInTheDocument();
+  });
+});
+
 describe("OrgEntityTab sorting", () => {
   it("sorts by a column from its header, and reverses on a second click", () => {
     show();

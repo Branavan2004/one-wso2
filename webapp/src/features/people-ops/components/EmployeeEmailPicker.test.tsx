@@ -24,7 +24,12 @@ import userEvent from "@testing-library/user-event";
 // which is exactly the case React Query leaves `pending` for good. Reading that
 // flag showed a spinner forever in the one situation where nothing was ever
 // going to arrive.
-const roster = { fetching: false, enabledSeen: [] as boolean[], thumbnail: null as string | null };
+const roster = {
+  fetching: false,
+  failed: false,
+  enabledSeen: [] as boolean[],
+  thumbnail: null as string | null,
+};
 
 vi.mock("../api/useOrgChartEntities", () => ({
   useEmployeesBasicInfo: (enabled = true) => {
@@ -37,7 +42,7 @@ vi.mock("../api/useOrgChartEntities", () => ({
       // because it never fetches.
       isPending: roster.fetching || !enabled,
       isLoading: roster.fetching && enabled,
-      isError: false,
+      isError: roster.failed,
     };
   },
 }));
@@ -48,6 +53,16 @@ beforeEach(() => {
   roster.fetching = false;
   roster.enabledSeen.length = 0;
   roster.thumbnail = null;
+  roster.failed = false;
+});
+
+// An empty picker reads as "nobody works here" unless it says why.
+describe("when the staff list fails to load", () => {
+  it("says so under the field", () => {
+    roster.failed = true;
+    show();
+    expect(screen.getByText(/Couldn't load the staff list/)).toBeInTheDocument();
+  });
 });
 
 // The photo host refuses a request that carries a Referer, and an avatar then

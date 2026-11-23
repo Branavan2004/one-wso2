@@ -227,7 +227,7 @@ export function useCreateOrgChartEntity(kind: OrgEntityKind) {
 // PATCH an existing entity. Callers send only what changed.
 //
 // Deactivation (isActive: false) is refused with a 400 when the entity still
-// has employees assigned; the message says how many. The dialog disables the
+// has Active or New joiner employees assigned. The dialog disables the
 // toggle in that case, so this path is the backstop for a count that changed
 // between load and save rather than the normal way anyone meets that rule.
 export function useUpdateOrgChartEntity(kind: OrgEntityKind) {

@@ -54,12 +54,20 @@ export function buildPickerOptions(
   roster: EmployeeBasicInfo[],
   value: string,
 ): EmployeeBasicInfo[] {
+  // By name, since that's what the picker shows first; the backend's order
+  // means nothing to a reader. The People App's picker sorted its list too.
+  const sorted = [...roster].sort(
+    (a, b) =>
+      `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, undefined, {
+        sensitivity: "base",
+      }) || a.workEmail.localeCompare(b.workEmail),
+  );
   const current = value.trim();
-  if (!current) return roster;
-  const known = roster.some((e) => emailKey(e.workEmail) === emailKey(current));
+  if (!current) return sorted;
+  const known = sorted.some((e) => emailKey(e.workEmail) === emailKey(current));
   // Prepended, not appended: it is the current value, so it belongs where
   // the selected option would normally sit.
-  return known ? roster : [syntheticOption(current), ...roster];
+  return known ? sorted : [syntheticOption(current), ...sorted];
 }
 
 /** The option matching `value`, or null when nothing is selected. */
