@@ -20,22 +20,53 @@ import type { Campaign } from "../api/amplifyTypes";
 import { useAmplifyConfig } from "../api/useAmplifyData";
 import { linkedInPostUrl } from "../util/linkedinPost";
 
-// Black card with the white Amplify pulse mark at 80% of the frame height (public/amplify).
-export const DEFAULT_POST_IMAGE = "/amplify/default-post-image.svg";
+// Choreo Labs logo, drawn inline so there is nothing to fetch. White on the black card.
+function ChoreoLabsLogo() {
+  return (
+    <svg
+      data-testid="default-post-image"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 844.97 887.42"
+      fill="#fff"
+      aria-hidden="true"
+      focusable="false"
+      style={{ display: "block", height: "80%", width: "auto", maxWidth: "80%", aspectRatio: "844.97 / 887.42" }}
+    >
+      <ellipse cx="710.09" cy="282.87" rx="134.88" ry="60.8" />
+      <ellipse cx="629.81" cy="135.53" rx="129.85" ry="51.34" />
+      <ellipse cx="470.02" cy="24.5" rx="141.63" ry="24.5" />
+      <ellipse cx="710.09" cy="604.55" rx="134.88" ry="60.8" />
+      <ellipse cx="629.81" cy="751.87" rx="129.85" ry="51.34" />
+      <ellipse cx="470.02" cy="862.91" rx="141.63" ry="24.5" />
+      <ellipse cx="134.88" cy="430.4" rx="134.88" ry="60.8" />
+      <ellipse cx="181.78" cy="607.8" rx="110.13" ry="51.34" />
+      <ellipse cx="181.78" cy="252.45" rx="110.13" ry="51.34" />
+    </svg>
+  );
+}
 
 // The post's own image, or the default when the URL is empty or fails to load.
 function PostImage({ url }: { url?: string | null }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const useDefault = !url || failedUrl === url;
+  const onError = () => {
+    if (url && !useDefault) setFailedUrl(url);
+  };
+  if (useDefault) {
+    // Logo sits at 80% of the frame, centred, so it never touches the edges.
+    return (
+      <Box sx={{ width: "100%", height: "100%", bgcolor: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <ChoreoLabsLogo />
+      </Box>
+    );
+  }
   return (
     <Box
       component="img"
-      src={useDefault ? DEFAULT_POST_IMAGE : url}
+      src={url ?? undefined}
       alt=""
       loading="lazy"
-      onError={() => {
-        if (url && !useDefault) setFailedUrl(url);
-      }}
+      onError={onError}
       sx={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
     />
   );
@@ -47,7 +78,7 @@ function postDate(iso: string): string {
 }
 
 /**
- * One post: headline, "WSO2 on LinkedIn · date", image, chips, the 2–3 line
+ * One post: headline, "Choreo Labs on LinkedIn · date", image, chips, the 2–3 line
  * summary, and an action button. Same card on Celebrate, Current Posts and the
  * share dialog; only the chips and the action differ (the dialog passes none).
  */
@@ -60,12 +91,12 @@ export default function PostCard({
   chips?: ReactNode;
   action?: ReactNode;
 }) {
-  const { postLinkOrigins } = useAmplifyConfig();
+  const { campaignLinkOrigins } = useAmplifyConfig();
   return (
     <Paper variant="outlined" sx={{ p: 1.5, height: "100%", display: "flex", flexDirection: "column", gap: 1 }}>
       <Box sx={{ minWidth: 0 }}>
         <Link
-          href={linkedInPostUrl(campaign.resourceUrn, campaign.resourceUrl, postLinkOrigins)}
+          href={linkedInPostUrl(campaign.resourceUrn, campaign.resourceUrl, campaignLinkOrigins)}
           target="_blank"
           rel="noopener noreferrer"
           underline="hover"
@@ -75,7 +106,7 @@ export default function PostCard({
           {campaign.title}
         </Link>
         <Typography variant="caption" color="text.secondary">
-          WSO2 on LinkedIn · {postDate(campaign.opensAt)}
+          Choreo Labs on LinkedIn · {postDate(campaign.opensAt)}
         </Typography>
       </Box>
 

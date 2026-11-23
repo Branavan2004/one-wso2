@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   Alert,
@@ -30,7 +30,7 @@ import {
   Tabs,
   Typography,
 } from "@wso2/oxygen-ui";
-import { isSalesBackendConfigured, useMeeting } from "../api/useSalesData";
+import { isSalesBackendConfigured, useMeeting, useTranscripts } from "../api/useSalesData";
 import {
   meetingCustomer,
   meetingTypeLabel,
@@ -38,17 +38,21 @@ import {
 } from "../api/salesTypes";
 import SalesShell from "../components/SalesShell";
 import RecordingPlayer, { type RecordingPlayerHandle } from "../components/RecordingPlayer";
-import TranscriptPanel from "../components/TranscriptPanel";
+import TranscriptPanel, { type TranscriptSection } from "../components/TranscriptPanel";
+import { attachedParts, partLabel, placeLine, placeSecond, type LinePlace } from "../util/meetingParts";
 import SmartNotesPanel from "../components/SmartNotesPanel";
 import SpeakerTimeline from "../components/SpeakerTimeline";
 import { describeError, isForbidden } from "../util/salesError";
 import { useCallMeddpicc } from "../meddpicc/api/useCallMeddpicc";
 import CallMeddpiccStrip from "../meddpicc/components/CallMeddpiccStrip";
 import CallMeddpiccTab from "../meddpicc/components/CallMeddpiccTab";
-import { dealPath, MEETING_TABS, type MeetingTab } from "../util/salesPaths";
+import { dealPath, MEETING_TABS, startSecondOf, type MeetingTab } from "../util/salesPaths";
 import { LETTER_KEYS } from "../meddpicc/util/meddpiccFormat";
 import type { LetterKey } from "../meddpicc/types";
 import { formatDateTime, splitParticipants } from "../util/salesTime";
+
+/** Stands in for the recording of a meeting listed without recording parts. Never a real part id. */
+const DEFAULT_RECORDING = -1;
 
 /**
  * One meeting: the recording, and the context around it.
@@ -87,13 +91,95 @@ export default function MeetingDetailPage() {
   // state when a prop changes: the re-render happens before anything is painted, so the
   // wrong position is never on screen, and an effect would both paint it first and trip
   // the set-state-in-effect rule.
+  // A call holds a recording for each time recording was started. The one being played,
+  // by part id; null means the first. And where to start it, when a transcript line from
+  // another recording asked to switch to it.
+  const [chosenRecordingId, setChosenRecordingId] = useState<number | null>(null);
+  const [startAt, setStartAt] = useState(0);
+
   const [clockOwner, setClockOwner] = useState(meetingId);
   if (clockOwner !== meetingId) {
     setClockOwner(meetingId);
     setCurrentTime(0);
     setDuration(0);
+    setChosenRecordingId(null);
+    setStartAt(0);
   }
   const { data: meeting, isLoading, error } = useMeeting(validId ? meetingId : null);
+  // The tab, the Letter and the moment to open at all live in the URL; read below.
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Every part that can be opened, in the order they happened.
+  const recordings = useMemo(() => attachedParts(meeting?.recordings), [meeting]);
+  const transcripts = useMemo(() => attachedParts(meeting?.transcripts), [meeting]);
+  const notes = useMemo(() => attachedParts(meeting?.smartNotes), [meeting]);
+  // A quote on a deal links here with ?t=, the second it was said counted from the call's
+  // start: the recording that moment falls in opens there, until a part is picked by hand.
+  const openingSecond = startSecondOf(searchParams);
+  const opening = useMemo(
+    () => (openingSecond === null ? null : placeSecond(openingSecond, recordings, DEFAULT_RECORDING, meeting?.recordings)),
+    [openingSecond, recordings, meeting?.recordings],
+  );
+  const selected =
+    recordings.find((r) => r.id === (chosenRecordingId ?? opening?.recordingId)) ?? recordings[0] ?? null;
+  // Where the player starts: the moment the URL asked for, or where a transcript line from
+  // another part sent it (playRecording). The player reads it once, when it mounts.
+  const playerStartAt = chosenRecordingId === null && opening ? opening.offsetSeconds : startAt;
+  // The recording transcript lines are placed on and highlighted against. A meeting listed
+  // without recording parts (a meet-app from before parts, or no recording at all) still has
+  // one default recording, so its lines stay clickable and seek the player, as before parts.
+  const playingId = selected?.id ?? DEFAULT_RECORDING;
+
+  // Every transcript, each line placed on the recording it was spoken during. Shared by the
+  // Transcript tab and the timeline, from one set of cached queries.
+  const transcriptQueries = useTranscripts(
+    meeting ? meetingId : null,
+    transcripts.map((t) => t.id),
+  );
+  const sections: TranscriptSection[] = useMemo(
+    () =>
+      transcriptQueries.map((query, i) => ({
+        label: transcripts.length > 1 ? partLabel(transcripts[i], i, "Transcript") : null,
+        lines: (query.data?.lines ?? []).map((line) => ({
+          line,
+          place: placeLine(line, recordings, DEFAULT_RECORDING),
+        })),
+        isLoading: query.isLoading,
+        error: query.error,
+      })),
+    [transcriptQueries, transcripts, recordings],
+  );
+  // The timeline draws the lines spoken during the recording being played, timed from its
+  // start. Without parts (a meeting from before they were listed) it reads the transcript
+  // itself, as it always did.
+  const timelineLines = useMemo(
+    () =>
+      recordings.length === 0
+        ? undefined
+        : sections.flatMap((section) =>
+            section.lines
+              .filter(({ place }) => place?.recordingId === selected?.id)
+              .map(({ line, place }) => ({ ...line, offsetSeconds: (place as LinePlace).offsetSeconds })),
+          ),
+    [recordings, sections, selected],
+  );
+
+  // Switch to another recording, starting it at a position (0 for its start).
+  const playRecording = (recordingId: number, seconds: number) => {
+    setChosenRecordingId(recordingId);
+    setStartAt(seconds);
+    setCurrentTime(0);
+    setDuration(0);
+  };
+  // A transcript line: seek within the recording being played, or switch to the one the
+  // line was spoken during.
+  const seekLine = (place: LinePlace) => {
+    if (selected === null || place.recordingId === selected.id) {
+      playerRef.current?.seekTo(place.offsetSeconds);
+    } else {
+      playRecording(place.recordingId, place.offsetSeconds);
+    }
+  };
 
   // The call's MEDDPICC: the strip above the columns, the MEDDPICC tab, and the evidence
   // markers on the timeline all read this one answer.
@@ -105,7 +191,6 @@ export default function MeetingDetailPage() {
   // so Back still leaves the meeting instead of stepping through its tabs.
   // Summary is the default: someone opening a call wants to know what it was about
   // before they want to read it word for word.
-  const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const asked: MeetingTab = (MEETING_TABS as readonly string[]).includes(requestedTab ?? "")
     ? (requestedTab as MeetingTab)
@@ -121,6 +206,10 @@ export default function MeetingDetailPage() {
     const params = new URLSearchParams();
     if (next !== "summary") params.set("tab", next);
     if (next === "meddpicc" && letter) params.set("letter", letter);
+    // The moment stays: the link still says where the recording is, and the player keeps
+    // the part it opened.
+    const t = searchParams.get("t");
+    if (t !== null) params.set("t", t);
     setSearchParams(params, { replace: true });
   };
   const navigate = useNavigate();
@@ -189,7 +278,14 @@ export default function MeetingDetailPage() {
                 value={tab}
                 // Chosen from the tab bar, not from a circle: no Letter to mark.
                 onChange={(_, next: MeetingTab) => show(next)}
-                sx={{ mb: 2, minHeight: 36, "& .MuiTab-root": { minHeight: 36, textTransform: "none" } }}
+                // Styled like the deal page's tabs, so the two Echo screens read as one product.
+                sx={{
+                  mb: 2,
+                  minHeight: 40,
+                  borderBottom: 1,
+                  borderColor: "divider",
+                  "& .MuiTab-root": { minHeight: 40, textTransform: "none" },
+                }}
               >
                 <Tab value="summary" label="Summary" />
                 {/* Between the summary and the raw transcript: the analysis of the call sits
@@ -254,7 +350,22 @@ export default function MeetingDetailPage() {
 
                   <Divider sx={{ my: 2.5 }} />
 
-                  <SmartNotesPanel meetingId={meeting.meetingId} />
+                  {/* Every smart notes of the call, one after another; a call that had
+                      Gemini notes started more than once has one for each. */}
+                  {notes.length <= 1 ? (
+                    <SmartNotesPanel meetingId={meeting.meetingId} smartNoteId={notes[0]?.id} />
+                  ) : (
+                    <Stack spacing={2.5} divider={<Divider />}>
+                      {notes.map((note, i) => (
+                        <Box key={note.id}>
+                          <Typography variant="overline" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                            {partLabel(note, i, "Notes")}
+                          </Typography>
+                          <SmartNotesPanel meetingId={meeting.meetingId} smartNoteId={note.id} />
+                        </Box>
+                      ))}
+                    </Stack>
+                  )}
                 </Box>
               )}
 
@@ -268,30 +379,68 @@ export default function MeetingDetailPage() {
               )}
 
               {tab === "transcript" && (
-                <TranscriptPanel meetingId={meeting.meetingId} currentTime={currentTime} onSeek={seek} />
+                <TranscriptPanel
+                  sections={sections}
+                  selectedRecordingId={playingId}
+                  currentTime={currentTime}
+                  onSeek={seekLine}
+                />
               )}
             </Paper>
 
             {/* RIGHT — the recording. */}
             <Box>
+              {/* A call recorded in several parts -- stopped and started again -- gets a tab
+                  per part above the player, styled like the deal page's tabs so the Echo
+                  screens match. Nothing extra for the usual one part. */}
+              {recordings.length > 1 && (
+                <Box sx={{ mb: 1.5 }}>
+                  <Tabs
+                    value={selected?.id ?? false}
+                    onChange={(_, id: number) => playRecording(id, 0)}
+                    variant="scrollable"
+                    scrollButtons="auto"
+                    aria-label="Recording part"
+                    sx={{
+                      minHeight: 40,
+                      borderBottom: 1,
+                      borderColor: "divider",
+                      "& .MuiTab-root": { minHeight: 40, textTransform: "none" },
+                    }}
+                  >
+                    {recordings.map((recording, i) => (
+                      <Tab key={recording.id} value={recording.id} label={partLabel(recording, i)} />
+                    ))}
+                  </Tabs>
+                </Box>
+              )}
+
               <RecordingPlayer
-                // Remount per meeting: the player keeps its own retry latch and failure
-                // flag, and a <video> reused across a src change can carry the old
-                // element's buffered state with it.
-                key={meeting.meetingId}
+                // Remount per meeting and per recording: the player keeps its own retry
+                // latch and failure flag, and a <video> reused across a src change can
+                // carry the old element's buffered state with it.
+                key={`${meeting.meetingId}-${selected?.id ?? "first"}`}
                 ref={playerRef}
                 meetingId={meeting.meetingId}
+                recordingId={selected?.id}
+                startAt={playerStartAt}
                 onTimeUpdate={setCurrentTime}
                 onDurationChange={setDuration}
               />
 
-              {/* Under the recording, sharing its clock: who spoke and when. */}
+              {/* Under the recording, sharing its clock: who spoke and when, during the
+                  part being played. */}
               <SpeakerTimeline
                 meetingId={meeting.meetingId}
+                lines={timelineLines}
+                linesLoading={transcriptQueries.some((q) => q.isLoading)}
                 durationSeconds={duration}
                 currentTime={currentTime}
                 onSeek={seek}
-                markers={call.insight.markers}
+                // MEDDPICC evidence is timed from the start of the call, which is where the
+                // only recording starts but not where a later part does: drawn on a call
+                // with one recording only, rather than in the wrong place on the others.
+                markers={recordings.length > 1 ? [] : call.insight.markers}
               />
             </Box>
           </Box>

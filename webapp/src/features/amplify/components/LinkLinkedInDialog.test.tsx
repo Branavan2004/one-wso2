@@ -27,7 +27,7 @@ vi.mock("@context/notifications/NotificationsContext", () => ({
   useNotifications: () => ({ showError: vi.fn(), showSuccess: vi.fn() }),
 }));
 vi.mock("../api/useAmplifyData", () => ({
-  useAmplifyConfig: () => ({ linkedinOrgUrn: "urn:li:organization:1", privacyNoticeUrl: "https://example.test/privacy", postLinkOrigins: ["https://www.linkedin.com", "https://linkedin.com"] }),
+  useAmplifyConfig: () => ({ linkedinOrgUrn: "urn:li:organization:1", privacyNoticeUrl: "https://example.test/privacy", campaignLinkOrigins: ["https://www.linkedin.com", "https://linkedin.com"] }),
 }));
 
 import LinkLinkedInDialog from "./LinkLinkedInDialog";
@@ -50,7 +50,7 @@ describe("LinkLinkedInDialog", () => {
     renderDialog();
     expect(screen.getByText("Link Your LinkedIn Account")).toBeTruthy();
     expect(screen.getByText(/By using the Amplify App, I agree to connect my LinkedIn profile/)).toBeTruthy();
-    const link = screen.getByRole("link", { name: "WSO2 Employee Privacy Notice" });
+    const link = screen.getByRole("link", { name: "Choreo Labs Employee Privacy Notice" });
     expect(link.getAttribute("href")).toBe("https://example.test/privacy");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toContain("noopener");

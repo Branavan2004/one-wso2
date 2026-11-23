@@ -16,12 +16,12 @@
 
 import { useEffect, useRef } from "react";
 import { alpha, Box, Button, Chip, Divider, Skeleton, Stack, Typography } from "@wso2/oxygen-ui";
-import { SparklesIcon } from "@wso2/oxygen-ui-icons-react";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import type { CallMeddpicc } from "../api/useCallMeddpicc";
 import type { LetterKey } from "../types";
 import { groupEvidence, lettersInWords, type CallProposal } from "../util/callInsight";
 import { COVERAGE_LABELS, LETTER_KEYS, formatFieldValue, letterLabel } from "../util/meddpiccFormat";
+import { EchoIcon } from "./EchoMarker";
 import EvidenceItem from "./EvidenceItem";
 
 /**
@@ -72,7 +72,9 @@ export default function CallMeddpiccTab({
           ? "This call is being analysed. The evidence appears here when it's done."
           : coverage?.status === "FAILED"
             ? "MEDDPICC analysis failed for this call."
-            : "No MEDDPICC yet: this call has no transcript to analyse."}
+            : coverage?.status === "EMPTY"
+              ? "No MEDDPICC: this call's transcript is empty, so there was nothing to analyse."
+              : "No MEDDPICC yet: this call has no transcript to analyse."}
       </Typography>
     );
   }
@@ -204,7 +206,7 @@ function Suggestion({ proposal }: { proposal: CallProposal }) {
       })}
     >
       <Box component="span" sx={{ color: proposal.pending ? "warning.dark" : "text.secondary", display: "inline-flex", mt: "3px" }} aria-hidden>
-        <SparklesIcon size={14} />
+        <EchoIcon size={14} />
       </Box>
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.25 }}>
