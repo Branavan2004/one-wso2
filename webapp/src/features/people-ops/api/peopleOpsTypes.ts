@@ -77,6 +77,25 @@ export interface Employee {
   unitId: number | null;
   house: string | null;
   houseId: number | null;
+  /** Active leadership attribute names, comma-joined by the backend. */
+  leadershipGroups: string | null;
+  // Personal details. Sent only to the org-wide roles (admin, Employee View,
+  // Resignation) — which are the only ones who can open these reports — and
+  // shown only when someone picks those columns.
+  nicOrPassport?: string | null;
+  dateOfBirth?: string | null;
+  nationality?: string | null;
+  personalEmail?: string | null;
+  personalPhone?: string | null;
+  residentNumber?: string | null;
+  addressLine1?: string | null;
+  addressLine2?: string | null;
+  city?: string | null;
+  stateOrProvince?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+  /** Active contacts flattened by the backend: "name - relationship - mobile; …". */
+  emergencyContacts?: string | null;
 }
 
 export interface FilteredEmployeesResponse {
@@ -105,6 +124,8 @@ export interface Filters {
   employmentTypeIds?: number[];
   managerEmail?: string;
   gender?: string;
+  /** People holding EVERY one of these attributes (the backend ANDs them). */
+  leadershipGroupIds?: number[];
   employeeStatus?: EmployeeStatus;
   employeeStatuses?: EmployeeStatus[];
   directReports?: boolean;
@@ -208,6 +229,13 @@ export interface EmploymentType {
   id: number;
   name: string;
   isActive: boolean;
+}
+
+// GET /leadership-groups. Without includeInactive (admin only) it returns the
+// active attributes, which is all a filter should offer.
+export interface LeadershipGroup {
+  id: number;
+  name: string;
 }
 
 export interface Manager {

@@ -17,7 +17,11 @@
 import { describe, expect, it } from "vitest";
 import { cellText } from "@features/people-ops/reports/reportCells";
 import { formatReportDate } from "@features/people-ops/reports/reportFormat";
-import { EMPLOYEE_COLUMNS, getAllKeys } from "@features/people-ops/reports/reportColumns";
+import {
+  EMPLOYEE_COLUMNS,
+  getAllKeys,
+  getColumnsForStatus,
+} from "@features/people-ops/reports/reportColumns";
 import { EmployeeStatus, type Employee } from "@features/people-ops/api/peopleOpsTypes";
 
 function employee(overrides: Partial<Employee> = {}): Employee {
@@ -66,8 +70,9 @@ function employee(overrides: Partial<Employee> = {}): Employee {
     unitId: null,
     house: null,
     houseId: null,
+    leadershipGroups: null,
     ...overrides,
-  };
+  } as Employee;
 }
 
 describe("cellText", () => {
@@ -240,7 +245,55 @@ describe("reportColumns", () => {
   });
 
   it("has no duplicate keys — they address backend CSV columns", () => {
-    const keys = getAllKeys(true);
+    const keys = getColumnsForStatus(true).map((c) => c.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  // As in the People App: the backend turns this key into one Yes/No column
+  // per active attribute in the CSV.
+  it("offers leadership attributes, selected by default", () => {
+    expect(getAllKeys(false)).toContain("leadershipGroups");
+    expect(getAllKeys(true)).toContain("leadershipGroups");
+  });
+
+  // Offered on both reports, but an export carries them only once someone
+  // asks for them.
+  it("offers the personal columns on both reports, unselected by default", () => {
+    const personal = [
+      "nicOrPassport",
+      "dateOfBirth",
+      "nationality",
+      "personalEmail",
+      "personalPhone",
+      "residentNumber",
+      "addressLine1",
+      "addressLine2",
+      "city",
+      "stateOrProvince",
+      "postalCode",
+      "country",
+      "emergencyContacts",
+    ];
+    for (const isResignation of [false, true]) {
+      const offered = getColumnsForStatus(isResignation).map((c) => c.key);
+      expect(offered).toEqual(expect.arrayContaining(personal));
+      for (const key of personal) expect(getAllKeys(isResignation)).not.toContain(key);
+    }
+  });
+});
+
+describe("cellText for the leadership and personal columns", () => {
+  it("lists leadership attributes readably", () => {
+    const row = employee({ leadershipGroups: "Business Leadership,Senior Leadership" });
+    expect(cellText(row, "leadershipGroups")).toBe("Business Leadership, Senior Leadership");
+    expect(cellText(employee({ leadershipGroups: null }), "leadershipGroups")).toBe("—");
+  });
+
+  it("writes a date of birth as a date", () => {
+    expect(cellText(employee({ dateOfBirth: "1990-09-04" }), "dateOfBirth")).toBe("4 Sep 1990");
+  });
+
+  it("shows a personal field as the backend sends it", () => {
+    expect(cellText(employee({ nicOrPassport: "900123456V" }), "nicOrPassport")).toBe("900123456V");
   });
 });

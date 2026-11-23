@@ -18,6 +18,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { EmployeeStatus } from "../api/peopleOpsTypes";
 import { localIsoDate } from "@utils/localDate";
@@ -122,6 +123,16 @@ describe("future joiners on the Active report", () => {
     await waitFor(() => expect(downloadMutate).toHaveBeenCalled());
     const vars = downloadMutate.mock.calls[0][0] as { filters: Record<string, unknown> };
     expect(vars.filters.employeeStatuses).toContain(EmployeeStatus.NewJoiner);
+  });
+});
+
+// The personal columns start unticked, so "fewer than all" is the default, not
+// a change worth flagging — the People App badges it anyway.
+describe("the Columns button", () => {
+  it("isn't flagged as changed before anyone changes the columns", async () => {
+    show();
+    await userEvent.setup().hover(screen.getByRole("button", { name: /columns/i }));
+    expect(await screen.findByText("Choose which columns to export")).toBeInTheDocument();
   });
 });
 

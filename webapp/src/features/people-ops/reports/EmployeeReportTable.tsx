@@ -79,8 +79,8 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50];
 const SEARCH_DEBOUNCE_MS = 300;
 
 // Columns rendered before the table starts appending a "+N more" marker.
-// Selecting all 26 would produce a table nobody can read horizontally; the
-// export still contains every selected column.
+// Showing every selected column would produce a table nobody can read
+// horizontally; the export still contains every selected column.
 const PREVIEW_COL_LIMIT = 6;
 
 // Filters that are structural rather than user choices, so they never count
@@ -248,9 +248,14 @@ export default function EmployeeReportTable({
     [appliedFilters],
   );
 
-  const deselectedCount = allColumns.length - selectedColumns.length;
-  // Only badge the column button once the selection deviates from "all".
-  const columnBadgeCount = deselectedCount > 0 ? selectedColumns.length : 0;
+  // Only badge the column button once the selection deviates from the default
+  // — which leaves the personal columns unticked, so "fewer than all" is not
+  // in itself a change.
+  const defaultKeys = useMemo(() => getAllKeys(isResignation), [isResignation]);
+  const columnsChanged =
+    selectedColumns.length !== defaultKeys.length ||
+    selectedColumns.some((key, i) => key !== defaultKeys[i]);
+  const columnBadgeCount = columnsChanged ? selectedColumns.length : 0;
 
   const visibleColumnKeys = selectedColumns.slice(0, PREVIEW_COL_LIMIT);
   const hiddenColumnCount = Math.max(0, selectedColumns.length - PREVIEW_COL_LIMIT);

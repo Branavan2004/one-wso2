@@ -16,9 +16,9 @@
 
 // The org master data behind the report filter drawer's dropdowns: business
 // units, teams, sub-teams, units, career functions, designations, companies,
-// offices and employment types.
+// offices, employment types and leadership attributes.
 //
-// All nine are fetched together by useOrgMasterData and normalised to a
+// All ten are fetched together by useOrgMasterData and normalised to a
 // single `{id, label}` option shape, because the raw payloads disagree about
 // what the label field is called (`name` for most, `careerFunction` and
 // `designation` for two). Normalising once here keeps that quirk out of the
@@ -40,6 +40,7 @@ import type {
   Company,
   Designation,
   EmploymentType,
+  LeadershipGroup,
   Office,
   OrgOption,
   SubTeam,
@@ -72,6 +73,7 @@ export interface OrgMasterData {
   companies: OrgOption[];
   offices: OrgOption[];
   employmentTypes: OrgOption[];
+  leadershipGroups: OrgOption[];
   /** True until every list has resolved — the drawer shows them as loading. */
   isLoading: boolean;
   /** At least one list failed. The drawer still opens; that dropdown is empty. */
@@ -114,6 +116,7 @@ export function useOrgMasterData(enabled = true): OrgMasterData {
       listQuery<Company>("companies", peopleServiceUrls.companies),
       listQuery<Office>("offices", peopleServiceUrls.offices()),
       listQuery<EmploymentType>("employment-types", peopleServiceUrls.employmentTypes),
+      listQuery<LeadershipGroup>("leadership-groups", peopleServiceUrls.leadershipGroups),
     ],
   });
 
@@ -127,6 +130,7 @@ export function useOrgMasterData(enabled = true): OrgMasterData {
     companies,
     offices,
     employmentTypes,
+    leadershipGroups,
   ] = results;
 
   return {
@@ -153,6 +157,11 @@ export function useOrgMasterData(enabled = true): OrgMasterData {
     offices: toOptions(offices.data as Office[] | undefined, (r) => r.id, (r) => r.name),
     employmentTypes: toOptions(
       employmentTypes.data as EmploymentType[] | undefined,
+      (r) => r.id,
+      (r) => r.name,
+    ),
+    leadershipGroups: toOptions(
+      leadershipGroups.data as LeadershipGroup[] | undefined,
       (r) => r.id,
       (r) => r.name,
     ),

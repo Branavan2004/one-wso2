@@ -78,6 +78,9 @@ export const peopleServiceUrls = {
   employmentTypes: `${peopleBackendUrl}/employment-types`,
   businessUnits: `${peopleBackendUrl}/business-units`,
   careerFunctions: `${peopleBackendUrl}/career-functions`,
+  // Active attributes for any signed-in caller; `?includeInactive=true` adds
+  // the retired ones, admin only.
+  leadershipGroups: `${peopleBackendUrl}/leadership-groups`,
   companies: `${peopleBackendUrl}/companies`,
   teams: (businessUnitId?: number) =>
     businessUnitId === undefined

@@ -31,6 +31,10 @@ const masterData: OrgMasterData = {
   companies: [],
   offices: [],
   employmentTypes: [],
+  leadershipGroups: [
+    { id: 7, label: "Business Leadership" },
+    { id: 8, label: "Senior Leadership" },
+  ],
   isLoading: false,
   isError: false,
 };
@@ -64,6 +68,18 @@ describe("ReportFilterDialog", () => {
     show();
     expect(screen.getByRole("combobox", { name: "Designation" })).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Job role" })).toBeNull();
+  });
+
+  // The People App's "Leadership Attribute (has all selected)": the backend
+  // keeps only people holding every attribute chosen.
+  it("filters on leadership attributes, keeping people who hold all of them", async () => {
+    const onApply = vi.fn();
+    show({ onApply });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: /Leadership attributes/ }));
+    await user.click(await screen.findByRole("option", { name: "Senior Leadership" }));
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ leadershipGroupIds: [8] }));
   });
 
   it("says so when the manager list couldn't be loaded", () => {

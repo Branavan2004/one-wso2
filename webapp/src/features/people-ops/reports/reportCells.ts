@@ -42,6 +42,7 @@ const DATE_KEYS = new Set([
   "resignationDate",
   "finalDayInOffice",
   "finalDayOfEmployment",
+  "dateOfBirth",
 ]);
 
 /** Preferred pixel width per column, so the table doesn't distribute evenly. */
@@ -77,6 +78,20 @@ export const COLUMN_WIDTHS: Record<string, number> = {
   finalDayInOffice: 155,
   finalDayOfEmployment: 175,
   resignationReason: 190,
+  leadershipGroups: 220,
+  nicOrPassport: 140,
+  dateOfBirth: 130,
+  nationality: 130,
+  personalEmail: 220,
+  personalPhone: 150,
+  residentNumber: 150,
+  addressLine1: 220,
+  addressLine2: 220,
+  city: 120,
+  stateOrProvince: 150,
+  postalCode: 110,
+  country: 130,
+  emergencyContacts: 280,
 };
 
 /** Non-date, non-derived keys that read a differently-named Employee field. */
@@ -107,6 +122,15 @@ export function cellText(row: Employee, columnKey: string, now?: Date): string {
   // nothing; someone serving notice has served up to today.
   if (columnKey === "lengthOfService") {
     return serviceLength(row.continuousServiceDate ?? row.startDate, now, row.finalDayOfEmployment);
+  }
+
+  // The backend joins the names with bare commas; a space reads better.
+  if (columnKey === "leadershipGroups") {
+    const names = (row.leadershipGroups ?? "")
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean);
+    return names.length > 0 ? names.join(", ") : displayValue(null);
   }
 
   const alias = FIELD_ALIASES[columnKey];

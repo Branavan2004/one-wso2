@@ -300,6 +300,32 @@ function ReportFilterDialogBody({
               renderInput={(params) => <TextField {...params} label="Gender" />}
             />
 
+            {/* The People App's "Leadership Attribute (has all selected)": the
+                backend keeps only people holding every one chosen. */}
+            <Autocomplete<OrgOption, true, false, false>
+              multiple
+              options={masterData.leadershipGroups}
+              getOptionLabel={(o) => o.label}
+              isOptionEqualToValue={(opt, val) => opt.id === val.id}
+              value={masterData.leadershipGroups.filter((o) =>
+                (draft.leadershipGroupIds ?? []).includes(o.id),
+              )}
+              onChange={(_, selected) =>
+                // Absent when empty, so an untouched filter isn't counted.
+                set({ leadershipGroupIds: selected.length > 0 ? selected.map((o) => o.id) : undefined })
+              }
+              loading={masterData.isLoading}
+              size="small"
+              slotProps={{ listbox: { style: { maxHeight: 240 } } }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Leadership attributes"
+                  helperText="People who hold all of the ones chosen"
+                />
+              )}
+            />
+
             {showEmployeeStatusFilter && (
               <Autocomplete<EmployeeStatus, false, false, false>
                 options={Object.values(EmployeeStatus)}
