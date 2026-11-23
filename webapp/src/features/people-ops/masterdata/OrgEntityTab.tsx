@@ -29,7 +29,9 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
+  TableSortLabel,
   TextField,
   Tooltip,
   Typography,
@@ -48,7 +50,13 @@ import {
   useUpdateOrgChartEntity,
 } from "../api/useOrgChartEntities";
 import OrgEntityDialog from "./OrgEntityDialog";
-import { filterOrgEntities, type StatusFilter } from "./orgEntityFilter";
+import {
+  filterOrgEntities,
+  sortOrgEntities,
+  type OrgEntitySort,
+  type OrgEntitySortKey,
+  type StatusFilter,
+} from "./orgEntityFilter";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 
 // One kind's management table: search, an active/inactive filter, and a
@@ -58,6 +66,11 @@ import ErrorNotice from "@components/error-notice/ErrorNotice";
 // Everything here is client-side: these lists are tens of rows, not
 // thousands, and the endpoints return them whole with no pagination. Filtering
 // in the browser keeps it instant and avoids a request per keystroke.
+//
+// Paged and sortable as in the People App: ten rows a page by default, and
+// every column sorts from its header.
+
+const PAGE_SIZE_OPTIONS = [5, 10, 15, 20, 25];
 
 // Entity labels are stored lower-case ("sub team") so they read correctly
 // mid-sentence in buttons; a toast opens with one, so it needs a capital.
@@ -76,6 +89,8 @@ export default function OrgEntityTab({ kind }: { kind: OrgEntityKind }) {
   // Defaults to active: the inactive ones are archive, and showing them by
   // default would pad the list with entities nobody can assign to.
   const [status, setStatus] = useState<StatusFilter>("active");
+  const [sort, setSort] = useState<OrgEntitySort>(null);
+  const [pageSize, setPageSize] = useState(10);
   const [editing, setEditing] = useState<OrgChartEntity | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -91,11 +106,34 @@ export default function OrgEntityTab({ kind }: { kind: OrgEntityKind }) {
     return map;
   }, [employees.data]);
 
-  const rows = useMemo(
-    () => filterOrgEntities(entities.data ?? [], search, status, (email) =>
-      headNameByEmail.get(emailKey(email)),
-    ),
-    [entities.data, search, status, headNameByEmail],
+  const rows = useMemo(() => {
+    const headName = (email: string) => headNameByEmail.get(emailKey(email));
+    return sortOrgEntities(filterOrgEntities(entities.data ?? [], search, status, headName), sort, headName);
+  }, [entities.data, search, status, sort, headNameByEmail]);
+
+  // The page is derived from what's being looked at: change the search, the
+  // status, the sort or the page size and it falls back to the first page,
+  // rather than leaving the reader on a page that no longer exists.
+  const viewKey = JSON.stringify([search, status, sort, pageSize]);
+  const [paging, setPaging] = useState({ key: viewKey, page: 0 });
+  const page = paging.key === viewKey ? paging.page : 0;
+  const pageRows = rows.slice(page * pageSize, page * pageSize + pageSize);
+
+  // A first click sorts ascending; clicking the same column again reverses it.
+  const sortBy = (key: OrgEntitySortKey) =>
+    setSort((prev) =>
+      prev?.key === key
+        ? { key, direction: prev.direction === "asc" ? "desc" : "asc" }
+        : { key, direction: "asc" },
+    );
+  const sortLabel = (key: OrgEntitySortKey, text: string) => (
+    <TableSortLabel
+      active={sort?.key === key}
+      direction={sort?.key === key ? sort.direction : "asc"}
+      onClick={() => sortBy(key)}
+    >
+      {text}
+    </TableSortLabel>
   );
 
   const isPending = entities.isPending;
@@ -126,9 +164,11 @@ export default function OrgEntityTab({ kind }: { kind: OrgEntityKind }) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={`Search ${config.pluralLabel.toLowerCase()}`}
-          aria-label={`Search ${config.pluralLabel.toLowerCase()}`}
           sx={{ flex: "1 1 240px", maxWidth: 340 }}
           slotProps={{
+            // On the input itself: on the TextField it lands on the wrapper
+            // div, which names nothing a reader can type into.
+            htmlInput: { "aria-label": `Search ${config.pluralLabel.toLowerCase()}` },
             input: {
               startAdornment: (
                 <InputAdornment position="start">
@@ -179,13 +219,15 @@ export default function OrgEntityTab({ kind }: { kind: OrgEntityKind }) {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, minWidth: 200 }}>Name</TableCell>
-              <TableCell sx={{ fontWeight: 700, minWidth: 220 }}>{config.headColumnLabel}</TableCell>
+              <TableCell sx={{ fontWeight: 700, minWidth: 200 }}>{sortLabel("name", "Name")}</TableCell>
+              <TableCell sx={{ fontWeight: 700, minWidth: 220 }}>
+                {sortLabel("head", config.headColumnLabel)}
+              </TableCell>
               <TableCell sx={{ fontWeight: 700, width: 150 }} align="right">
-                Active employees
+                {sortLabel("employees", "Active employees")}
               </TableCell>
               <TableCell sx={{ fontWeight: 700, width: 110 }} align="center">
-                Status
+                {sortLabel("status", "Status")}
               </TableCell>
               <TableCell sx={{ width: 60 }} align="center" />
             </TableRow>
@@ -234,7 +276,7 @@ export default function OrgEntityTab({ kind }: { kind: OrgEntityKind }) {
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((row) => (
+              pageRows.map((row) => (
                 <TableRow key={row.id} hover>
                   <TableCell sx={{ fontWeight: 500 }}>{row.name}</TableCell>
                   <TableCell>
@@ -269,6 +311,18 @@ export default function OrgEntityTab({ kind }: { kind: OrgEntityKind }) {
           </TableBody>
         </Table>
       </TableContainer>
+
+      {rows.length > 0 && (
+        <TablePagination
+          component="div"
+          count={rows.length}
+          page={page}
+          rowsPerPage={pageSize}
+          rowsPerPageOptions={PAGE_SIZE_OPTIONS}
+          onPageChange={(_, next) => setPaging({ key: viewKey, page: next })}
+          onRowsPerPageChange={(event) => setPageSize(Number(event.target.value))}
+        />
+      )}
 
       <OrgEntityDialog
         open={dialogOpen}

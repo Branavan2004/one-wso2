@@ -73,3 +73,42 @@ export function filterOrgEntities(
   // stable, so equal elements keep their relative order.
   return matched.sort((a, b) => Number(b.isActive) - Number(a.isActive));
 }
+
+/** A column the table can sort by, as the People App's header-click sort. */
+export type OrgEntitySortKey = "name" | "head" | "employees" | "status";
+export type OrgEntitySort = { key: OrgEntitySortKey; direction: "asc" | "desc" } | null;
+
+const byText = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
+
+/**
+ * Rows ordered by one column, or left as they came (`null`).
+ *
+ * The head column shows a person, so it sorts by their name, falling back to
+ * the email; an entity nobody heads sorts last in either direction rather
+ * than filling the top of a descending list with blanks.
+ */
+export function sortOrgEntities(
+  rows: OrgChartEntity[],
+  sort: OrgEntitySort,
+  headName?: HeadNameLookup,
+): OrgChartEntity[] {
+  if (!sort) return rows;
+  const sign = sort.direction === "asc" ? 1 : -1;
+  const headOf = (e: OrgChartEntity) => (e.headEmail ? (headName?.(e.headEmail) ?? e.headEmail) : "");
+
+  return [...rows].sort((a, b) => {
+    switch (sort.key) {
+      case "name":
+        return sign * byText(a.name, b.name);
+      case "employees":
+        return sign * (a.activeEmployeeCount - b.activeEmployeeCount);
+      case "status":
+        return sign * (Number(b.isActive) - Number(a.isActive));
+      case "head": {
+        const [ha, hb] = [headOf(a), headOf(b)];
+        if (!ha || !hb) return Number(!ha) - Number(!hb);
+        return sign * byText(ha, hb);
+      }
+    }
+  });
+}
