@@ -41,6 +41,7 @@ function renderTable(over: Partial<Parameters<typeof MyTeamTable>[0]> = {}) {
   const onSort = vi.fn();
   const onPageChange = vi.fn();
   const onClearFilters = vi.fn();
+  const onClearSearch = vi.fn();
   render(
     <MemoryRouter initialEntries={["/me/my-team"]}>
       <Routes>
@@ -58,6 +59,8 @@ function renderTable(over: Partial<Parameters<typeof MyTeamTable>[0]> = {}) {
               onSort={onSort}
               onPageChange={onPageChange}
               onClearFilters={onClearFilters}
+              searchOnly={false}
+              onClearSearch={onClearSearch}
               {...over}
             />
           }
@@ -66,7 +69,7 @@ function renderTable(over: Partial<Parameters<typeof MyTeamTable>[0]> = {}) {
       </Routes>
     </MemoryRouter>,
   );
-  return { onSort, onPageChange, onClearFilters };
+  return { onSort, onPageChange, onClearFilters, onClearSearch };
 }
 
 const header = (name: string) => screen.getByRole("columnheader", { name });
@@ -245,6 +248,23 @@ describe("MyTeamTable empty states", () => {
     expect(screen.getByText("No one matches these filters.")).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Clear filters" }));
     expect(onClearFilters).toHaveBeenCalledTimes(1);
+  });
+
+  // "Clear filters" keeps the search, as people-app's does — so when the search
+  // is the only thing narrowing the list, that button had nothing to clear and
+  // the empty list stayed empty.
+  it("offers to clear the search when only the search is narrowing", async () => {
+    const { onClearFilters, onClearSearch } = renderTable({
+      employees: [],
+      total: 0,
+      hasFilters: true,
+      searchOnly: true,
+    });
+    expect(screen.getByText("No one matches this search.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Clear search" }));
+    expect(onClearSearch).toHaveBeenCalledTimes(1);
+    expect(onClearFilters).not.toHaveBeenCalled();
   });
 
   // Happens when the list shrinks underneath you.

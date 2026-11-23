@@ -310,8 +310,6 @@ export default function App() {
             <Route path="assigned" element={<InfraReviewAssignedTab />} />
             <Route path="all" element={<InfraReviewAllTab />} />
           </Route>
-          {/* My Team — placeholder for now; the real subordinates view is on
-              hold this iteration (mirrors people-app's lead-only nav item). */}
           {/* My Team — a lead's reporting chain, ported from people-app. */}
           <Route path="me/my-team" element={<MyTeamPage />} />
           <Route path="me/my-team/:employeeId" element={<TeamMemberPage />} />

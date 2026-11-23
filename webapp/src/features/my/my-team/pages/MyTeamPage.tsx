@@ -24,6 +24,7 @@ import {
   DEFAULT_FILTERS,
   DEFAULT_SORT,
   PAGE_SIZE,
+  activeFilterCount,
   buildSearchPayload,
   clearDependentFilters,
   filterKeyOf,
@@ -114,6 +115,7 @@ function TeamRoster({ viewerEmail }: { viewerEmail: string | undefined }) {
   // the source app's frozen chip actually showed. Only asked for when something
   // is filtering, and only one row deep since only the count is wanted.
   const filtering = hasAnyFilter(applied, searchQuery);
+  const searchOnly = activeFilterCount(applied) === 0 && searchQuery.trim().length > 0;
   const baseline = useTeamSearch(
     buildSearchPayload({ filters: DEFAULT_FILTERS, searchQuery: "", sort: DEFAULT_SORT, page: 1, pageSize: 1 }),
     filtering,
@@ -149,6 +151,13 @@ function TeamRoster({ viewerEmail }: { viewerEmail: string | undefined }) {
     setApplied(DEFAULT_FILTERS);
     setSelection(toSelection(DEFAULT_FILTERS));
     // Deliberately keeps the search text, matching the source.
+  };
+
+  // Both halves at once, so the list is unfiltered on the next paint rather
+  // than after the debounce.
+  const clearSearch = () => {
+    setSearchInput("");
+    setSearchQuery("");
   };
 
   const onSort = (field: SortableField) => {
@@ -202,9 +211,11 @@ function TeamRoster({ viewerEmail }: { viewerEmail: string | undefined }) {
           sort={sort}
           isFetching={list.isFetching}
           hasFilters={filtering}
+          searchOnly={searchOnly}
           onSort={onSort}
           onPageChange={setPage}
           onClearFilters={clearFilters}
+          onClearSearch={clearSearch}
         />
       )}
 

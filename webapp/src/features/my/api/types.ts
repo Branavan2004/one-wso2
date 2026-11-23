@@ -43,11 +43,12 @@ export type EmployeeStatus = string;
  * The statuses the team search may filter on. Closed, because these are values
  * we choose to send rather than values we have to accept.
  */
-export type EmployeeStatusFilter = "Active" | "Marked leaver" | "Left";
+export type EmployeeStatusFilter = "Active" | "Marked leaver" | "New joiner" | "Left";
 
 export const EMPLOYEE_STATUS_FILTERS: readonly EmployeeStatusFilter[] = [
   "Active",
   "Marked leaver",
+  "New joiner",
   "Left",
 ];
 

@@ -475,8 +475,8 @@ const MARKETING_OPS_SECTIONS: PerspectiveSection[] = [
 // The Me home landing. The landing page itself already is the ported
 // people-app "Me" profile view (General/Personal/Emergency/Connected, see
 // features/my/pages/MyProfilePage) — no separate "Profile" rail entry
-// needed for it. My Team mirrors people-app's lead-only nav item; it's a
-// placeholder page for now (see MyTeamComingSoonPage). Then the apps that
+// needed for it. My Team is people-app's lead-only My Team, ported (see
+// features/my/my-team). Then the apps that
 // live here — things an employee does (and, for a lead/finance-approver
 // subset of items, approves) for themself or their team, as opposed to
 // People Ops' HR-team tools: Leave, then the digiops-finance claim apps

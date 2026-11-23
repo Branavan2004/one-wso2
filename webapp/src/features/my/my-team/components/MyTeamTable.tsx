@@ -241,9 +241,11 @@ export default function MyTeamTable({
   sort,
   isFetching,
   hasFilters,
+  searchOnly,
   onSort,
   onPageChange,
   onClearFilters,
+  onClearSearch,
 }: {
   employees: Employee[];
   viewerEmail?: string;
@@ -252,10 +254,18 @@ export default function MyTeamTable({
   pageSize: number;
   sort: EmployeeSort;
   isFetching: boolean;
+  /** Anything at all is narrowing the list, the search included. */
   hasFilters: boolean;
+  /**
+   * The search is the ONLY thing narrowing it. "Clear filters" keeps the
+   * search, so then it would have nothing to clear — the empty state offers to
+   * clear the search instead.
+   */
+  searchOnly: boolean;
   onSort: (field: SortableField) => void;
   onPageChange: (page: number) => void;
   onClearFilters: () => void;
+  onClearSearch: () => void;
 }): JSX.Element {
   const navigate = useNavigate();
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -349,10 +359,10 @@ export default function MyTeamTable({
             ) : hasFilters ? (
               <Box sx={{ textAlign: "center", py: 4 }}>
                 <Typography sx={{ fontSize: 13, color: "text.disabled", mb: 1.5 }}>
-                  No one matches these filters.
+                  {searchOnly ? "No one matches this search." : "No one matches these filters."}
                 </Typography>
-                <Button size="small" variant="outlined" onClick={onClearFilters}>
-                  Clear filters
+                <Button size="small" variant="outlined" onClick={searchOnly ? onClearSearch : onClearFilters}>
+                  {searchOnly ? "Clear search" : "Clear filters"}
                 </Button>
               </Box>
             ) : (

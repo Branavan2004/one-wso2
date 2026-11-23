@@ -38,8 +38,8 @@ import {
 // The filter dialog.
 //
 // It owns a DRAFT and nothing else reaches the query until Apply. The draft is
-// seeded once, at mount — the parent mounts this only while open and keys it on
-// the applied filters, so there is no effect that could re-seed it mid-edit.
+// seeded once, at mount — the parent mounts this only while open, with no
+// `key`, so there is no effect or remount that could re-seed it mid-edit.
 // The source app re-seeded whenever the applied filters changed identity, which
 // silently discarded work in progress.
 //

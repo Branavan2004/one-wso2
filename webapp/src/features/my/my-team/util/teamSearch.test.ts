@@ -159,7 +159,7 @@ describe("filterKeyOf", () => {
     // Reordering the status chips must not throw the user back to page 1.
     const swapped = {
       ...DEFAULT_FILTERS,
-      employeeStatuses: ["Marked leaver", "Active"] as typeof DEFAULT_FILTERS.employeeStatuses,
+      employeeStatuses: [...DEFAULT_FILTERS.employeeStatuses].reverse(),
     };
     expect(filterKeyOf({ ...args, filters: swapped })).toBe(filterKeyOf(args));
   });
@@ -197,9 +197,32 @@ describe("activeFilterCount", () => {
   });
 
   it("treats a changed status selection as one filter, order-insensitively", () => {
-    expect(activeFilterCount({ ...DEFAULT_FILTERS, employeeStatuses: ["Marked leaver", "Active"] })).toBe(0);
+    const reversed = [...DEFAULT_FILTERS.employeeStatuses].reverse();
+    expect(activeFilterCount({ ...DEFAULT_FILTERS, employeeStatuses: reversed })).toBe(0);
     expect(activeFilterCount({ ...DEFAULT_FILTERS, employeeStatuses: ["Active"] })).toBe(1);
     expect(activeFilterCount({ ...DEFAULT_FILTERS, employeeStatuses: [] })).toBe(1);
+  });
+});
+
+// people-app opens My Team on Active, Marked leaver AND New joiner, with
+// "Exclude future joiners" on. The backend drops new joiners by status while
+// that switch is on, so the default list is the same either way — but turning
+// the switch off is then all it takes to see who is about to join.
+describe("future joiners", () => {
+  it("opens on people-app's current-employee statuses, new joiners included", () => {
+    expect([...DEFAULT_FILTERS.employeeStatuses].sort()).toEqual(["Active", "Marked leaver", "New joiner"]);
+    expect(DEFAULT_FILTERS.excludeFutureStartDate).toBe(true);
+  });
+
+  it("asks for new joiners once the switch alone is turned off", () => {
+    const payload = buildSearchPayload({
+      filters: { ...DEFAULT_FILTERS, excludeFutureStartDate: false },
+      searchQuery: "",
+      sort: DEFAULT_SORT,
+      page: 1,
+    });
+    expect(payload.filters.excludeFutureStartDate).toBe(false);
+    expect(payload.filters.employeeStatuses).toContain("New joiner");
   });
 });
 

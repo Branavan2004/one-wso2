@@ -211,6 +211,44 @@ describe("the search debounce firing while the dialog is open", () => {
   });
 });
 
+describe("a search that matched nobody", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  type TableProps = { hasFilters: boolean; searchOnly: boolean; onClearSearch: () => void };
+  const lastTableProps = () => tableSpy.mock.calls[tableSpy.mock.calls.length - 1][0] as TableProps;
+
+  async function search(text: string) {
+    fireEvent.change(screen.getByLabelText("Search your team"), { target: { value: text } });
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+  }
+
+  it("can be cleared from the table when nothing else is narrowing", async () => {
+    renderPage();
+    await search("nobody");
+    expect(lastTableProps().searchOnly).toBe(true);
+
+    act(() => lastTableProps().onClearSearch());
+
+    // At once, not after the debounce: the list is unfiltered on the next paint.
+    expect(screen.getByLabelText("Search your team")).toHaveValue("");
+    expect(lastTableProps().hasFilters).toBe(false);
+  });
+
+  it("isn't search-only once a filter narrows the list too", async () => {
+    renderPage();
+    await search("nobody");
+    fireEvent.click(screen.getByLabelText("Direct reports only"));
+    expect(lastTableProps().searchOnly).toBe(false);
+  });
+});
+
 describe("the search field", () => {
   it("has a label that survives being filled in", () => {
     // A placeholder disappears once anything is typed, so it cannot be the only

@@ -68,8 +68,10 @@ export const DEFAULT_FILTERS: AppliedFilters = {
   employmentTypeId: null,
   managerEmail: null,
   gender: null,
-  // Hides people who have left, matching the source's default.
-  employeeStatuses: ["Active", "Marked leaver"],
+  // people-app's current-employee scope: everyone but those who have left.
+  // New joiner is included so that turning "Exclude future joiners" off is
+  // enough to show them; while it is on, the backend drops them by status.
+  employeeStatuses: ["Active", "Marked leaver", "New joiner"],
   directReports: false,
   excludeFutureStartDate: true,
 };
