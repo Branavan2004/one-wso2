@@ -62,6 +62,15 @@ export interface ReportFilterDialogProps {
   onClearAll: () => void;
   /** Status is fixed by the report itself, so it is hidden by default. */
   showEmployeeStatusFilter?: boolean;
+  /**
+   * The All Employees list's status filter: several at once, from every
+   * status (New joiner and Left included). An empty choice means any status.
+   */
+  showStatusesFilter?: boolean;
+  /** Employment type as several at once (employmentTypeIds), as the list has it. */
+  multipleEmploymentTypes?: boolean;
+  /** The reports filter on leadership attributes; the All Employees list doesn't. */
+  showLeadershipFilter?: boolean;
   showExcludeFutureFilter?: boolean;
   showIncludeMarkedLeaversFilter?: boolean;
   /**
@@ -126,6 +135,14 @@ function OrgSelect({
   );
 }
 
+// The statuses the All Employees list can filter on, current ones first.
+const STATUS_OPTIONS: EmployeeStatus[] = [
+  EmployeeStatus.Active,
+  EmployeeStatus.MarkedLeaver,
+  EmployeeStatus.NewJoiner,
+  EmployeeStatus.Left,
+];
+
 type OrgFilterKey =
   | "businessUnitId"
   | "teamId"
@@ -160,6 +177,9 @@ function ReportFilterDialogBody({
   onApply,
   onClearAll,
   showEmployeeStatusFilter = false,
+  showStatusesFilter = false,
+  multipleEmploymentTypes = false,
+  showLeadershipFilter = true,
   showExcludeFutureFilter = true,
   showIncludeMarkedLeaversFilter = false,
   markedLeaversLabel = "Include marked leavers",
@@ -186,7 +206,7 @@ function ReportFilterDialogBody({
     companyId: draft.companyId ?? null,
   };
   const lists = useOrgReference(selection, open);
-  const leadership = useLeadershipGroups(open);
+  const leadership = useLeadershipGroups(open && showLeadershipFilter);
   const leadershipOptions = leadership.data ?? [];
   const managerEmails = lists.managers.map((m) => m.email);
 
@@ -299,18 +319,40 @@ function ReportFilterDialogBody({
             <Typography variant="overline" color="text.secondary">
               Other
             </Typography>
-            <OrgSelect
-              label="Employment type"
-              options={lists.employmentTypes}
-              value={draft.employmentTypeId}
-              loading={lists.isLoading}
-              onChange={(id) =>
-                // Clear the plural sibling: the backend treats
-                // employmentTypeId and employmentTypeIds as alternatives, and
-                // sending both is undefined behaviour.
-                set({ employmentTypeId: id, employmentTypeIds: undefined })
-              }
-            />
+            {multipleEmploymentTypes ? (
+              <Autocomplete<OrgOption, true, false, false>
+                multiple
+                options={lists.employmentTypes}
+                getOptionLabel={(o) => o.label}
+                isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                value={lists.employmentTypes.filter((o) => (draft.employmentTypeIds ?? []).includes(o.id))}
+                onChange={(_, selected) =>
+                  // The plural key, with the singular cleared: the backend
+                  // treats the two as alternatives.
+                  set({
+                    employmentTypeIds: selected.length > 0 ? selected.map((o) => o.id) : undefined,
+                    employmentTypeId: undefined,
+                  })
+                }
+                loading={lists.isLoading}
+                size="small"
+                slotProps={{ listbox: { style: { maxHeight: 240 } } }}
+                renderInput={(params) => <TextField {...params} label="Employment type" />}
+              />
+            ) : (
+              <OrgSelect
+                label="Employment type"
+                options={lists.employmentTypes}
+                value={draft.employmentTypeId}
+                loading={lists.isLoading}
+                onChange={(id) =>
+                  // Clear the plural sibling: the backend treats
+                  // employmentTypeId and employmentTypeIds as alternatives, and
+                  // sending both is undefined behaviour.
+                  set({ employmentTypeId: id, employmentTypeIds: undefined })
+                }
+              />
+            )}
 
             <Autocomplete<string, false, false, false>
               options={managerEmails}
@@ -333,29 +375,53 @@ function ReportFilterDialogBody({
 
             {/* The People App's "Leadership Attribute (has all selected)": the
                 backend keeps only people holding every one chosen. */}
-            <Autocomplete<OrgOption, true, false, false>
-              multiple
-              options={leadershipOptions}
-              getOptionLabel={(o) => o.label}
-              isOptionEqualToValue={(opt, val) => opt.id === val.id}
-              value={leadershipOptions.filter((o) =>
-                (draft.leadershipGroupIds ?? []).includes(o.id),
-              )}
-              onChange={(_, selected) =>
-                // Absent when empty, so an untouched filter isn't counted.
-                set({ leadershipGroupIds: selected.length > 0 ? selected.map((o) => o.id) : undefined })
-              }
-              loading={lists.isLoading}
-              size="small"
-              slotProps={{ listbox: { style: { maxHeight: 240 } } }}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Leadership attributes"
-                  helperText="People who hold all of the ones chosen"
-                />
-              )}
-            />
+            {showLeadershipFilter && (
+              <Autocomplete<OrgOption, true, false, false>
+                multiple
+                options={leadershipOptions}
+                getOptionLabel={(o) => o.label}
+                isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                value={leadershipOptions.filter((o) =>
+                  (draft.leadershipGroupIds ?? []).includes(o.id),
+                )}
+                onChange={(_, selected) =>
+                  // Absent when empty, so an untouched filter isn't counted.
+                  set({ leadershipGroupIds: selected.length > 0 ? selected.map((o) => o.id) : undefined })
+                }
+                loading={leadership.isLoading}
+                size="small"
+                slotProps={{ listbox: { style: { maxHeight: 240 } } }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Leadership attributes"
+                    helperText="People who hold all of the ones chosen"
+                  />
+                )}
+              />
+            )}
+
+            {showStatusesFilter && (
+              <Autocomplete<EmployeeStatus, true, false, false>
+                multiple
+                options={STATUS_OPTIONS}
+                value={draft.employeeStatuses ?? []}
+                onChange={(_, selected) =>
+                  // Empty is a real choice — any status, Left included — so
+                  // it's kept as [] rather than dropped, and the single
+                  // status is cleared: the backend takes one or the other.
+                  set({ employeeStatuses: selected, employeeStatus: undefined })
+                }
+                size="small"
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Employee status"
+                    helperText={(draft.employeeStatuses ?? []).length === 0 ? "Any status, Left included" : undefined}
+                  />
+                )}
+              />
+            )}
 
             {showEmployeeStatusFilter && (
               <Autocomplete<EmployeeStatus, false, false, false>

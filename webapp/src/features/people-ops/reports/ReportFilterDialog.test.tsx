@@ -48,7 +48,10 @@ vi.mock("@features/my/api/useOrgReference", () => ({
       designations: [{ id: 1, label: "Software Engineer" }],
       companies: [],
       offices: [],
-      employmentTypes: [],
+      employmentTypes: [
+        { id: 1, label: "Permanent" },
+        { id: 4, label: "Internship" },
+      ],
       managers: [{ email: "lead@wso2.com" }],
       isLoading: false,
       isError: lists.isError,
@@ -155,5 +158,51 @@ describe("ReportFilterDialog org filters", () => {
     show();
     await userEvent.setup().click(screen.getByRole("combobox", { name: "Manager email" }));
     expect(await screen.findByRole("option", { name: "lead@wso2.com" })).toBeInTheDocument();
+  });
+});
+
+// The All Employees list's version of the dialog, as the People App's list
+// has it: several employment types and statuses at once, and no leadership
+// filter.
+describe("ReportFilterDialog for the All Employees list", () => {
+  const showForList = (props: Partial<Props> = {}) =>
+    show({
+      multipleEmploymentTypes: true,
+      showStatusesFilter: true,
+      showLeadershipFilter: false,
+      applied: { employeeStatuses: [EmployeeStatus.Active], excludeFutureStartDate: true },
+      ...props,
+    });
+
+  it("takes several employment types at once", async () => {
+    const onApply = vi.fn();
+    showForList({ onApply });
+    const user = userEvent.setup();
+    await choose(user, "Employment type", "Permanent");
+    await choose(user, "Employment type", "Internship");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    const applied = onApply.mock.calls[0][0] as Record<string, unknown>;
+    expect(applied.employmentTypeIds).toEqual([1, 4]);
+    expect(applied.employmentTypeId).toBeUndefined();
+  });
+
+  it("filters on several statuses, New joiner and Left included", async () => {
+    const onApply = vi.fn();
+    showForList({ onApply });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Employee status" }));
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(options).toEqual(expect.arrayContaining(["New joiner", "Left"]));
+    await user.click(screen.getByRole("option", { name: "Left" }));
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect((onApply.mock.calls[0][0] as { employeeStatuses: string[] }).employeeStatuses).toEqual([
+      EmployeeStatus.Active,
+      EmployeeStatus.Left,
+    ]);
+  });
+
+  it("has no leadership filter", () => {
+    showForList();
+    expect(screen.queryByRole("combobox", { name: /Leadership attributes/ })).toBeNull();
   });
 });

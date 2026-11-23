@@ -32,8 +32,19 @@ vi.mock("@api/useUserInfo", () => ({
     refetch: () => {},
   }),
 }));
-vi.mock("../api/useEmployeeReport", () => ({ isPeopleBackendConfigured: () => true }));
+vi.mock("../api/useEmployeeReport", () => ({
+  isPeopleBackendConfigured: () => true,
+  useEmployeeSearch: () => ({ data: { employees: [], totalCount: 0 }, isLoading: false, isError: false }),
+}));
+vi.mock("@features/my/api/useOrgReference", () => ({
+  ORG_REFERENCE_KEY: ["people", "org"],
+  useOrgReference: () => ({
+    businessUnits: [], teams: [], subTeams: [], units: [], careerFunctions: [], designations: [],
+    companies: [], offices: [], employmentTypes: [], managers: [], isLoading: false, isError: false,
+  }),
+}));
 vi.mock("../reports/EmployeeReportTable", () => ({ default: () => <p>report table</p> }));
+vi.mock("../employees/EmployeeDirectoryTable", () => ({ default: () => <p>employee list</p> }));
 vi.mock("../masterdata/OrgEntityTab", () => ({ default: () => <p>org entities</p> }));
 vi.mock("../masterdata/HierarchyTab", () => ({ default: () => <p>hierarchy</p> }));
 
@@ -51,6 +62,7 @@ const { default: ActiveEmployeesReportPage } = await import("./ActiveEmployeesRe
 const { default: ResignationsReportPage } = await import("./ResignationsReportPage");
 const { default: EmployeeDetailPage } = await import("./EmployeeDetailPage");
 const { default: OrgStructurePage } = await import("./OrgStructurePage");
+const { default: AllEmployeesPage } = await import("./AllEmployeesPage");
 
 // people-app's /user-info privilege numbers.
 const EMPLOYEE = 987;
@@ -88,22 +100,33 @@ beforeEach(() => {
 describe.each([
   ["Active Employees", () => render(<ActiveEmployeesReportPage />)],
   ["Resignations", () => render(<ResignationsReportPage />)],
-])("the %s report", (_name, renderPage) => {
+  // people-app's Employees › All has the same allowRoles as the reports.
+  ["All Employees", () => render(<AllEmployeesPage />, { wrapper: MemoryRouter })],
+])("the %s page", (_name, renderPage) => {
   it.each(READ_ANY_EMPLOYEE)("is open to %s", (role) => {
     as(role);
     renderPage();
-    expect(screen.getByText("report table")).toBeInTheDocument();
+    expect(screen.getByText(/report table|employee list/)).toBeInTheDocument();
   });
 
   it.each(NOT_READ_ANY_EMPLOYEE)("is closed to %s, and says who it is open to", (role) => {
     as(role);
     renderPage();
-    expect(screen.queryByText("report table")).not.toBeInTheDocument();
+    expect(screen.queryByText(/report table|employee list/)).not.toBeInTheDocument();
     expect(screen.getByText(/People Ops admins, and to people with Employee View or Resignation access/)).toBeInTheDocument();
   });
 });
 
 describe("an employee's record", () => {
+  // Opened straight from a link, there's no list to go back to; the employee
+  // list is where a record belongs now that it exists.
+  it("goes back to the employee list when opened from a link", () => {
+    as("admin");
+    renderDetail();
+    expect(screen.getByRole("button", { name: "Back to all employees" })).toBeInTheDocument();
+    expect(screen.getByText("Employees")).toBeInTheDocument();
+  });
+
   it.each(READ_ANY_EMPLOYEE)("is fetched and shown to %s", (role) => {
     as(role);
     renderDetail();

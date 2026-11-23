@@ -346,9 +346,16 @@ export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
       },
     ],
   },
-  // people-app's allowRoles for its reports: admin, Employee View and
-  // Resignation — the roles its backend lets read any employee. The pages
-  // check the same (PeopleOpsShell access="readAnyEmployee").
+  // people-app's allowRoles for Employees › All and its reports: admin,
+  // Employee View and Resignation — the roles its backend lets read any
+  // employee. The pages check the same (PeopleOpsShell access="readAnyEmployee").
+  {
+    id: "people-all-employees",
+    label: "All Employees",
+    icon: UsersRoundIcon,
+    path: "/people-ops/employees",
+    requires: ["admin", "employeeView", "resignation"],
+  },
   {
     id: "people-active-employee-report",
     label: "Active Employees",

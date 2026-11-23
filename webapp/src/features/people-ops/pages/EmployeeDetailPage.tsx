@@ -27,7 +27,7 @@ import ErrorNotice from "@components/error-notice/ErrorNotice";
 import PeopleOpsShell from "../components/PeopleOpsShell";
 import { usePeopleOpsGate } from "../api/usePeopleOpsGate";
 import SectionHeader from "../components/SectionHeader";
-import { ACTIVE_EMPLOYEES_REPORT_PATH, REPORTS_EYEBROW } from "../reports/reportRoutes";
+import { ALL_EMPLOYEES_PATH, EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
 
 // One employee's full record, reached by clicking a row in a report.
 //
@@ -70,21 +70,21 @@ export default function EmployeeDetailPage() {
   const personal = useMePersonalInfo(employeeId, wanted);
   const personalInfo = personal.data;
 
-  // Both reports link here, so a fixed path would send someone who arrived
-  // from Resignations to Active Employees — and either way, a fresh link
+  // The employee list and both reports link here, so a fixed path would send
+  // someone back to the wrong one — and either way, a fresh link
   // loses the search and filters they had set. Going back through history
   // returns them to the exact list they left.
   //
   // `location.key` is "default" only on a first entry with no history to pop
-  // (a pasted URL, a new tab). There, fall back to the Active report, which
-  // is at least a sensible landing place.
+  // (a pasted URL, a new tab). There, fall back to the employee list, which
+  // is where a record sits.
   const cameFromAList = location.key !== "default";
   const goBack = () =>
-    cameFromAList ? navigate(-1) : navigate(ACTIVE_EMPLOYEES_REPORT_PATH);
+    cameFromAList ? navigate(-1) : navigate(ALL_EMPLOYEES_PATH);
 
   return (
     <PeopleOpsShell
-      eyebrow={REPORTS_EYEBROW}
+      eyebrow={EMPLOYEES_EYEBROW}
       access="readAnyEmployee"
       title={employee ? `${employee.firstName} ${employee.lastName}` : "Employee"}
       // "Loading…" only while something is loading: a refused or failed
@@ -93,7 +93,7 @@ export default function EmployeeDetailPage() {
     >
       <Box sx={{ mb: 2 }}>
         <Button size="small" onClick={goBack} startIcon={<ArrowLeftIcon size={16} />}>
-          {cameFromAList ? "Back" : "Back to active employees"}
+          {cameFromAList ? "Back" : "Back to all employees"}
         </Button>
       </Box>
 

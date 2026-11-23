@@ -78,6 +78,7 @@ import OrgStructurePage from "@features/people-ops/pages/OrgStructurePage";
 import MySubscriptionsPage from "@features/subscriptions/pages/MySubscriptionsPage";
 import ManageSubscriptionsPage from "@features/subscriptions/pages/ManageSubscriptionsPage";
 import EmployeeDetailPage from "@features/people-ops/pages/EmployeeDetailPage";
+import AllEmployeesPage from "@features/people-ops/pages/AllEmployeesPage";
 import MyProfilePage from "@features/my/pages/MyProfilePage";
 import ParGroupPage, {
   ParGroupIndex,
@@ -976,8 +977,10 @@ export default function App() {
             path="people-ops/master-data/org-structure"
             element={<OrgStructurePage />}
           />
-          {/* One employee's record, reached from a report row. Same gate as
-              the reports; the backend lets those roles read any employee. */}
+          {/* The organisation's employee list — people-app's Employees › All —
+              and one employee's record, reached from it or a report row. Same
+              gate as the reports; the backend lets those roles read anyone. */}
+          <Route path="people-ops/employees" element={<AllEmployeesPage />} />
           <Route
             path="people-ops/employees/:employeeId"
             element={<EmployeeDetailPage />}

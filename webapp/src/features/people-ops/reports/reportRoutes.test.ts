@@ -22,6 +22,7 @@
 import { describe, expect, it } from "vitest";
 import { PEOPLE_OPS_SECTIONS, SUBSCRIPTION_ITEM_IDS } from "@constants/perspectives";
 import {
+  ALL_EMPLOYEES_PATH,
   ACTIVE_EMPLOYEES_REPORT_PATH,
   ORG_STRUCTURE_PATH,
   RESIGNATIONS_REPORT_PATH,
@@ -32,6 +33,15 @@ function section(id: string) {
 }
 
 describe("People Ops rail sections", () => {
+  // people-app's Employees › All, with the same allowRoles as the reports.
+  it("points the All Employees entry at the list route", () => {
+    expect(section("people-all-employees")).toMatchObject({
+      label: "All Employees",
+      path: ALL_EMPLOYEES_PATH,
+      requires: ["admin", "employeeView", "resignation"],
+    });
+  });
+
   it("points the Active employees entry at the report route", () => {
     expect(section("people-active-employee-report")).toMatchObject({
       label: "Active Employees",
@@ -140,7 +150,11 @@ describe("People Ops rail sections", () => {
       (s) => s.path,
     );
     expect(live.length).toBeGreaterThan(0);
-    const READ_ANY_EMPLOYEE_GATED = new Set(["people-active-employee-report", "people-resignation-report"]);
+    const READ_ANY_EMPLOYEE_GATED = new Set([
+      "people-all-employees",
+      "people-active-employee-report",
+      "people-resignation-report",
+    ]);
     for (const s of live) {
       if (NOT_ADMIN_GATED.has(s.id)) {
         expect(s.requires).toBeUndefined();

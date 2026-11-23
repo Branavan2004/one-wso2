@@ -60,9 +60,10 @@ function seenBy(role: RoleName | "employee", id: string): boolean {
 }
 
 describe.each([
+  ["All Employees", "people-all-employees"],
   ["Active Employees", "people-active-employee-report"],
   ["Resignations", "people-resignation-report"],
-])("the %s report", (_name, id) => {
+])("the %s entry", (_name, id) => {
   it("is in the menu", () => {
     expect(find(id)).toBeDefined();
   });

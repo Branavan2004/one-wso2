@@ -19,8 +19,10 @@
 // would be spelled out in App.tsx, the perspective registry, and both pages —
 // four chances for a typo that only shows up as a blank screen at runtime.
 
-import { ChartNoAxesCombinedIcon, DatabaseIcon } from "@wso2/oxygen-ui-icons-react";
+import { ChartNoAxesCombinedIcon, DatabaseIcon, UsersRoundIcon } from "@wso2/oxygen-ui-icons-react";
 
+/** People App's Employees › All — the organisation's employee list. */
+export const ALL_EMPLOYEES_PATH = "/people-ops/employees";
 export const ACTIVE_EMPLOYEES_REPORT_PATH = "/people-ops/reports/active-employees";
 export const RESIGNATIONS_REPORT_PATH = "/people-ops/reports/resignations";
 export const ORG_STRUCTURE_PATH = "/people-ops/master-data/org-structure";
@@ -39,6 +41,13 @@ export const REPORTS_EYEBROW = {
 export const MASTER_DATA_EYEBROW = {
   icon: DatabaseIcon,
   label: "Master data",
+} as const;
+
+// The employee list and an employee's record. The record is reached from the
+// list and from both reports, so it carries this rather than "Reports".
+export const EMPLOYEES_EYEBROW = {
+  icon: UsersRoundIcon,
+  label: "Employees",
 } as const;
 
 export function employeeDetailPath(employeeId: string): string {
