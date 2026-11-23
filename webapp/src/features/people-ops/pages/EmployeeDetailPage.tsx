@@ -45,8 +45,12 @@ import { ALL_EMPLOYEES_PATH, EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
 // that renders the Me profile view with an employee id and `readOnly`. So this
 // composes the same profile cards rather than duplicating them — header,
 // General information, Resignation details, Personal information, Emergency
-// contacts and History, in the People App's order — and passes viewOnly so
-// none of them offers an edit affordance — these are someone else's details.
+// contacts and History, in the People App's order.
+//
+// Editing follows the People App's roles, never on your own record: admin
+// changes every section (General information now or on a later date), and
+// Resignation records a departure (Resign) or corrects one. Employee View only
+// reads. One section is edited at a time.
 //
 // ConnectedServices is deliberately NOT here, unlike on the Me page. It reads
 // the signed-in user from useUserInfo internally, so it would render the
@@ -107,6 +111,8 @@ export default function EmployeeDetailPage() {
   // changed in Resignation details — and never on your own record.
   const canResign = gate.canRecordResignation && employee?.employeeStatus === "Active" && !isSelf;
   const [resignOpen, setResignOpen] = useState(false);
+
+  const canEditPersonal = gate.isAdmin && !isSelf;
 
   // One section at a time, as in the People App: two open editors could each
   // save over the record the other read.
@@ -213,7 +219,16 @@ export default function EmployeeDetailPage() {
                 Couldn&apos;t load this employee&apos;s personal information.
               </ErrorNotice>
             ) : (
-              <PersonalInfo personalInfo={personalInfo} isLoading={personal.isPending} viewOnly />
+              // Admin changes these as the People App lets them — identity
+              // fields included — but not on their own record.
+              <PersonalInfo
+                personalInfo={personalInfo}
+                employeeId={employeeId}
+                isLoading={personal.isPending}
+                viewOnly={!canEditPersonal}
+                canEditIdentity={canEditPersonal}
+                {...sectionLock("personal")}
+              />
             )}
           </CollapsibleSection>
 
@@ -225,8 +240,10 @@ export default function EmployeeDetailPage() {
             ) : (
               <EmergencyContacts
                 contacts={personalInfo?.emergencyContacts ?? undefined}
+                employeeId={employeeId}
                 isLoading={personal.isPending}
-                viewOnly
+                viewOnly={!canEditPersonal}
+                {...sectionLock("contacts")}
               />
             )}
           </CollapsibleSection>

@@ -387,3 +387,72 @@ describe("PersonalInfo", () => {
     });
   });
 });
+
+// People Ops on a colleague's record: the identity fields too, the country
+// from the People App's list, and each change listed before it's saved.
+describe("PersonalInfo for People Ops", () => {
+  const adminCard = (personalInfo: EmployeePersonalInfo) => (
+    <NotificationsProvider>
+      <PersonalInfo personalInfo={personalInfo} employeeId="E1" canEditIdentity />
+    </NotificationsProvider>
+  );
+
+  beforeEach(() => mutate.mockReset());
+
+  it("edits the identity fields, listing each change before saving only what changed", async () => {
+    render(adminCard(info("Colombo")));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.queryByText(/are managed by the people operations team/)).toBeNull();
+    const last = screen.getByRole("textbox", { name: "Last name" });
+    await user.clear(last);
+    await user.type(last, "Perera");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+    expect(dialog).toHaveTextContent("Update Personal information?");
+    expect(dialog).toHaveTextContent("Last name");
+    expect(dialog).toHaveTextContent("Doe");
+    expect(dialog).toHaveTextContent("Perera");
+    await user.click(screen.getByRole("button", { name: "Update" }));
+    expect(mutate).toHaveBeenCalledWith({ lastName: "Perera" }, expect.anything());
+  });
+
+  it("holds the identity fields to the People App's rules", async () => {
+    render(adminCard(info("Colombo")));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.clear(screen.getByRole("textbox", { name: "Nationality" }));
+    const nic = screen.getByRole("textbox", { name: "NIC/Passport" });
+    await user.clear(nic);
+    await user.type(nic, "AB#1");
+    expect(screen.getByText("Nationality is required")).toBeInTheDocument();
+    expect(
+      screen.getByText("NIC/Passport must contain only letters, numbers, hyphens, or spaces (5-20 characters)"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  // An old value that wouldn't pass today isn't sent, so it doesn't block.
+  it("doesn't hold an unchanged identity field to today's rules", async () => {
+    render(adminCard({ ...info("Colombo"), nicOrPassport: "N1" }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.type(screen.getByRole("textbox", { name: "City" }), " North");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  });
+
+  it("picks the country from the People App's list", async () => {
+    render(adminCard(info("Colombo")));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("combobox", { name: "Country" })).toBeInTheDocument();
+  });
+
+  it("isn't offered to the employee themselves", async () => {
+    render(card(info("Colombo")));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.queryByRole("textbox", { name: "Last name" })).toBeNull();
+    expect(screen.getByText(/are managed by the people operations team/)).toBeInTheDocument();
+  });
+});

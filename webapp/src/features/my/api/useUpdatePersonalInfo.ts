@@ -52,6 +52,9 @@ export function useUpdatePersonalInfo(employeeId: string | undefined) {
         // without this an edit saved but the card kept showing the old values.
         qc.invalidateQueries({ queryKey: ["me-personal"] }),
         qc.invalidateQueries({ queryKey: ["user-info"] }),
+        // The record's per-field history icons read it, so a change just
+        // made has its entry beside the field straight away.
+        qc.invalidateQueries({ queryKey: ["employee-history"] }),
       ]);
     },
   });

@@ -189,6 +189,69 @@ describe("EmployeeDetailPage", () => {
     expect(screen.getByRole("button", { name: "Emergency contacts" })).toBeInTheDocument();
   });
 
+  // Admin changes a colleague's personal details, as in the People App; one
+  // section at a time.
+  describe("Personal information", () => {
+    const withDetails = () =>
+      personal.useMePersonalInfo.mockImplementation(() => ({
+        data: {
+          id: 1,
+          nicOrPassport: "N12345",
+          firstName: "Jane",
+          lastName: "Perera",
+          fullName: "Jane Perera",
+          title: "Ms",
+          dob: "1990-01-01",
+          gender: "Female",
+          nationality: "Sri Lankan",
+          personalEmail: null,
+          personalPhone: null,
+          residentNumber: null,
+          addressLine1: null,
+          addressLine2: null,
+          city: "Colombo",
+          stateOrProvince: null,
+          postalCode: null,
+          country: null,
+          emergencyContacts: null,
+        },
+        isPending: false,
+        isError: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      }));
+    const personalCard = () => {
+      fireEvent.click(screen.getByRole("button", { name: "Personal information" }));
+      return screen.getByRole("button", { name: "Personal information" }).closest("section") ?? document.body;
+    };
+
+    it("can be edited by admin", () => {
+      viewer.privileges = [987, 999];
+      withDetails();
+      show();
+      personalCard();
+      expect(screen.getAllByRole("button", { name: "Edit" }).length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("can't be edited by Employee View", () => {
+      withDetails();
+      show();
+      personalCard();
+      expect(screen.getByText("Colombo")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    });
+
+    it("waits while another section is being edited", () => {
+      viewer.privileges = [987, 999];
+      withDetails();
+      show();
+      personalCard();
+      const [general, personalEdit] = screen.getAllByRole("button", { name: "Edit" });
+      fireEvent.click(general);
+      expect(personalEdit).toBeDisabled();
+    });
+  });
+
   // A recorded departure is corrected in place by admin and Resignation;
   // Employee View only reads it.
   describe("Resignation details", () => {

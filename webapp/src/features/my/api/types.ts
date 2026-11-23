@@ -323,6 +323,15 @@ export interface UpdatePersonalInfoPayload {
   stateOrProvince?: string;
   postalCode?: string;
   country?: string;
+  // Identity — admin only; the backend refuses them from anyone else.
+  title?: string;
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  nicOrPassport?: string;
+  dob?: string;
+  gender?: string;
+  nationality?: string;
   // Backend replaces the whole array atomically — always send the full
   // desired end-state, not a diff.
   emergencyContacts?: EmergencyContact[];

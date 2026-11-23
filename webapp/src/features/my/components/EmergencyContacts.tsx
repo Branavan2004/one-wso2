@@ -81,15 +81,24 @@ export default function EmergencyContacts({
   employeeId,
   isLoading,
   viewOnly = false,
+  locked = false,
+  onEditingChange,
 }: {
   contacts?: EmergencyContact[];
   employeeId?: string;
   isLoading?: boolean;
   viewOnly?: boolean;
+  /** Another section of the record is being edited — one at a time. */
+  locked?: boolean;
+  onEditingChange?: (editing: boolean) => void;
 }) {
   const initial = useMemo<EmergencyContactRow[]>(() => normalize(contacts), [contacts]);
   const [form, setForm] = useState<EmergencyContactRow[]>(initial);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(false);
+  const setEditing = (value: boolean) => {
+    setEditingState(value);
+    onEditingChange?.(value);
+  };
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationContent | null>(null);
@@ -212,7 +221,8 @@ export default function EmergencyContacts({
         {!viewOnly && (
           <EditToggle
             editing={editing}
-            canEdit={Boolean(employeeId)}
+            canEdit={Boolean(employeeId) && !locked}
+            lockedReason={locked ? "Finish editing the other section first" : undefined}
             pending={mutation.isPending}
             onEnter={enterEdit}
             onCancel={askDiscard}
