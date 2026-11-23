@@ -76,6 +76,14 @@ export const peopleServiceUrls = {
   // only the fields sent are written.
   employeeJobInfo: (employeeId: string) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/job-info`,
+  // GET (admin): every employment under a work email — the earlier ones a
+  // relocation can carry continuous service from.
+  continuousServiceRecords: (workEmail: string) =>
+    `${peopleBackendUrl}/continuous-service-records?workEmail=${encodeURIComponent(workEmail)}`,
+  // POST {epf} → {epfExists}: whether any employee already holds this EPF.
+  validateEpf: `${peopleBackendUrl}/employees/validate-epf`,
+  // GET: the houses an employee can belong to.
+  houses: `${peopleBackendUrl}/houses`,
   // DELETE (admin): cancel one that hasn't been applied.
   scheduledChange: (employeeId: string, changeId: number) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/scheduled-changes/${changeId}`,

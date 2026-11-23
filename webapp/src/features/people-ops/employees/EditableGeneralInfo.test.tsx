@@ -1,0 +1,265 @@
+// Copyright (c) 2026 WSO2 LLC. (https://www.wso2.com).
+//
+// WSO2 LLC. licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+// An admin changing someone's General information, as the People App lets
+// them: the form, its rules, the confirmation, and now or later. The rules
+// and lists are the real ones; only the network is faked.
+
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Employee } from "@features/my/api/types";
+
+const option = (id: number, label: string) => ({ id, label });
+
+vi.mock("@features/my/api/useOrgReference", () => ({
+  useOrgReference: (selection: { businessUnitId: number | null; teamId: number | null }) => ({
+    businessUnits: [option(40, "Engineering")],
+    teams: selection.businessUnitId === 40 ? [option(50, "Platform"), option(51, "Identity"), option(52, "Solo")] : [],
+    subTeams:
+      selection.teamId === 50
+        ? [option(60, "Runtime")]
+        : selection.teamId === 51
+          ? [option(61, "IAM")]
+          : [],
+    units: [option(70, "Core")],
+    careerFunctions: [option(80, "Engineering")],
+    designations: [],
+    companies: [option(10, "WSO2 - Sri Lanka")],
+    offices: [option(20, "Colombo")],
+    employmentTypes: [],
+    managers: [],
+    isLoading: false,
+    isError: false,
+  }),
+}));
+
+const network = vi.hoisted(() => ({
+  jobInfo: vi.fn(),
+  schedule: vi.fn(),
+  epfTaken: vi.fn(),
+}));
+vi.mock("../api/useEditorLists", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/useEditorLists")>()),
+  useEditorLists: () => ({
+    companies: [{ id: 10, name: "WSO2 - Sri Lanka", allowedLocations: [{ location: "Sri Lanka", probationPeriod: 6 }] }],
+    designations: [{ id: 90, designation: "Software Engineer", jobBand: 7 }],
+    employmentTypes: [{ id: 1, name: "Permanent", isActive: true }],
+    houses: [{ id: 30, name: "Phoenix" }],
+    leadershipGroups: [
+      { id: 1, name: "Leadership Group", isActive: true },
+      { id: 2, name: "Senior Leadership", isActive: true },
+    ],
+    isLoading: false,
+    isError: false,
+  }),
+  useServiceRecords: () => ({ data: [], isSuccess: true }),
+  useEpfCheck: () => network.epfTaken,
+}));
+vi.mock("../api/useOrgChartEntities", () => ({
+  useEmployeesBasicInfo: () => ({ data: [{ workEmail: "lead@wso2.com" }, { workEmail: "other@wso2.com" }] }),
+}));
+vi.mock("../api/useScheduledChanges", () => ({
+  useScheduledChanges: () => ({ data: [{ changes: { job_role: "QA" } }] }),
+}));
+vi.mock("../api/useUpdateJobInfo", () => ({
+  useUpdateJobInfo: () => ({ mutateAsync: network.jobInfo, isPending: false }),
+}));
+vi.mock("../api/useScheduleChange", () => ({
+  useScheduleChange: () => ({ mutateAsync: network.schedule, isPending: false }),
+}));
+
+const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
+const { default: EditableGeneralInfo } = await import("./EditableGeneralInfo");
+
+const record = (overrides: Partial<Employee> = {}): Employee =>
+  ({
+    employeeId: "LK100003",
+    firstName: "Jane",
+    lastName: "Perera",
+    workEmail: "jane@wso2.com",
+    epf: "EPF-1",
+    employmentTypeId: 1,
+    employmentType: "Permanent",
+    startDate: "2021-03-07",
+    probationEndDate: "2021-09-07",
+    agreementEndDate: null,
+    continuousServiceRecord: null,
+    companyId: 10,
+    company: "WSO2 - Sri Lanka",
+    officeId: 20,
+    office: "Colombo",
+    workLocation: "Sri Lanka",
+    houseId: 30,
+    house: "Phoenix",
+    businessUnitId: 40,
+    businessUnit: "Engineering",
+    teamId: 50,
+    team: "Platform",
+    subTeamId: 60,
+    subTeam: "Runtime",
+    unitId: 70,
+    unit: "Core",
+    leadershipGroupIds: [1],
+    leadershipGroups: "Leadership Group",
+    careerFunctionId: 80,
+    designationId: 90,
+    designation: "Software Engineer",
+    jobBand: 7,
+    secondaryJobTitle: null,
+    jobRole: "Backend",
+    externalDesignation: null,
+    managerEmail: "lead@wso2.com",
+    additionalManagerEmails: null,
+    employeeStatus: "Active",
+    subordinateCount: 0,
+    finalDayInOffice: null,
+    finalDayOfEmployment: null,
+    resignationReason: null,
+    ...overrides,
+  }) as Employee;
+
+const show = (canEdit = true) =>
+  render(
+    <NotificationsProvider>
+      <EditableGeneralInfo employee={record()} employeeId="LK100003" canEdit={canEdit} />
+    </NotificationsProvider>,
+  );
+
+const pick = async (field: string, choice: string) => {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: field }));
+  await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: choice }));
+};
+
+const dialogGone = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+beforeEach(() => {
+  network.jobInfo.mockReset().mockResolvedValue(undefined);
+  network.schedule.mockReset().mockResolvedValue(undefined);
+  network.epfTaken.mockReset().mockResolvedValue(false);
+});
+
+describe("EditableGeneralInfo", () => {
+  it("isn't editable for anyone but admin", () => {
+    show(false);
+    expect(screen.getByText("Platform")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
+  it("moves someone to a new team, confirming each change by name", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await pick("Team", "Identity");
+
+    // The old sub team went with the old team, and can't just be dropped.
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByText("Choose a sub team — a sub team can't be removed once set")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await pick("Sub team", "IAM");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+    expect(within(dialog).getByText("Update General information?")).toBeInTheDocument();
+    expect(within(dialog).getByText("Platform")).toBeInTheDocument();
+    expect(within(dialog).getByText("Identity")).toBeInTheDocument();
+    expect(within(dialog).getByText("Runtime")).toBeInTheDocument();
+    expect(within(dialog).getByText("IAM")).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: "Apply now" })).toBeChecked();
+
+    await user.click(within(dialog).getByRole("button", { name: "Update" }));
+    expect(network.jobInfo).toHaveBeenCalledWith({ teamId: 51, subTeamId: 61, unitId: -1 });
+    expect(network.schedule).not.toHaveBeenCalled();
+    expect(await screen.findByText("General information updated")).toBeInTheDocument();
+  });
+
+  // The backend has no way to clear a sub team.
+  it("won't move someone with a sub team to a team that has none", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await pick("Team", "Solo");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByText(/This team has no sub teams/)).toBeInTheDocument();
+    expect(network.jobInfo).not.toHaveBeenCalled();
+  });
+
+  it("holds a change for a later date, naming one already queued for the same field", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const jobRole = screen.getByRole("textbox", { name: "Job role" });
+    await user.clear(jobRole);
+    await user.type(jobRole, "Frontend");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+    expect(within(dialog).getByText("Job role already has a change scheduled. Both will apply, in date order.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: "Apply on a date" }));
+    expect(within(dialog).getByRole("button", { name: "Update" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("Effective date"), { target: { value: "2099-01-15" } });
+    await user.click(within(dialog).getByRole("button", { name: "Update" }));
+
+    expect(network.schedule).toHaveBeenCalledWith({ effectiveDate: "2099-01-15", changes: { jobRole: "Frontend" } });
+    expect(network.jobInfo).not.toHaveBeenCalled();
+    expect(await screen.findByText("Change scheduled for 15 Jan 2099.")).toBeInTheDocument();
+  });
+
+  // The People App offered it, and the backend refused.
+  it("doesn't offer a later date for what can't be scheduled", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("combobox", { name: "Leadership attributes" }));
+    await user.click(screen.getByRole("option", { name: "Senior Leadership" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+    expect(within(dialog).queryByRole("radio", { name: "Apply on a date" })).toBeNull();
+    expect(
+      within(dialog).getByText("This applies now — Leadership attributes can't be scheduled for a later date."),
+    ).toBeInTheDocument();
+  });
+
+  it("won't save an EPF another employee already has", async () => {
+    network.epfTaken.mockResolvedValue(true);
+    show();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const epf = screen.getByRole("textbox", { name: "EPF" });
+    await user.clear(epf);
+    await user.type(epf, "EPF-9");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Update" }));
+
+    expect(network.epfTaken).toHaveBeenCalledWith("EPF-9");
+    expect(await screen.findByText("EPF EPF-9 already belongs to another employee.")).toBeInTheDocument();
+    expect(network.jobInfo).not.toHaveBeenCalled();
+    await dialogGone();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+  });
+
+  it("asks when and why someone is leaving when their status moves to Marked leaver", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await pick("Employee status", "Marked leaver");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByText("Last day in office is required")).toBeInTheDocument();
+    expect(screen.getByText("Resignation reason is required")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

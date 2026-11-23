@@ -37,6 +37,7 @@ import { useUpdateJobInfo } from "../api/useUpdateJobInfo";
 import { useRecordResignation } from "../api/useRecordResignation";
 import ConfirmChangesDialog from "./ConfirmChangesDialog";
 import ResignationFields from "./ResignationFields";
+import { OTHER_SECTION_EDITING, type SectionLock } from "./sectionLock";
 import {
   DATE_ORDER_MESSAGE,
   draftFromRecord,
@@ -54,6 +55,8 @@ export default function EditableResignationDetails({
   canEdit,
   asAdmin,
   fieldHistory,
+  locked,
+  onEditingChange,
 }: {
   employee?: Employee;
   employeeId: string;
@@ -62,11 +65,15 @@ export default function EditableResignationDetails({
   /** Admin saves through job-info; Resignation through /resignation. */
   asAdmin: boolean;
   fieldHistory?: FieldHistoryRenderer;
-}) {
+} & SectionLock) {
   const viaJobInfo = useUpdateJobInfo(employeeId);
   const viaResignation = useRecordResignation(employeeId);
   const { showSuccess } = useNotifications();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(false);
+  const setEditing = (value: boolean) => {
+    setEditingState(value);
+    onEditingChange?.(value);
+  };
   const [draft, setDraft] = useState<ResignationDraft>(() => draftFromRecord(recordOf(employee)));
   const [tried, setTried] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -130,7 +137,8 @@ export default function EditableResignationDetails({
         action={
           <EditToggle
             editing={editing}
-            canEdit={Boolean(employee)}
+            canEdit={Boolean(employee) && !locked}
+            lockedReason={locked ? OTHER_SECTION_EDITING : undefined}
             pending={saving}
             onEnter={enterEdit}
             onCancel={askDiscard}

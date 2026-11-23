@@ -26,15 +26,18 @@ export default function EditToggle({
   pending,
   onEnter,
   onCancel,
+  lockedReason,
 }: {
   editing: boolean;
   canEdit: boolean;
   pending: boolean;
   onEnter: () => void;
   onCancel: () => void;
+  /** Why Edit is off, said in its tooltip — "Finish editing the other section first". */
+  lockedReason?: string;
 }) {
   return (
-    <Tooltip title={editing ? "Cancel edit" : "Edit"} placement="left">
+    <Tooltip title={editing ? "Cancel edit" : (lockedReason ?? "Edit")} placement="left">
       <span>
         <IconButton
           size="small"

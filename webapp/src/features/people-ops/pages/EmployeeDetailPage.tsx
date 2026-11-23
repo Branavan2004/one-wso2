@@ -20,7 +20,6 @@ import { ArrowLeftIcon } from "@wso2/oxygen-ui-icons-react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useMeProfile, useMePersonalInfo } from "@features/my/api/useMeProfile";
 import ProfileHero from "@features/my/components/ProfileHero";
-import GeneralInfo from "@features/my/components/GeneralInfo";
 import PersonalInfo from "@features/my/components/PersonalInfo";
 import EmergencyContacts from "@features/my/components/EmergencyContacts";
 import CollapsibleSection from "@features/my/components/CollapsibleSection";
@@ -36,6 +35,7 @@ import { useUserInfo } from "@api/useUserInfo";
 import PendingChangesBanner from "../components/PendingChangesBanner";
 import ResignEmployeeDialog from "../employees/ResignEmployeeDialog";
 import EditableResignationDetails from "../employees/EditableResignationDetails";
+import EditableGeneralInfo from "../employees/EditableGeneralInfo";
 import SectionHeader from "../components/SectionHeader";
 import { ALL_EMPLOYEES_PATH, EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
 
@@ -108,6 +108,14 @@ export default function EmployeeDetailPage() {
   const canResign = gate.canRecordResignation && employee?.employeeStatus === "Active" && !isSelf;
   const [resignOpen, setResignOpen] = useState(false);
 
+  // One section at a time, as in the People App: two open editors could each
+  // save over the record the other read.
+  const [editingSection, setEditingSection] = useState<string | null>(null);
+  const sectionLock = (section: string) => ({
+    locked: editingSection !== null && editingSection !== section,
+    onEditingChange: (editing: boolean) => setEditingSection(editing ? section : null),
+  });
+
   // The employee list and both reports link here, so a fixed path would send
   // someone back to the wrong one — and either way, a fresh link
   // loses the search and filters they had set. Going back through history
@@ -173,8 +181,17 @@ export default function EmployeeDetailPage() {
             <PendingChangesBanner employeeId={employeeId} canCancel={gate.isAdmin} enabled={wanted} />
           )}
 
+          {/* Admin edits it in place, as in the People App — now or on a
+              later date — but not on their own record. */}
           <SectionHeader>General information</SectionHeader>
-          <GeneralInfo employee={employee} isLoading={isLoading} fieldHistory={fieldHistory} />
+          <EditableGeneralInfo
+            employee={employee}
+            isLoading={isLoading}
+            employeeId={employeeId}
+            canEdit={gate.isAdmin && !isSelf}
+            fieldHistory={fieldHistory}
+            {...sectionLock("general")}
+          />
 
           {/* Renders nothing unless the employee is leaving or has left.
               Admin and Resignation correct it in place, as in the People App
@@ -185,6 +202,7 @@ export default function EmployeeDetailPage() {
             canEdit={gate.canRecordResignation && !isSelf}
             asAdmin={gate.isAdmin}
             fieldHistory={fieldHistory}
+            {...sectionLock("resignation")}
           />
 
           {/* Its own request, so its own failure. Without the notice a failed

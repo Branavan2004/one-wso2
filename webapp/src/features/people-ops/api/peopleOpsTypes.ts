@@ -255,6 +255,8 @@ export interface ScheduledChange {
 export interface LeadershipGroup {
   id: number;
   name: string;
+  /** Only with `?includeInactive=true` does a retired one come back. */
+  isActive?: boolean;
 }
 
 export interface Manager {

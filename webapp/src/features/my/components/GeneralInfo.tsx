@@ -61,11 +61,14 @@ export default function GeneralInfo({
   employee,
   isLoading,
   fieldHistory,
+  action,
 }: {
   employee?: Employee;
   isLoading?: boolean;
   /** Each field's history control, on someone else's record; absent on your own. */
   fieldHistory?: FieldHistoryRenderer;
+  /** A control in the card's top-right corner — People Ops' Edit. */
+  action?: ReactNode;
 }) {
   if (!employee) {
     return (
@@ -151,7 +154,8 @@ export default function GeneralInfo({
   ];
 
   return (
-    <Card variant="outlined" sx={{ p: 2 }}>
+    <Card variant="outlined" sx={{ p: 2, position: "relative" }}>
+      {action && <Box sx={{ position: "absolute", top: 8, right: 8, zIndex: 1 }}>{action}</Box>}
       <FieldGrid fields={withFieldHistory(fields, AUDIT_FIELDS, fieldHistory)} />
     </Card>
   );

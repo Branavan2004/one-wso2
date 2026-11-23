@@ -109,6 +109,10 @@ export interface Employee {
   unitId: number | null;
   house: string | null;
   houseId: number | null;
+  /** The leadership attributes' ids, for People Ops' editor. */
+  leadershipGroupIds?: number[] | null;
+  /** `employee.id` of the earlier employment this one continues (a relocation). */
+  continuousServiceRecord?: number | null;
 }
 
 // Mirrors people-app's database:EmergencyContact — name/relationship/mobile

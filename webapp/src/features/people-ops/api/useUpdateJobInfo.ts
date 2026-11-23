@@ -23,12 +23,9 @@ import { authedPatch } from "@api/http";
 import { useAccessToken } from "@hooks/useAccessToken";
 import { peopleServiceUrls } from "@config/apiConfig";
 import { refetchEmployeeRecord } from "./useRecordResignation";
+import type { JobInfoChanges } from "../employees/generalInfo";
 
-export interface JobInfoPayload {
-  finalDayInOffice?: string;
-  finalDayOfEmployment?: string;
-  resignationReason?: string;
-}
+export type JobInfoPayload = JobInfoChanges;
 
 export function useUpdateJobInfo(employeeId: string) {
   const getAccessToken = useAccessToken();

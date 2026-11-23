@@ -27,6 +27,7 @@ export default function ConfirmChangesDialog({
   section,
   rows,
   pending,
+  confirmDisabled,
   onConfirm,
   onClose,
   children,
@@ -36,6 +37,8 @@ export default function ConfirmChangesDialog({
   section: string;
   rows: ChangeRow[];
   pending?: boolean;
+  /** Something below still has to be settled — a date to apply it on. */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onClose: () => void;
   /** Anything more to settle before saving, below the changes. */
@@ -76,7 +79,14 @@ export default function ConfirmChangesDialog({
         <Button size="small" onClick={onClose} disabled={pending}>
           Cancel
         </Button>
-        <Button size="small" variant="contained" color="primary" onClick={onConfirm} disabled={pending} autoFocus>
+        <Button
+          size="small"
+          variant="contained"
+          color="primary"
+          onClick={onConfirm}
+          disabled={pending || confirmDisabled}
+          autoFocus
+        >
           {pending ? "Saving…" : "Update"}
         </Button>
       </DialogActions>
