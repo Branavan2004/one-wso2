@@ -102,7 +102,7 @@ export default function PersonalInfo({
           </Stack>
         ) : (
           <Typography sx={{ fontSize: 13, color: "text.secondary", py: 1 }}>
-            Personal information isn't available for your account right now.
+            Personal information isn&apos;t available right now.
           </Typography>
         )}
       </Card>

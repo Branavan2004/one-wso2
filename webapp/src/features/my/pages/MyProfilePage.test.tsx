@@ -64,5 +64,7 @@ describe("MyProfilePage", () => {
     expect(screen.getByText(/Couldn't load your profile/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Profile not found" })).not.toBeInTheDocument();
+    // An internal service name means nothing to the reader.
+    expect(screen.queryByText(/people-app backend/)).not.toBeInTheDocument();
   });
 });

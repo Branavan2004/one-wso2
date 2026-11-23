@@ -58,6 +58,18 @@ const card = (personalInfo: EmployeePersonalInfo) => (
   </NotificationsProvider>
 );
 
+// The card also shows a colleague's details, where "your account" is wrong.
+describe("PersonalInfo with nothing to show", () => {
+  it("says so without assuming whose record it is", () => {
+    render(
+      <NotificationsProvider>
+        <PersonalInfo employeeId="E1" />
+      </NotificationsProvider>,
+    );
+    expect(screen.getByText("Personal information isn't available right now.")).toBeInTheDocument();
+  });
+});
+
 describe("PersonalInfo", () => {
   it("shows refreshed details while not editing", () => {
     const { rerender } = render(card(info("Colombo")));

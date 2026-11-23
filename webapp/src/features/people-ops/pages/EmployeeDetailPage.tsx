@@ -87,7 +87,9 @@ export default function EmployeeDetailPage() {
       eyebrow={REPORTS_EYEBROW}
       access="readAnyEmployee"
       title={employee ? `${employee.firstName} ${employee.lastName}` : "Employee"}
-      subtitle={employee?.workEmail ?? "Loading employee record…"}
+      // "Loading…" only while something is loading: a refused or failed
+      // request left it up for good.
+      subtitle={employee?.workEmail ?? (isLoading ? "Loading employee record…" : undefined)}
     >
       <Box sx={{ mb: 2 }}>
         <Button size="small" onClick={goBack} startIcon={<ArrowLeftIcon size={16} />}>

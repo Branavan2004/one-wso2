@@ -160,7 +160,10 @@ export default function ProfileHero({
           <IconButton
             aria-label="View QR code"
             onClick={() => setQrOpen(true)}
-            disabled={!employeeId || noHouse}
+            // Not until the record has loaded: before that, whether there's a
+            // house (which the code needs) is unknown, and a click could only
+            // fail. The People App shows the button only once it has.
+            disabled={!employee || !employeeId || noHouse}
             size="small"
             sx={{
               border: 1,
@@ -180,6 +183,9 @@ export default function ProfileHero({
         open={qrOpen}
         employeeId={employeeId}
         email={workEmail}
+        // The signed-in user's own profile is the one place that passes
+        // userInfo; everywhere else this is a colleague's record.
+        forSelf={Boolean(userInfo)}
         onClose={() => setQrOpen(false)}
       />
     </Box>

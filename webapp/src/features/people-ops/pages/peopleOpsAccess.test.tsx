@@ -118,6 +118,8 @@ describe("an employee's record", () => {
     renderDetail();
     expect(profile.useMeProfile).not.toHaveBeenCalledWith("LK0001", true);
     expect(screen.queryByText("employee record")).not.toBeInTheDocument();
+    // Nothing is being loaded, so the page mustn't say it is.
+    expect(screen.queryByText("Loading employee record…")).not.toBeInTheDocument();
   });
 });
 

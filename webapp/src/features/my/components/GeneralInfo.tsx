@@ -182,7 +182,7 @@ function FieldGridSkeleton({ rows }: { rows: number }) {
 function UnavailableNotice() {
   return (
     <Typography sx={{ fontSize: 13, color: "text.secondary", py: 1 }}>
-      General information isn't available for your account right now.
+      General information isn&apos;t available right now.
     </Typography>
   );
 }

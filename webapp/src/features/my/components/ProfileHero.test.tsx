@@ -19,9 +19,15 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Employee, UserInfo } from "../api/types";
 
-// The QR dialog stays closed in these tests, so it never fetches — but it
-// still reads a token getter from Asgardeo, which has no provider here.
+// The QR dialog reads a token getter from Asgardeo, which has no provider
+// here. When a test opens it, the backend fails to make the image.
 vi.mock("@hooks/useAccessToken", () => ({ useAccessToken: () => async () => "token" }));
+vi.mock("@api/http", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@api/http")>()),
+  fetchWithReauth: vi.fn(
+    async () => new Response(JSON.stringify({ message: "Error occurred while generating QR code" }), { status: 500 }),
+  ),
+}));
 
 const { default: ProfileHero } = await import("./ProfileHero");
 
@@ -94,6 +100,29 @@ describe("ProfileHero", () => {
     render(<ProfileHero employee={employee({ house: "Phoenix" })} />);
 
     expect(screen.getByRole("button", { name: "View QR code" })).toBeEnabled();
+  });
+
+  // Whether there's a house isn't known until the record arrives; the People
+  // App only shows the button once it has. Clicking earlier could only fail.
+  it("doesn't offer the QR code before the record has loaded", () => {
+    render(<ProfileHero userInfo={userInfo} />);
+    expect(screen.getByRole("button", { name: "View QR code" })).toBeDisabled();
+  });
+
+  describe("when the QR code can't be generated", () => {
+    it("talks about your record on your own profile", async () => {
+      render(<ProfileHero userInfo={userInfo} employee={employee()} />);
+      await userEvent.click(screen.getByRole("button", { name: "View QR code" }));
+      expect(await screen.findByText("Couldn't generate your QR code")).toBeInTheDocument();
+    });
+
+    // On a colleague's page "your record" points the reader at the wrong one.
+    it("doesn't call a colleague's record yours", async () => {
+      render(<ProfileHero employee={employee()} />);
+      await userEvent.click(screen.getByRole("button", { name: "View QR code" }));
+      expect(await screen.findByText("Couldn't generate the QR code")).toBeInTheDocument();
+      expect(screen.queryByText(/your record/)).toBeNull();
+    });
   });
 
   // The photo host refuses a request that carries a Referer, and the avatar

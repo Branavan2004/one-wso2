@@ -32,17 +32,21 @@ import { peopleServiceUrls } from "@config/apiConfig";
 
 // Employee QR-code dialog. Mirrors people-app/webapp's view/me QR flow —
 // GET /employees/{employeeId}/qr-code returns a PNG binary; we blob-URL it
-// for the <img> and revoke on close. Backend enforces isSelf for non-admin
-// users so we don't need to re-check here.
+// for the <img> and revoke on close. The backend decides who may have which
+// code — anyone their own, a lead their team's, and admin, Service Desk and
+// QR Export anyone's — so nothing is re-checked here.
 export default function EmployeeQrDialog({
   open,
   employeeId,
   email,
+  forSelf,
   onClose,
 }: {
   open: boolean;
   employeeId?: string;
   email?: string;
+  /** Your own code, or a colleague's — the error wording differs. */
+  forSelf: boolean;
   onClose: () => void;
 }) {
   const getAccessToken = useAccessToken();
@@ -152,13 +156,15 @@ export default function EmployeeQrDialog({
         {status === "error" && (
           <Alert severity="error" sx={{ width: "100%", fontSize: 13 }}>
             <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.25 }}>
-              Couldn't generate your QR code
+              {forSelf ? "Couldn't generate your QR code" : "Couldn't generate the QR code"}
             </Typography>
             <Typography sx={{ fontSize: 12.5, mb: 0.75 }}>
               {error ?? "Failed to load QR code."}
             </Typography>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-              Contact People Operations to update your record, then try again.
+              {forSelf
+                ? "Contact People Operations to update your record, then try again."
+                : "If something on this record needs updating, People Operations can fix it; then try again."}
             </Typography>
           </Alert>
         )}

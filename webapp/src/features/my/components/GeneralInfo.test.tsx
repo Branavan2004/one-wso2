@@ -83,6 +83,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// The card also shows a colleague's record, where "your account" is wrong.
+describe("GeneralInfo with nothing to show", () => {
+  it("says so without assuming whose record it is", () => {
+    render(<GeneralInfo />);
+    expect(screen.getByText("General information isn't available right now.")).toBeInTheDocument();
+  });
+});
+
 describe("GeneralInfo", () => {
   // The backend sends these GROUP_CONCAT-joined, so one string of names.
   it("lists each leadership attribute separately", () => {

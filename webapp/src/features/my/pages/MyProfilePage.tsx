@@ -77,7 +77,7 @@ export default function MyProfilePage() {
           retrying={isFetching}
           sx={{ mb: 2 }}
         >
-          Couldn't load your profile from the people-app backend.
+          Couldn&apos;t load your profile.
         </ErrorNotice>
       )}
 
