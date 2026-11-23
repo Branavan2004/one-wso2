@@ -14,6 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { useState } from "react";
 import { Alert, Box, Button } from "@wso2/oxygen-ui";
 import { ArrowLeftIcon } from "@wso2/oxygen-ui-icons-react";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -22,6 +23,9 @@ import ProfileHero from "@features/my/components/ProfileHero";
 import GeneralInfo from "@features/my/components/GeneralInfo";
 import PersonalInfo from "@features/my/components/PersonalInfo";
 import EmergencyContacts from "@features/my/components/EmergencyContacts";
+import ResignationDetails from "@features/my/components/ResignationDetails";
+import CollapsibleSection from "@features/my/components/CollapsibleSection";
+import EmployeeHistory from "@features/my/history/EmployeeHistory";
 import { describeError } from "@api/errors";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import PeopleOpsShell from "../components/PeopleOpsShell";
@@ -33,9 +37,10 @@ import { ALL_EMPLOYEES_PATH, EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
 //
 // This is the same reuse people-app makes: its EmployeeDetail is a one-liner
 // that renders the Me profile view with an employee id and `readOnly`. So this
-// composes the same four profile cards rather than duplicating them, and
-// passes viewOnly so none of them offers an edit affordance — these are
-// someone else's details.
+// composes the same profile cards rather than duplicating them — header,
+// General information, Resignation details, Personal information, Emergency
+// contacts and History, in the People App's order — and passes viewOnly so
+// none of them offers an edit affordance — these are someone else's details.
 //
 // ConnectedServices is deliberately NOT here, unlike on the Me page. It reads
 // the signed-in user from useUserInfo internally, so it would render the
@@ -64,11 +69,13 @@ export default function EmployeeDetailPage() {
   const location = useLocation();
 
   const employee = data?.employee;
-  // Personal details are their own request now. Fetched up front here, unlike
-  // the Me overview: this page exists to review one person's full record, and
-  // it is already behind the access gate that authorises reading it.
-  const personal = useMePersonalInfo(employeeId, wanted);
+  // Personal details are their own request, made once Personal information or
+  // Emergency contacts is opened — collapsed, as the People App has them, so a
+  // look at someone's job record doesn't also fetch their NIC and address.
+  const [wantsPersonal, setWantsPersonal] = useState(false);
+  const personal = useMePersonalInfo(employeeId, wanted && wantsPersonal);
   const personalInfo = personal.data;
+  const openPersonal = () => setWantsPersonal(true);
 
   // The employee list and both reports link here, so a fixed path would send
   // someone back to the wrong one — and either way, a fresh link
@@ -118,28 +125,40 @@ export default function EmployeeDetailPage() {
           <SectionHeader>General information</SectionHeader>
           <GeneralInfo employee={employee} isLoading={isLoading} />
 
-          {/* Its own request, so its own failure. Without this a failed fetch
-              reads as an employee with no personal details on file. */}
-          {personal.isError && (
-            <ErrorNotice
-              error={personal.error}
-              onRetry={() => personal.refetch()}
-              retrying={personal.isFetching}
-              sx={{ mb: 2 }}
-            >
-              Couldn't load this employee's personal information.
-            </ErrorNotice>
-          )}
+          {/* Renders nothing unless the employee is leaving or has left. */}
+          <ResignationDetails employee={employee} />
 
-          <SectionHeader>Personal information</SectionHeader>
-          <PersonalInfo personalInfo={personalInfo} isLoading={personal.isPending} viewOnly />
+          {/* Its own request, so its own failure. Without the notice a failed
+              fetch reads as an employee with no personal details on file. */}
+          <CollapsibleSection title="Personal information" onOpen={openPersonal}>
+            {personal.isError ? (
+              <ErrorNotice error={personal.error} onRetry={() => personal.refetch()} retrying={personal.isFetching}>
+                Couldn&apos;t load this employee&apos;s personal information.
+              </ErrorNotice>
+            ) : (
+              <PersonalInfo personalInfo={personalInfo} isLoading={personal.isPending} viewOnly />
+            )}
+          </CollapsibleSection>
 
-          <SectionHeader>Emergency contacts</SectionHeader>
-          <EmergencyContacts
-            contacts={personalInfo?.emergencyContacts ?? undefined}
-            isLoading={personal.isPending}
-            viewOnly
-          />
+          <CollapsibleSection title="Emergency contacts" onOpen={openPersonal}>
+            {personal.isError ? (
+              <ErrorNotice error={personal.error} onRetry={() => personal.refetch()} retrying={personal.isFetching}>
+                Couldn&apos;t load this employee&apos;s emergency contacts.
+              </ErrorNotice>
+            ) : (
+              <EmergencyContacts
+                contacts={personalInfo?.emergencyContacts ?? undefined}
+                isLoading={personal.isPending}
+                viewOnly
+              />
+            )}
+          </CollapsibleSection>
+
+          {/* The whole timeline, who-did-what included: these roles get the
+              backend's full projection. Mounted only once opened. */}
+          <CollapsibleSection title="History">
+            <EmployeeHistory employeeId={employeeId} />
+          </CollapsibleSection>
         </>
       )}
     </PeopleOpsShell>

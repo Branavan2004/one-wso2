@@ -1,0 +1,130 @@
+// Copyright (c) 2026 WSO2 LLC. (https://www.wso2.com).
+//
+// WSO2 LLC. licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+// An employee's record as People Ops sees it — the People App's profile view
+// for admin, Employee View and Resignation. The profile cards are the real
+// ones; only the network edges are faked.
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Employee } from "@features/my/api/types";
+
+vi.mock("@api/useUserInfo", () => ({
+  useUserInfo: () => ({
+    data: { privileges: [987, 989], employeeId: "LK999999" },
+    isPending: false,
+    isError: false,
+    refetch: () => {},
+  }),
+}));
+vi.mock("../api/useEmployeeReport", () => ({ isPeopleBackendConfigured: () => true }));
+
+const record = vi.hoisted(() => ({ employee: {} as Employee }));
+const personal = vi.hoisted(() => ({ useMePersonalInfo: vi.fn() }));
+vi.mock("@features/my/api/useMeProfile", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@features/my/api/useMeProfile")>()),
+  useMeProfile: () => ({ data: { employee: record.employee }, isLoading: false, isError: false, error: null }),
+  useMePersonalInfo: personal.useMePersonalInfo,
+}));
+const history = vi.hoisted(() => ({ useEmployeeHistory: vi.fn() }));
+vi.mock("@features/my/api/useEmployeeHistory", () => ({ useEmployeeHistory: history.useEmployeeHistory }));
+vi.mock("../api/useOrgChartEntities", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/useOrgChartEntities")>()),
+  useEmployeesBasicInfo: () => ({ data: [], isPending: false, isLoading: false, isError: false }),
+}));
+vi.mock("@hooks/useAccessToken", () => ({ useAccessToken: () => async () => "token" }));
+
+const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
+const { default: EmployeeDetailPage } = await import("./EmployeeDetailPage");
+
+const employee = (overrides: Partial<Employee> = {}): Employee =>
+  ({
+    employeeId: "LK100003",
+    firstName: "Jane",
+    lastName: "Perera",
+    workEmail: "jane@wso2.com",
+    employeeStatus: "Active",
+    employeeThumbnail: null,
+    startDate: "2021-03-07",
+    house: "Phoenix",
+    managerEmail: "",
+    additionalManagerEmails: null,
+    leadershipGroups: null,
+    resignationReason: null,
+    finalDayInOffice: null,
+    finalDayOfEmployment: null,
+    ...overrides,
+  }) as Employee;
+
+const show = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NotificationsProvider>
+        <MemoryRouter initialEntries={["/people-ops/employees/LK100003"]}>
+          <Routes>
+            <Route path="/people-ops/employees/:employeeId" element={<EmployeeDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </NotificationsProvider>
+    </QueryClientProvider>,
+  );
+
+beforeEach(() => {
+  record.employee = employee();
+  personal.useMePersonalInfo.mockReset();
+  personal.useMePersonalInfo.mockImplementation(() => ({
+    data: undefined,
+    isPending: true,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }));
+  history.useEmployeeHistory.mockReset();
+  history.useEmployeeHistory.mockReturnValue({ data: undefined, isPending: true, isError: false, refetch: vi.fn() });
+});
+
+describe("EmployeeDetailPage", () => {
+  // The People App's record shows a leaver's dates and reason; this page had
+  // no resignation section at all.
+  it("shows a leaver's resignation details", () => {
+    record.employee = employee({
+      employeeStatus: "Marked leaver",
+      resignationReason: "Higher studies",
+      finalDayOfEmployment: "2026-12-31",
+    });
+    show();
+    expect(screen.getByText("Higher studies")).toBeInTheDocument();
+  });
+
+  it("offers the employee's history, fetched once opened", () => {
+    show();
+    expect(history.useEmployeeHistory).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(history.useEmployeeHistory).toHaveBeenCalledWith("LK100003");
+  });
+
+  // Collapsed, as the People App has them, and not requested until opened.
+  it("asks for personal details only once they're opened", () => {
+    show();
+    const enabledCalls = () => personal.useMePersonalInfo.mock.calls.filter(([, enabled]) => enabled);
+    expect(enabledCalls()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Personal information" }));
+    expect(personal.useMePersonalInfo).toHaveBeenLastCalledWith("LK100003", true);
+    expect(screen.getByRole("button", { name: "Emergency contacts" })).toBeInTheDocument();
+  });
+});
