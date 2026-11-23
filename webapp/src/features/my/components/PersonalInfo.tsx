@@ -41,6 +41,7 @@ import { ageFromDob, display, formatProfileDate } from "../api/derive";
 import { useUpdatePersonalInfo } from "../api/useUpdatePersonalInfo";
 import EditToggle from "./EditToggle";
 import FieldGrid, { type FieldDef } from "./FieldGrid";
+import { withFieldHistory, type FieldHistoryRenderer } from "./fieldHistory";
 
 // Scalar fields the current (non-admin) user can update via PATCH
 // /employees/{id}/personal-info. Emergency contacts live in their own
@@ -84,6 +85,7 @@ export default function PersonalInfo({
   canEditIdentity = false,
   locked = false,
   onEditingChange,
+  fieldHistory,
 }: {
   personalInfo?: EmployeePersonalInfo;
   employeeId?: string;
@@ -98,6 +100,8 @@ export default function PersonalInfo({
   /** Another section of the record is being edited — one at a time. */
   locked?: boolean;
   onEditingChange?: (editing: boolean) => void;
+  /** Each field's history control, on someone else's record; absent on your own. */
+  fieldHistory?: FieldHistoryRenderer;
 }) {
   const initial = useMemo<FormState>(() => toFormState(personalInfo), [personalInfo]);
   const [form, setForm] = useState<FormState>(initial);
@@ -220,7 +224,7 @@ export default function PersonalInfo({
           <IdentityEditGrid form={form} onChange={setScalar} validation={validation} />
         </Box>
       ) : (
-        <FieldGrid fields={readOnly} />
+        <FieldGrid fields={editing ? readOnly : withFieldHistory(readOnly, AUDIT_FIELDS, fieldHistory)} />
       )}
 
       <Box sx={{ mt: 2.25 }}>
@@ -232,7 +236,7 @@ export default function PersonalInfo({
             countries={canEditIdentity ? withValue(COUNTRIES, initial.country) : undefined}
           />
         ) : (
-          <ReadOnlyContactGrid form={form} />
+          <ReadOnlyContactGrid form={form} fieldHistory={fieldHistory} />
         )}
       </Box>
 
@@ -494,7 +498,7 @@ function EditableGrid({
   );
 }
 
-function ReadOnlyContactGrid({ form }: { form: FormState }) {
+function ReadOnlyContactGrid({ form, fieldHistory }: { form: FormState; fieldHistory?: FieldHistoryRenderer }) {
   const rows: FieldDef[] = [
     { label: "Personal email", value: display(form.personalEmail) },
     { label: "Personal phone", value: display(form.personalPhone) },
@@ -506,8 +510,29 @@ function ReadOnlyContactGrid({ form }: { form: FormState }) {
     { label: "Country", value: display(form.country) },
     { label: "Postal code", value: display(form.postalCode) },
   ];
-  return <FieldGrid fields={rows} />;
+  return <FieldGrid fields={withFieldHistory(rows, AUDIT_FIELDS, fieldHistory)} />;
 }
+
+// The personal_info_audit columns each label's history is kept under — the
+// People App's AUDIT_FIELDS. Full name and age have none.
+const AUDIT_FIELDS: Record<string, string> = {
+  Title: "title",
+  "First name": "first_name",
+  "Last name": "last_name",
+  NIC: "nic_or_passport",
+  "Date of birth": "dob",
+  Gender: "gender",
+  Nationality: "nationality",
+  "Personal email": "personal_email",
+  "Personal phone": "personal_phone",
+  "Resident number": "resident_number",
+  "Address line 1": "address_line_1",
+  "Address line 2": "address_line_2",
+  City: "city",
+  "State / province": "state_or_province",
+  "Postal code": "postal_code",
+  Country: "country",
+};
 
 function IdentityEditGrid({
   form,

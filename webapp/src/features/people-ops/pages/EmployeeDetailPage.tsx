@@ -227,6 +227,7 @@ export default function EmployeeDetailPage() {
                 isLoading={personal.isPending}
                 viewOnly={!canEditPersonal}
                 canEditIdentity={canEditPersonal}
+                fieldHistory={fieldHistory}
                 {...sectionLock("personal")}
               />
             )}

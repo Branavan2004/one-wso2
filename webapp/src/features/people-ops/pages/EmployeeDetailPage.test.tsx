@@ -241,6 +241,31 @@ describe("EmployeeDetailPage", () => {
       expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     });
 
+    // As the People App has them, on anyone's record but your own.
+    it("offers each personal field's history", () => {
+      withDetails();
+      const change = (field: string) => ({
+        employeePkId: 1,
+        field,
+        sourceTable: "personal_info_audit",
+        previousValue: "a",
+        currentValue: "b",
+        occurredOn: "2024-04-01 10:15:00",
+        isSystem: false,
+        actionBy: "admin@wso2.com",
+      });
+      history.useEmployeeHistory.mockReturnValue({
+        data: { periods: [], events: [change("city"), change("nic_or_passport")], promotionsUnavailable: false },
+        isPending: false,
+        isError: false,
+        refetch: vi.fn(),
+      });
+      show();
+      personalCard();
+      expect(screen.getByRole("button", { name: "City history" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "NIC history" })).toBeInTheDocument();
+    });
+
     it("waits while another section is being edited", () => {
       viewer.privileges = [987, 999];
       withDetails();
