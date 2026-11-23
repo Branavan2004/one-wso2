@@ -354,6 +354,6 @@ export interface EmployeeBasicInfo {
   externalDesignation?: string | null;
 }
 
-// The genders the backend recognises for the gender filter. Mirrors
-// people-app's EmployeeGenders constant.
-export const EMPLOYEE_GENDERS = ["Male", "Female", "Other"] as const;
+// The genders the backend stores — people-app's EmployeeGenders, and the
+// personal_info column's default 'Not Specified'. "Other" is not one of them.
+export const EMPLOYEE_GENDERS = ["Male", "Female", "Not Specified"] as const;

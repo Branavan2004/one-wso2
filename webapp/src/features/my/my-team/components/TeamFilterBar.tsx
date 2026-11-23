@@ -31,6 +31,7 @@ import type { OrgOption, OrgReference } from "../../api/orgTypes";
 import {
   DEFAULT_FILTERS,
   activeFilterCount,
+  searchProblemMessage,
   type AppliedFilters,
   type SearchInputProblem,
 } from "../util/teamSearch";
@@ -176,9 +177,7 @@ export default function TeamFilterBar({
           />
           {searchProblem && (
             <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.25 }}>
-              {searchProblem === "length"
-                ? "Search is limited to 100 characters."
-                : "Letters, numbers, spaces and @ . _ - ' + only."}
+              {searchProblemMessage(searchProblem)}
             </Typography>
           )}
         </Box>

@@ -56,6 +56,8 @@ export interface ReportFilterDialogProps {
   masterData: OrgMasterData;
   /** Manager work-emails for the "Manager email" picker. */
   managerEmails: string[];
+  /** The manager list failed to load, so the picker is empty for that reason. */
+  managersError?: boolean;
   /** Status is fixed by the report itself, so it is hidden by default. */
   showEmployeeStatusFilter?: boolean;
   showExcludeFutureFilter?: boolean;
@@ -138,6 +140,7 @@ function ReportFilterDialogBody({
   onClearAll,
   masterData,
   managerEmails,
+  managersError = false,
   showEmployeeStatusFilter = false,
   showExcludeFutureFilter = true,
   showIncludeMarkedLeaversFilter = false,
@@ -167,6 +170,12 @@ function ReportFilterDialogBody({
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Some filter options couldn't be loaded. The filters below still
             work; a dropdown with no options is one that failed to load.
+          </Typography>
+        )}
+        {managersError && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            The manager list couldn&apos;t be loaded, so there&apos;s nothing to pick under
+            Manager email. Close and reopen the filters to try again.
           </Typography>
         )}
 
@@ -229,7 +238,7 @@ function ReportFilterDialogBody({
               onChange={(id) => set({ careerFunctionId: id })}
             />
             <OrgSelect
-              label="Job role"
+              label="Designation"
               options={masterData.designations}
               value={draft.designationId}
               loading={masterData.isLoading}

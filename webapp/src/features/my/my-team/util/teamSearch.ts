@@ -205,6 +205,13 @@ export type SearchInputProblem = "length" | "format" | null;
  * becomes a request. The source app silently swallowed the offending keystroke,
  * leaving no way to tell why the field would not accept it.
  */
+/** What to tell the reader about a search problem — one wording for every employee search. */
+export function searchProblemMessage(problem: SearchInputProblem): string | null {
+  if (problem === "length") return "Search is limited to 100 characters.";
+  if (problem === "format") return "Letters, numbers, spaces and @ . _ - ' + only.";
+  return null;
+}
+
 export function validateSearchInput(value: string): SearchInputProblem {
   if (value.length > SEARCH_MAX_LENGTH) return "length";
   if (!SEARCH_PATTERN.test(value)) return "format";

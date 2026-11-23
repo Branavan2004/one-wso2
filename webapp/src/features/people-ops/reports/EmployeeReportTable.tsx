@@ -68,6 +68,8 @@ import { pageView } from "./reportPaging";
 import { baselineFiltersFor, requestFiltersFor } from "./reportBaseline";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { localIsoDate } from "@utils/localDate";
+import { searchProblemMessage, validateSearchInput } from "@features/my/my-team/util/teamSearch";
+import { employeeStatusMeta } from "@features/my/my-team/util/employeeStatus";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
@@ -157,12 +159,17 @@ export default function EmployeeReportTable({
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
+  // Checked against the backend's own rule, so text it would refuse with a 400
+  // is explained in the box and never sent — the last valid search stays.
+  const searchProblem = validateSearchInput(searchInput);
+
   useEffect(() => {
+    if (searchProblem !== null) return;
     const trimmed = searchInput.trim();
     if (trimmed === searchTerm) return;
     const timer = setTimeout(() => setSearchTerm(trimmed), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [searchInput, searchTerm]);
+  }, [searchInput, searchTerm, searchProblem]);
 
   // Any change to what's being searched or filtered invalidates the current
   // page number: page 4 of the old result set is meaningless against a new
@@ -286,9 +293,13 @@ export default function EmployeeReportTable({
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search by name, ID or email"
-          aria-label="Search employees"
+          error={searchProblem !== null}
+          helperText={searchProblemMessage(searchProblem)}
           sx={{ flex: "1 1 260px", maxWidth: 380 }}
           slotProps={{
+            // On the input itself: on the TextField it lands on the wrapper
+            // div, which names nothing a reader can type into.
+            htmlInput: { "aria-label": "Search employees" },
             input: {
               startAdornment: (
                 <InputAdornment position="start">
@@ -527,7 +538,9 @@ export default function EmployeeReportTable({
                             label={text}
                             size="small"
                             variant="outlined"
-                            color={statusColor(row.employeeStatus)}
+                            // The shared status colours, so Left reads red and
+                            // New joiner blue here as on every People screen.
+                            color={employeeStatusMeta(row.employeeStatus).color}
                             sx={{ fontWeight: 600 }}
                           />
                         </TableCell>
@@ -657,6 +670,7 @@ export default function EmployeeReportTable({
         onClearAll={() => setAppliedFilters(baselineFilters)}
         masterData={masterData}
         managerEmails={managerEmails}
+        managersError={managers.isError}
         showExcludeFutureFilter={showExcludeFutureFilter}
         showIncludeMarkedLeaversFilter={showIncludeMarkedLeaversFilter}
         markedLeaversLabel={markedLeaversLabel}
@@ -676,12 +690,4 @@ export default function EmployeeReportTable({
       </Snackbar>
     </Box>
   );
-}
-
-// Marked leaver is deliberately "warning" rather than "error": someone
-// serving notice is still employed, and the row should not read as a problem.
-function statusColor(status: EmployeeStatus): "success" | "warning" | "default" {
-  if (status === EmployeeStatus.Active) return "success";
-  if (status === EmployeeStatus.MarkedLeaver) return "warning";
-  return "default";
 }

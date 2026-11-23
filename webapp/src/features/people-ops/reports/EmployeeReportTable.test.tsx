@@ -23,7 +23,8 @@ import { EmployeeStatus } from "../api/peopleOpsTypes";
 import { localIsoDate } from "@utils/localDate";
 
 const saveCsv = vi.fn();
-const searchPayloads: { filters: Record<string, unknown> }[] = [];
+const searchPayloads: { filters: Record<string, unknown>; searchString?: string }[] = [];
+const result = vi.hoisted(() => ({ employees: [] as Record<string, unknown>[] }));
 const downloadMutate = vi.fn((_vars: unknown, opts: { onSuccess: (csv: string) => void }) =>
   opts.onSuccess("a,b\n1,2"),
 );
@@ -31,10 +32,10 @@ const downloadMutate = vi.fn((_vars: unknown, opts: { onSuccess: (csv: string) =
 vi.mock("../api/useEmployeeReport", () => ({
   isPeopleBackendConfigured: () => true,
   saveCsv: (...args: unknown[]) => saveCsv(...args),
-  useEmployeeSearch: (payload: { filters: Record<string, unknown> }) => {
+  useEmployeeSearch: (payload: { filters: Record<string, unknown>; searchString?: string }) => {
     searchPayloads.push(payload);
     return {
-    data: { employees: [], totalCount: 0 },
+    data: { employees: result.employees, totalCount: result.employees.length },
     isLoading: false,
     isError: false,
     error: null,
@@ -54,6 +55,7 @@ beforeEach(() => {
   saveCsv.mockClear();
   downloadMutate.mockClear();
   searchPayloads.length = 0;
+  result.employees = [];
   vi.useFakeTimers({ toFake: ["Date"] });
   // Just past midnight UTC, which is the previous evening in the suite's zone.
   vi.setSystemTime(new Date("2026-08-31T02:00:00.000Z"));
@@ -120,5 +122,24 @@ describe("future joiners on the Active report", () => {
     await waitFor(() => expect(downloadMutate).toHaveBeenCalled());
     const vars = downloadMutate.mock.calls[0][0] as { filters: Record<string, unknown> };
     expect(vars.filters.employeeStatuses).toContain(EmployeeStatus.NewJoiner);
+  });
+});
+
+// The backend refuses search text outside its pattern with a 400, which read
+// as "Couldn't load the report preview." Now the box says why, and the text
+// never goes out.
+describe("the search box", () => {
+  it("explains text the backend would refuse, and doesn't send it", async () => {
+    show();
+    fireEvent.change(screen.getByLabelText("Search employees"), { target: { value: "smith (" } });
+    expect(await screen.findByText("Letters, numbers, spaces and @ . _ - ' + only.")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(searchPayloads.some((p) => p.searchString?.includes("("))).toBe(false);
+  });
+
+  it("still searches for text the backend accepts", async () => {
+    show();
+    fireEvent.change(screen.getByLabelText("Search employees"), { target: { value: "o'brien" } });
+    await waitFor(() => expect(searchPayloads.some((p) => p.searchString === "o'brien")).toBe(true));
   });
 });

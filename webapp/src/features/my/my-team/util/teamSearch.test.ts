@@ -25,6 +25,7 @@ import {
   formatStartDate,
   hasAnyFilter,
   isSortableField,
+  searchProblemMessage,
   validateSearchInput,
 } from "./teamSearch";
 
@@ -272,6 +273,15 @@ describe("clearDependentFilters", () => {
       teamId: null,
       unitId: null,
     });
+  });
+});
+
+describe("searchProblemMessage", () => {
+  // One wording for every employee search, so the lists can't drift apart.
+  it("explains each problem in words", () => {
+    expect(searchProblemMessage("length")).toBe("Search is limited to 100 characters.");
+    expect(searchProblemMessage("format")).toBe("Letters, numbers, spaces and @ . _ - ' + only.");
+    expect(searchProblemMessage(null)).toBeNull();
   });
 });
 
