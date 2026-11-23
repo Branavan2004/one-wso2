@@ -24,9 +24,10 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Employee } from "@features/my/api/types";
 
+const viewer = vi.hoisted(() => ({ privileges: [987, 989], employeeId: "LK999999" }));
 vi.mock("@api/useUserInfo", () => ({
   useUserInfo: () => ({
-    data: { privileges: [987, 989], employeeId: "LK999999" },
+    data: viewer,
     isPending: false,
     isError: false,
     refetch: () => {},
@@ -105,6 +106,8 @@ const show = () =>
   );
 
 beforeEach(() => {
+  viewer.privileges = [987, 989];
+  viewer.employeeId = "LK999999";
   record.employee = employee();
   personal.useMePersonalInfo.mockReset();
   personal.useMePersonalInfo.mockImplementation(() => ({
@@ -184,5 +187,36 @@ describe("EmployeeDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Personal information" }));
     expect(personal.useMePersonalInfo).toHaveBeenLastCalledWith("LK100003", true);
     expect(screen.getByRole("button", { name: "Emergency contacts" })).toBeInTheDocument();
+  });
+
+  // The People App's Resign: admin and Resignation, on an active employee's
+  // record — never a leaver's, and never your own.
+  describe("Resign", () => {
+    it("is offered to Resignation on an active employee", () => {
+      viewer.privileges = [987, 985];
+      show();
+      fireEvent.click(screen.getByRole("button", { name: "Resign" }));
+      expect(screen.getByRole("dialog", { name: "Resign employee" })).toBeInTheDocument();
+      expect(screen.getByText("Recording these details marks Jane Perera as a leaver.")).toBeInTheDocument();
+    });
+
+    it("is not offered to Employee View", () => {
+      show();
+      expect(screen.queryByRole("button", { name: "Resign" })).toBeNull();
+    });
+
+    it("is not offered for someone already leaving", () => {
+      viewer.privileges = [987, 999];
+      record.employee = employee({ employeeStatus: "Marked leaver" });
+      show();
+      expect(screen.queryByRole("button", { name: "Resign" })).toBeNull();
+    });
+
+    it("is not offered on your own record", () => {
+      viewer.privileges = [987, 999];
+      viewer.employeeId = "LK100003";
+      show();
+      expect(screen.queryByRole("button", { name: "Resign" })).toBeNull();
+    });
   });
 });

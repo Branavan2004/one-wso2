@@ -42,6 +42,8 @@ export interface PeopleOpsGate {
   isAdmin: boolean;
   /** Caller holds ADMIN, EMPLOYEE_VIEW (989) or RESIGNATION (985). */
   canReadAnyEmployee: boolean;
+  /** Caller holds ADMIN or RESIGNATION — the backend's PATCH /resignation. */
+  canRecordResignation: boolean;
   /** The decision hasn't landed yet — render a spinner, never a denial. */
   isResolving: boolean;
   /** /user-info itself failed. Distinct from "decided: not an admin". */
@@ -57,6 +59,7 @@ export function usePeopleOpsGate(): PeopleOpsGate {
   return {
     isAdmin: caps.has("admin"),
     canReadAnyEmployee: caps.has("admin") || caps.has("employeeView") || caps.has("resignation"),
+    canRecordResignation: caps.has("admin") || caps.has("resignation"),
     // `isPending` rather than `isLoading`, for the same reason the Marketing
     // Ops gate documents: while the Asgardeo sub is still resolving the query
     // is disabled and merely "not fetching", which `isLoading` reports as a

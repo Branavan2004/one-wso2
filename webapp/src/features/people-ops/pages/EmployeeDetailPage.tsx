@@ -35,6 +35,7 @@ import PeopleOpsShell from "../components/PeopleOpsShell";
 import { usePeopleOpsGate } from "../api/usePeopleOpsGate";
 import { useUserInfo } from "@api/useUserInfo";
 import PendingChangesBanner from "../components/PendingChangesBanner";
+import ResignEmployeeDialog from "../employees/ResignEmployeeDialog";
 import SectionHeader from "../components/SectionHeader";
 import { ALL_EMPLOYEES_PATH, EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
 
@@ -101,6 +102,12 @@ export default function EmployeeDetailPage() {
   const personalInfo = personal.data;
   const openPersonal = () => setWantsPersonal(true);
 
+  // The People App's Resign: admin and Resignation (the backend's PATCH
+  // /resignation), for an active employee only — a leaver's departure is
+  // changed in Resignation details — and never on your own record.
+  const canResign = gate.canRecordResignation && employee?.employeeStatus === "Active" && !isSelf;
+  const [resignOpen, setResignOpen] = useState(false);
+
   // The employee list and both reports link here, so a fixed path would send
   // someone back to the wrong one — and either way, a fresh link
   // loses the search and filters they had set. Going back through history
@@ -122,11 +129,25 @@ export default function EmployeeDetailPage() {
       // request left it up for good.
       subtitle={employee?.workEmail ?? (isLoading ? "Loading employee record…" : undefined)}
     >
-      <Box sx={{ mb: 2 }}>
+      <Box sx={{ mb: 2, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
         <Button size="small" onClick={goBack} startIcon={<ArrowLeftIcon size={16} />}>
           {cameFromAList ? "Back" : "Back to all employees"}
         </Button>
+        {canResign && (
+          <Button size="small" variant="outlined" color="error" onClick={() => setResignOpen(true)}>
+            Resign
+          </Button>
+        )}
       </Box>
+
+      {canResign && employeeId && employee && (
+        <ResignEmployeeDialog
+          open={resignOpen}
+          employeeId={employeeId}
+          employeeName={`${employee.firstName} ${employee.lastName}`}
+          onClose={() => setResignOpen(false)}
+        />
+      )}
 
       {/* A missing :employeeId means the route matched with an empty param —
           say so rather than firing a request for undefined. */}

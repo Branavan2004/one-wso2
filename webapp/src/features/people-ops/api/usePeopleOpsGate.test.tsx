@@ -104,6 +104,18 @@ describe("once /user-info has answered", () => {
     expect(gate().canReadAnyEmployee).toBe(false);
   });
 
+  // The backend's PATCH /resignation: admin or Resignation — Employee View
+  // reads records but changes nothing.
+  it.each([
+    ["admin", ADMIN, true],
+    ["Resignation", 985, true],
+    ["Employee View", 989, false],
+    ["a lead", 993, false],
+  ])("lets %s record a resignation: %s", (_role, privilege, allowed) => {
+    userInfo.data = { privileges: [987, privilege] };
+    expect(gate().canRecordResignation).toBe(allowed);
+  });
+
   it("does not make Employee View or Resignation an admin", () => {
     userInfo.data = { privileges: [987, 989, 985] };
     expect(gate().isAdmin).toBe(false);

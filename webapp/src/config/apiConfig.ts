@@ -67,6 +67,11 @@ export const peopleServiceUrls = {
   // information queued for a later date. `?pendingOnly=true` on the GET.
   scheduledChanges: (employeeId: string) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/scheduled-changes`,
+  // PATCH (admin, Resignation): record or change a resignation — last day in
+  // office, final day of employment, reason. An Active or New joiner employee
+  // becomes a Marked leaver.
+  employeeResignation: (employeeId: string) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/resignation`,
   // DELETE (admin): cancel one that hasn't been applied.
   scheduledChange: (employeeId: string, changeId: number) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/scheduled-changes/${changeId}`,
