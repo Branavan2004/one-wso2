@@ -241,6 +241,15 @@ describe("a search that matched nobody", () => {
     expect(lastTableProps().hasFilters).toBe(false);
   });
 
+  // As in the People App, the box's own X clears the search at once rather
+  // than after the typing pause.
+  it("clears at once from the search box's X", async () => {
+    renderPage();
+    await search("nobody");
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(lastTableProps().hasFilters).toBe(false);
+  });
+
   it("isn't search-only once a filter narrows the list too", async () => {
     renderPage();
     await search("nobody");

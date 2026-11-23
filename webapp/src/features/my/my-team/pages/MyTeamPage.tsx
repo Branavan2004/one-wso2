@@ -186,6 +186,7 @@ function TeamRoster({ viewerEmail }: { viewerEmail: string | undefined }) {
         filtered={filtering ? list.data?.totalCount : undefined}
         isTotalLoading={filtering ? baseline.isLoading : list.isLoading}
         onSearchChange={setSearchInput}
+        onClearSearch={clearSearch}
         onToggleDirectReports={(value) => applyFilters({ ...applied, directReports: value })}
         onOpenFilters={() => {
           setReferenceWanted(true);

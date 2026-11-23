@@ -377,7 +377,10 @@ export interface EmployeeFilters {
   employeeStatuses?: EmployeeStatusFilter[];
   /** false = the whole reporting chain; true = direct reports only. */
   directReports?: boolean;
-  /** Hides anyone whose start date is after today, on the server's clock. */
+  /**
+   * Hides future joiners — by their New joiner status, not by comparing the
+   * start date with a clock: the scheduler makes them Active on the day.
+   */
   excludeFutureStartDate?: boolean;
 }
 

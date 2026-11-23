@@ -171,8 +171,7 @@ function sameStatuses(a: readonly string[], b: readonly string[]): boolean {
  *
  * The page is DERIVED from this rather than reset by an effect: when the key
  * changes, the page falls back to 1 on its own. Sort and page size are included
- * on purpose — the source app reset the page for filters but not for page size,
- * which is how a high page plus a larger size could request rows past the end.
+ * on purpose, so any change to what's being viewed starts from the top.
  *
  * Canonicalised so equivalent states produce equal keys: object keys sorted, and
  * statuses sorted so reordering chips does not throw you back to page 1.
