@@ -72,6 +72,10 @@ export const peopleServiceUrls = {
   // becomes a Marked leaver.
   employeeResignation: (employeeId: string) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/resignation`,
+  // PATCH (admin): change General information and resignation details —
+  // only the fields sent are written.
+  employeeJobInfo: (employeeId: string) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/job-info`,
   // DELETE (admin): cancel one that hasn't been applied.
   scheduledChange: (employeeId: string, changeId: number) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/scheduled-changes/${changeId}`,

@@ -18,7 +18,7 @@
 // Admin and Resignation only; an Active or New joiner employee becomes a
 // Marked leaver.
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { authedPatch } from "@api/http";
 import { useAccessToken } from "@hooks/useAccessToken";
 import { peopleServiceUrls } from "@config/apiConfig";
@@ -39,14 +39,16 @@ export const EMPLOYEE_RECORD_KEYS = [
   ["people-ops", "employee-search"],
 ] as const;
 
+export async function refetchEmployeeRecord(qc: QueryClient): Promise<void> {
+  await Promise.all(EMPLOYEE_RECORD_KEYS.map((queryKey) => qc.refetchQueries({ queryKey })));
+}
+
 export function useRecordResignation(employeeId: string) {
   const getAccessToken = useAccessToken();
   const qc = useQueryClient();
   return useMutation<unknown, Error, ResignationPayload>({
     mutationFn: async (payload) =>
       authedPatch<unknown>(peopleServiceUrls.employeeResignation(employeeId), await getAccessToken(), payload),
-    onSuccess: async () => {
-      await Promise.all(EMPLOYEE_RECORD_KEYS.map((queryKey) => qc.refetchQueries({ queryKey })));
-    },
+    onSuccess: () => refetchEmployeeRecord(qc),
   });
 }

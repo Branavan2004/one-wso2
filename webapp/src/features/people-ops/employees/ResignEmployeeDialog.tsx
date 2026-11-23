@@ -22,17 +22,20 @@
 // makes the employee a Marked leaver.
 
 import { useState } from "react";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from "@wso2/oxygen-ui";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@wso2/oxygen-ui";
 import { describeError } from "@api/errors";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import { useRecordResignation } from "../api/useRecordResignation";
-import ResignationReasonField from "./ResignationReasonField";
-import { DATE_ORDER_MESSAGE, normalizeReason, resignationProblems, type ResignationDraft } from "./resignation";
+import ResignationFields from "./ResignationFields";
+import {
+  DATE_ORDER_MESSAGE,
+  normalizeReason,
+  problemsToShow,
+  resignationProblems,
+  type ResignationDraft,
+} from "./resignation";
 
 const EMPTY: ResignationDraft = { finalDayInOffice: "", finalDayOfEmployment: "", reason: "" };
-// Without a max, Chrome's date box takes a six-digit year, so typing a date
-// runs on into "202612-…".
-const LATEST_DATE = "9999-12-31";
 
 export default function ResignEmployeeDialog({
   open,
@@ -54,9 +57,6 @@ export default function ResignEmployeeDialog({
 
   const problems = resignationProblems(draft);
   const orderProblem = problems.finalDayOfEmployment === DATE_ORDER_MESSAGE;
-  // Missing details wait for a Resign press; the date order shows at once.
-  const shown = (key: keyof ResignationDraft) =>
-    tried || (key === "finalDayOfEmployment" && orderProblem) ? problems[key] : undefined;
 
   const set = (patch: Partial<ResignationDraft>) => setDraft((prev) => ({ ...prev, ...patch }));
 
@@ -99,39 +99,7 @@ export default function ResignEmployeeDialog({
             {failure}
           </Alert>
         )}
-        <Stack spacing={2}>
-          <TextField
-            type="date"
-            size="small"
-            label="Last day in office *"
-            value={draft.finalDayInOffice}
-            onChange={(e) => set({ finalDayInOffice: e.target.value })}
-            error={Boolean(shown("finalDayInOffice"))}
-            helperText={shown("finalDayInOffice")}
-            disabled={saving}
-            slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: LATEST_DATE } }}
-          />
-          <TextField
-            type="date"
-            size="small"
-            label="Final day of employment *"
-            value={draft.finalDayOfEmployment}
-            onChange={(e) => set({ finalDayOfEmployment: e.target.value })}
-            error={Boolean(shown("finalDayOfEmployment"))}
-            helperText={shown("finalDayOfEmployment")}
-            disabled={saving}
-            slotProps={{
-              inputLabel: { shrink: true },
-              htmlInput: { min: draft.finalDayInOffice || undefined, max: LATEST_DATE },
-            }}
-          />
-          <ResignationReasonField
-            value={draft.reason}
-            onChange={(reason) => set({ reason })}
-            error={shown("reason")}
-            disabled={saving}
-          />
-        </Stack>
+        <ResignationFields draft={draft} onChange={set} errors={problemsToShow(problems, tried)} disabled={saving} />
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button color="inherit" onClick={close} disabled={saving}>

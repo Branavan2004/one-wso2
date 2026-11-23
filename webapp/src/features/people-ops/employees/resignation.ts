@@ -18,6 +18,9 @@
 // backend enforces too: all three details, the final day not before the last
 // day in office, and a reason of at most 300 characters that isn't blank.
 
+import { formatProfileDate } from "@features/my/api/derive";
+import { NO_VALUE, changedRows, type ChangeRow } from "./changeRows";
+
 /** The People App's predefined reasons (config/constant.ts ResignationReasons). */
 export const RESIGNATION_REASONS = [
   "Termination",
@@ -76,4 +79,71 @@ export function resignationProblems(draft: ResignationDraft): ResignationProblem
     problems.reason = `Resignation reason must be at most ${REASON_MAX_LENGTH} characters`;
   }
   return problems;
+}
+
+/**
+ * The problems to show now. Missing details wait until Save or Resign is
+ * pressed; dates in the wrong order are said as soon as both are in.
+ */
+export function problemsToShow(problems: ResignationProblems, tried: boolean): ResignationProblems {
+  if (tried) return problems;
+  return problems.finalDayOfEmployment === DATE_ORDER_MESSAGE
+    ? { finalDayOfEmployment: DATE_ORDER_MESSAGE }
+    : {};
+}
+
+// ---- Changing a recorded resignation --------------------------------------
+
+export interface ResignationRecord {
+  finalDayInOffice: string | null;
+  finalDayOfEmployment: string | null;
+  resignationReason: string | null;
+}
+
+/** The fields as the backend takes them; only the ones that changed are set. */
+export interface ResignationChanges {
+  finalDayInOffice?: string;
+  finalDayOfEmployment?: string;
+  resignationReason?: string;
+}
+
+const day = (value: string | null) => (value ?? "").slice(0, 10);
+
+/** The editor's starting point: the departure as it's recorded. */
+export function draftFromRecord(record: ResignationRecord): ResignationDraft {
+  return {
+    finalDayInOffice: day(record.finalDayInOffice),
+    finalDayOfEmployment: day(record.finalDayOfEmployment),
+    reason: record.resignationReason ?? "",
+  };
+}
+
+/**
+ * What an edit changes. A reason retyped in another case or with extra
+ * spaces is the same reason, so it isn't a change.
+ */
+export function resignationChanges(before: ResignationDraft, after: ResignationDraft): ResignationChanges {
+  const changes: ResignationChanges = {};
+  if (after.finalDayInOffice !== before.finalDayInOffice) changes.finalDayInOffice = after.finalDayInOffice;
+  if (after.finalDayOfEmployment !== before.finalDayOfEmployment) {
+    changes.finalDayOfEmployment = after.finalDayOfEmployment;
+  }
+  const reason = normalizeReason(after.reason) ?? "";
+  if (reason !== (normalizeReason(before.reason) ?? "")) changes.resignationReason = reason;
+  return changes;
+}
+
+/** The edit as the confirmation lists it, dates written as the record shows them. */
+export function resignationChangeRows(before: ResignationDraft, after: ResignationDraft): ChangeRow[] {
+  const date = (value: string) => formatProfileDate(value, NO_VALUE);
+  const text = (value: string) => normalizeReason(value) ?? NO_VALUE;
+  return changedRows([
+    { label: "Last day in office", from: date(before.finalDayInOffice), to: date(after.finalDayInOffice) },
+    {
+      label: "Final day of employment",
+      from: date(before.finalDayOfEmployment),
+      to: date(after.finalDayOfEmployment),
+    },
+    { label: "Resignation reason", from: text(before.reason), to: text(after.reason) },
+  ]);
 }

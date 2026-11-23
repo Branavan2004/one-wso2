@@ -189,6 +189,34 @@ describe("EmployeeDetailPage", () => {
     expect(screen.getByRole("button", { name: "Emergency contacts" })).toBeInTheDocument();
   });
 
+  // A recorded departure is corrected in place by admin and Resignation;
+  // Employee View only reads it.
+  describe("Resignation details", () => {
+    const leaving = { employeeStatus: "Marked leaver", resignationReason: "Retirement", finalDayOfEmployment: "2026-12-31" };
+
+    it("can be edited by Resignation", () => {
+      viewer.privileges = [987, 985];
+      record.employee = employee(leaving);
+      show();
+      expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    });
+
+    it("can't be edited by Employee View", () => {
+      record.employee = employee(leaving);
+      show();
+      expect(screen.getByText("Retirement")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    });
+
+    it("can't be edited on your own record", () => {
+      viewer.privileges = [987, 999];
+      viewer.employeeId = "LK100003";
+      record.employee = employee(leaving);
+      show();
+      expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    });
+  });
+
   // The People App's Resign: admin and Resignation, on an active employee's
   // record — never a leaver's, and never your own.
   describe("Resign", () => {

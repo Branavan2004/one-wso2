@@ -14,6 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import type { ReactNode } from "react";
 import { Box, Card } from "@wso2/oxygen-ui";
 import SectionHeader from "@features/people-ops/components/SectionHeader";
 import type { Employee } from "../api/types";
@@ -33,8 +34,8 @@ import { withFieldHistory, type FieldHistoryRenderer } from "./fieldHistory";
 // an auto-set timestamp of when the leaver record was created, not a date
 // anyone chose, and beside these dates it reads as the day they resigned.
 //
-// Read-only. people-app lets an admin edit these in place; that belongs to the
-// employee detail page and arrives with it.
+// Read-only here. People Ops' editor (EditableResignationDetails) wraps it,
+// passing the edit control as `action` and its form as `children`.
 const AUDIT_FIELDS: Record<string, string> = {
   "Last day in office": "final_day_in_office",
   "Final day of employment": "final_day_of_employment",
@@ -44,16 +45,25 @@ const AUDIT_FIELDS: Record<string, string> = {
 export default function ResignationDetails({
   employee,
   fieldHistory,
+  action,
+  keepWhenEmpty = false,
+  children,
 }: {
   employee?: Employee;
   /** Each detail's history control, on someone else's record; absent on your own. */
   fieldHistory?: FieldHistoryRenderer;
+  /** A control in the card's top-right corner — the editor's Edit. */
+  action?: ReactNode;
+  /** Shown with every detail empty: for an editor, the only way back in. */
+  keepWhenEmpty?: boolean;
+  /** Shown in place of the details — the editor's form. */
+  children?: ReactNode;
 }) {
   const status = (employee?.employeeStatus ?? "").trim().toLowerCase();
   if (!employee || (status !== "marked leaver" && status !== "left")) return null;
 
   const { finalDayInOffice, finalDayOfEmployment, resignationReason } = employee;
-  if (!finalDayInOffice && !finalDayOfEmployment && !resignationReason) return null;
+  if (!finalDayInOffice && !finalDayOfEmployment && !resignationReason && !keepWhenEmpty) return null;
 
   const fields: FieldDef[] = [
     { label: "Last day in office", value: <DateWithCountdown date={finalDayInOffice} /> },
@@ -66,8 +76,9 @@ export default function ResignationDetails({
   return (
     <>
       <SectionHeader>Resignation details</SectionHeader>
-      <Card variant="outlined" sx={{ p: 2 }}>
-        <FieldGrid fields={withFieldHistory(fields, AUDIT_FIELDS, fieldHistory)} />
+      <Card variant="outlined" sx={{ p: 2, position: "relative" }}>
+        {action && <Box sx={{ position: "absolute", top: 8, right: 8, zIndex: 1 }}>{action}</Box>}
+        {children ?? <FieldGrid fields={withFieldHistory(fields, AUDIT_FIELDS, fieldHistory)} />}
       </Card>
     </>
   );

@@ -46,6 +46,8 @@ vi.mock("@features/my/api/useOrgReference", () => ({
 vi.mock("../reports/EmployeeReportTable", () => ({ default: () => <p>report table</p> }));
 vi.mock("../employees/EmployeeDirectoryTable", () => ({ default: () => <p>employee list</p> }));
 vi.mock("../components/PendingChangesBanner", () => ({ default: () => null }));
+vi.mock("../employees/EditableResignationDetails", () => ({ default: () => null }));
+vi.mock("../employees/ResignEmployeeDialog", () => ({ default: () => null }));
 vi.mock("@features/my/api/useEmployeeHistory", () => ({
   useEmployeeHistory: () => ({ data: undefined, isPending: true, isError: false }),
 }));

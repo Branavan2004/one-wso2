@@ -15,7 +15,14 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { RESIGNATION_REASONS, normalizeReason, resignationProblems } from "./resignation";
+import {
+  RESIGNATION_REASONS,
+  draftFromRecord,
+  normalizeReason,
+  resignationChangeRows,
+  resignationChanges,
+  resignationProblems,
+} from "./resignation";
 
 describe("resignation reasons", () => {
   it("offers the People App's fifteen", () => {
@@ -64,5 +71,57 @@ describe("resignationProblems", () => {
     expect(resignationProblems({ ...complete, reason: "a".repeat(301) }).reason).toBe(
       "Resignation reason must be at most 300 characters",
     );
+  });
+});
+
+// Changing a recorded departure: the record as it stands is the starting
+// point, and only what differs goes to the backend.
+describe("editing a recorded resignation", () => {
+  const stored = {
+    finalDayInOffice: "2026-12-20",
+    finalDayOfEmployment: "2026-12-31",
+    resignationReason: "Higher Studies - Overseas",
+  };
+
+  it("starts from the record, reading dates as plain days", () => {
+    expect(draftFromRecord({ ...stored, finalDayInOffice: "2026-12-20T00:00:00" })).toEqual({
+      finalDayInOffice: "2026-12-20",
+      finalDayOfEmployment: "2026-12-31",
+      reason: "Higher Studies - Overseas",
+    });
+    expect(draftFromRecord({ finalDayInOffice: null, finalDayOfEmployment: null, resignationReason: null })).toEqual({
+      finalDayInOffice: "",
+      finalDayOfEmployment: "",
+      reason: "",
+    });
+  });
+
+  it("finds only what changed", () => {
+    const before = draftFromRecord(stored);
+    expect(resignationChanges(before, { ...before, finalDayOfEmployment: "2027-01-15" })).toEqual({
+      finalDayOfEmployment: "2027-01-15",
+    });
+  });
+
+  // A reason retyped in another case or with spaces is the same reason.
+  it("does not count a reason that only differs in case or spacing", () => {
+    const before = draftFromRecord(stored);
+    expect(resignationChanges(before, { ...before, reason: " higher studies - overseas " })).toEqual({});
+  });
+
+  it("sends a custom reason trimmed", () => {
+    const before = draftFromRecord(stored);
+    expect(resignationChanges(before, { ...before, reason: "  Family move " })).toEqual({
+      resignationReason: "Family move",
+    });
+  });
+
+  it("describes each change as it reads on the record", () => {
+    const before = draftFromRecord({ ...stored, resignationReason: null });
+    const after = { ...before, finalDayInOffice: "2026-12-24", reason: "Retirement" };
+    expect(resignationChangeRows(before, after)).toEqual([
+      { label: "Last day in office", from: "20 Dec 2026", to: "24 Dec 2026" },
+      { label: "Resignation reason", from: "—", to: "Retirement" },
+    ]);
   });
 });

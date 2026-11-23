@@ -23,7 +23,6 @@ import ProfileHero from "@features/my/components/ProfileHero";
 import GeneralInfo from "@features/my/components/GeneralInfo";
 import PersonalInfo from "@features/my/components/PersonalInfo";
 import EmergencyContacts from "@features/my/components/EmergencyContacts";
-import ResignationDetails from "@features/my/components/ResignationDetails";
 import CollapsibleSection from "@features/my/components/CollapsibleSection";
 import EmployeeHistory from "@features/my/history/EmployeeHistory";
 import FieldHistory from "@features/my/history/FieldHistory";
@@ -36,6 +35,7 @@ import { usePeopleOpsGate } from "../api/usePeopleOpsGate";
 import { useUserInfo } from "@api/useUserInfo";
 import PendingChangesBanner from "../components/PendingChangesBanner";
 import ResignEmployeeDialog from "../employees/ResignEmployeeDialog";
+import EditableResignationDetails from "../employees/EditableResignationDetails";
 import SectionHeader from "../components/SectionHeader";
 import { ALL_EMPLOYEES_PATH, EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
 
@@ -176,8 +176,16 @@ export default function EmployeeDetailPage() {
           <SectionHeader>General information</SectionHeader>
           <GeneralInfo employee={employee} isLoading={isLoading} fieldHistory={fieldHistory} />
 
-          {/* Renders nothing unless the employee is leaving or has left. */}
-          <ResignationDetails employee={employee} fieldHistory={fieldHistory} />
+          {/* Renders nothing unless the employee is leaving or has left.
+              Admin and Resignation correct it in place, as in the People App
+              — not on their own record. */}
+          <EditableResignationDetails
+            employee={employee}
+            employeeId={employeeId}
+            canEdit={gate.canRecordResignation && !isSelf}
+            asAdmin={gate.isAdmin}
+            fieldHistory={fieldHistory}
+          />
 
           {/* Its own request, so its own failure. Without the notice a failed
               fetch reads as an employee with no personal details on file. */}
