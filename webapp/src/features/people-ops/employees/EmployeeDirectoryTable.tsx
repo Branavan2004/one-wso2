@@ -66,11 +66,11 @@ function Clipped({ text }: { text: string }) {
 }
 
 const COLUMNS: Column[] = [
-  { label: "Employee ID", sortField: "employeeId", width: 120, cell: (e) => e.employeeId },
+  { label: "Employee ID", sortField: "employeeId", width: 110, cell: (e) => e.employeeId },
   {
     label: "Employee",
     sortField: "fullName",
-    width: 220,
+    width: 200,
     cell: (e) => (
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
         <EmployeeAvatar employee={e} size={28} />
@@ -87,23 +87,23 @@ const COLUMNS: Column[] = [
       </Box>
     ),
   },
-  { label: "Email", sortField: "workEmail", width: 220, cell: (e) => <Clipped text={e.workEmail} /> },
-  { label: "Team", sortField: "team", width: 150, cell: (e) => <Clipped text={textOrNa(e.team)} /> },
+  { label: "Email", sortField: "workEmail", width: 190, cell: (e) => <Clipped text={e.workEmail} /> },
+  { label: "Team", sortField: "team", width: 130, cell: (e) => <Clipped text={textOrNa(e.team)} /> },
   // The combined designation the backend sends, as the People App shows it.
-  { label: "Designation", sortField: "designation", width: 200, cell: (e) => <Clipped text={textOrNa(e.designation)} /> },
+  { label: "Designation", sortField: "designation", width: 170, cell: (e) => <Clipped text={textOrNa(e.designation)} /> },
   // Not sortable: the backend refuses this field (a People App bug).
-  { label: "External designation", width: 180, cell: (e) => <Clipped text={textOrNa(e.externalDesignation)} /> },
-  { label: "Start date", sortField: "startDate", width: 120, cell: (e) => formatProfileDate(e.startDate, "-") },
+  { label: "External designation", width: 140, cell: (e) => <Clipped text={textOrNa(e.externalDesignation)} /> },
+  { label: "Start date", sortField: "startDate", width: 110, cell: (e) => formatProfileDate(e.startDate, "-") },
   {
     label: "Employment type",
     sortField: "employmentType",
-    width: 150,
+    width: 130,
     cell: (e) => <Clipped text={textOrNa(e.employmentType)} />,
   },
   {
     label: "Status",
     sortField: "employeeStatus",
-    width: 130,
+    width: 110,
     cell: (e) => {
       const meta = employeeStatusMeta(e.employeeStatus);
       return <Chip label={meta.label} color={meta.color} size="small" variant="outlined" sx={{ fontWeight: 600 }} />;
@@ -138,7 +138,7 @@ export default function EmployeeDirectoryTable({
   return (
     <Box>
       <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1 }}>
-        <Table size="small" sx={{ tableLayout: "fixed", minWidth: 1100 }}>
+        <Table size="small" sx={{ tableLayout: "fixed", minWidth: 1200 }}>
           <TableHead>
             <TableRow>
               {COLUMNS.map((col) => (
