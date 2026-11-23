@@ -95,4 +95,14 @@ describe("ProfileHero", () => {
 
     expect(screen.getByRole("button", { name: "View QR code" })).toBeEnabled();
   });
+
+  // The photo host refuses a request that carries a Referer, and the avatar
+  // then quietly falls back to initials.
+  it("asks for the photo without a referrer, which the photo host requires", () => {
+    const { container } = render(
+      <ProfileHero employee={employee({ employeeThumbnail: "https://photos.example/jane.jpg" })} />,
+    );
+
+    expect(container.querySelector("img")).toHaveAttribute("referrerpolicy", "no-referrer");
+  });
 });

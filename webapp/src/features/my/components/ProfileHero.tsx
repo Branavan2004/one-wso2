@@ -96,6 +96,8 @@ export default function ProfileHero({
     >
       <Avatar
         src={thumbnail ?? undefined}
+        // The photo host refuses a request that carries a Referer.
+        imgProps={{ referrerPolicy: "no-referrer" }}
         sx={{
           position: "relative",
           width: 78,
