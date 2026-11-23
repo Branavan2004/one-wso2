@@ -42,12 +42,7 @@ vi.mock("../api/useEmployeeReport", () => ({
     error: null,
     };
   },
-  useManagers: () => ({ data: [], isLoading: false, isError: false }),
   useEmployeeReportDownload: () => ({ mutate: downloadMutate, isPending: false }),
-}));
-
-vi.mock("../api/useOrgMasterData", () => ({
-  useOrgMasterData: () => ({ data: undefined, isLoading: false, isError: false }),
 }));
 
 const { default: EmployeeReportTable } = await import("./EmployeeReportTable");

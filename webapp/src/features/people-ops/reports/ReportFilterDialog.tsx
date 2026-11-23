@@ -32,9 +32,10 @@ import {
   Typography,
 } from "@wso2/oxygen-ui";
 import { XIcon } from "@wso2/oxygen-ui-icons-react";
+import { useOrgReference, type OrgSelection } from "@features/my/api/useOrgReference";
 import { EMPLOYEE_GENDERS, EmployeeStatus } from "../api/peopleOpsTypes";
 import type { Filters, OrgOption } from "../api/peopleOpsTypes";
-import type { OrgMasterData } from "../api/useOrgMasterData";
+import { useLeadershipGroups } from "../api/useLeadershipGroups";
 
 // The report's filter panel. People App calls this a "drawer" and renders it
 // as a centred dialog; kept as a dialog here for the same reason — it holds
@@ -43,6 +44,12 @@ import type { OrgMasterData } from "../api/useOrgMasterData";
 // Everything is edited as a DRAFT and committed on Apply. Live-applying each
 // control would refire the search (and the count) on every keystroke of an
 // autocomplete, which is both wasteful and visually unstable.
+//
+// The org lists narrow by the parent chosen in the draft — Team by Business
+// unit, and so on — using the same lists as My Team (decision 2026-11-23). In
+// the People App they were unrelated, so a mismatched pair silently matched
+// nobody. The dialog fetches them itself, keyed on the draft, so choosing a
+// parent and then cancelling leaves nothing narrowed behind.
 
 export interface ReportFilterDialogProps {
   open: boolean;
@@ -53,11 +60,6 @@ export interface ReportFilterDialogProps {
   onApply: (next: Filters) => void;
   /** Reset to the report's baseline (its fixed status + default toggles). */
   onClearAll: () => void;
-  masterData: OrgMasterData;
-  /** Manager work-emails for the "Manager email" picker. */
-  managerEmails: string[];
-  /** The manager list failed to load, so the picker is empty for that reason. */
-  managersError?: boolean;
   /** Status is fixed by the report itself, so it is hidden by default. */
   showEmployeeStatusFilter?: boolean;
   showExcludeFutureFilter?: boolean;
@@ -72,7 +74,7 @@ export interface ReportFilterDialogProps {
 }
 
 // One id-valued dropdown. Options arrive pre-sorted and normalised to
-// {id, label} by useOrgMasterData, so every org filter is identical apart
+// {id, label} by useOrgReference, so every org filter is identical apart
 // from its label and which key it writes.
 //
 // Defined at module scope, not inside ReportFilterDialog: a component
@@ -124,6 +126,25 @@ function OrgSelect({
   );
 }
 
+type OrgFilterKey =
+  | "businessUnitId"
+  | "teamId"
+  | "subTeamId"
+  | "unitId"
+  | "careerFunctionId"
+  | "designationId"
+  | "companyId"
+  | "officeId";
+
+/** What each parent invalidates when it changes. */
+const ORG_CHILDREN: Partial<Record<OrgFilterKey, OrgFilterKey[]>> = {
+  businessUnitId: ["teamId", "subTeamId", "unitId"],
+  teamId: ["subTeamId", "unitId"],
+  subTeamId: ["unitId"],
+  careerFunctionId: ["designationId"],
+  companyId: ["officeId"],
+};
+
 // Mounts the body only while open, so the draft is seeded from `applied` by
 // useState on mount and thrown away on close. Same wrapper pattern as
 // CcEditDialog — it replaces reseeding via an effect, which both lints as a
@@ -138,9 +159,6 @@ function ReportFilterDialogBody({
   applied,
   onApply,
   onClearAll,
-  masterData,
-  managerEmails,
-  managersError = false,
   showEmployeeStatusFilter = false,
   showExcludeFutureFilter = true,
   showIncludeMarkedLeaversFilter = false,
@@ -149,6 +167,28 @@ function ReportFilterDialogBody({
   const [draft, setDraft] = useState<Filters>(applied);
 
   const set = (patch: Partial<Filters>) => setDraft((prev) => ({ ...prev, ...patch }));
+
+  // Setting a parent clears whatever sat under it, since the old child may not
+  // belong to the new parent. Re-picking the same parent changes nothing.
+  const setOrg = (key: OrgFilterKey, id: number | undefined) =>
+    setDraft((prev) => {
+      if (prev[key] === id) return prev;
+      const next: Filters = { ...prev, [key]: id };
+      for (const child of ORG_CHILDREN[key] ?? []) next[child] = undefined;
+      return next;
+    });
+
+  const selection: OrgSelection = {
+    businessUnitId: draft.businessUnitId ?? null,
+    teamId: draft.teamId ?? null,
+    subTeamId: draft.subTeamId ?? null,
+    careerFunctionId: draft.careerFunctionId ?? null,
+    companyId: draft.companyId ?? null,
+  };
+  const lists = useOrgReference(selection, open);
+  const leadership = useLeadershipGroups(open);
+  const leadershipOptions = leadership.data ?? [];
+  const managerEmails = lists.managers.map((m) => m.email);
 
   const switchSx = { mr: 0 };
 
@@ -166,16 +206,10 @@ function ReportFilterDialogBody({
       </DialogTitle>
 
       <DialogContent dividers>
-        {masterData.isError && (
+        {(lists.isError || leadership.isError) && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Some filter options couldn't be loaded. The filters below still
             work; a dropdown with no options is one that failed to load.
-          </Typography>
-        )}
-        {managersError && (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            The manager list couldn&apos;t be loaded, so there&apos;s nothing to pick under
-            Manager email. Close and reopen the filters to try again.
           </Typography>
         )}
 
@@ -187,41 +221,38 @@ function ReportFilterDialogBody({
             alignItems: "start",
           }}
         >
-          {/* Column 1 — Organisation. Four independent levels, not a cascade:
-              the backend filters on whichever are set, and pre-filtering the
-              child lists client-side would need a hierarchy the flat master
-              data endpoints don't return. */}
+          {/* Column 1 — Organisation, each level narrowed by the one above. */}
           <Stack spacing={2}>
             <Typography variant="overline" color="text.secondary">
               Organisation
             </Typography>
             <OrgSelect
               label="Business unit"
-              options={masterData.businessUnits}
+              options={lists.businessUnits}
               value={draft.businessUnitId}
-              loading={masterData.isLoading}
-              onChange={(id) => set({ businessUnitId: id })}
+              loading={lists.isLoading}
+              onChange={(id) => setOrg("businessUnitId", id)}
             />
             <OrgSelect
               label="Team"
-              options={masterData.teams}
+              options={lists.teams}
               value={draft.teamId}
-              loading={masterData.isLoading}
-              onChange={(id) => set({ teamId: id })}
+              loading={lists.isLoading}
+              onChange={(id) => setOrg("teamId", id)}
             />
             <OrgSelect
               label="Sub team"
-              options={masterData.subTeams}
+              options={lists.subTeams}
               value={draft.subTeamId}
-              loading={masterData.isLoading}
-              onChange={(id) => set({ subTeamId: id })}
+              loading={lists.isLoading}
+              onChange={(id) => setOrg("subTeamId", id)}
             />
             <OrgSelect
               label="Unit"
-              options={masterData.units}
+              options={lists.units}
               value={draft.unitId}
-              loading={masterData.isLoading}
-              onChange={(id) => set({ unitId: id })}
+              loading={lists.isLoading}
+              onChange={(id) => setOrg("unitId", id)}
             />
           </Stack>
 
@@ -232,34 +263,34 @@ function ReportFilterDialogBody({
             </Typography>
             <OrgSelect
               label="Career function"
-              options={masterData.careerFunctions}
+              options={lists.careerFunctions}
               value={draft.careerFunctionId}
-              loading={masterData.isLoading}
-              onChange={(id) => set({ careerFunctionId: id })}
+              loading={lists.isLoading}
+              onChange={(id) => setOrg("careerFunctionId", id)}
             />
             <OrgSelect
               label="Designation"
-              options={masterData.designations}
+              options={lists.designations}
               value={draft.designationId}
-              loading={masterData.isLoading}
-              onChange={(id) => set({ designationId: id })}
+              loading={lists.isLoading}
+              onChange={(id) => setOrg("designationId", id)}
             />
             <Typography variant="overline" color="text.secondary" sx={{ pt: 1 }}>
               Location
             </Typography>
             <OrgSelect
               label="Company"
-              options={masterData.companies}
+              options={lists.companies}
               value={draft.companyId}
-              loading={masterData.isLoading}
-              onChange={(id) => set({ companyId: id })}
+              loading={lists.isLoading}
+              onChange={(id) => setOrg("companyId", id)}
             />
             <OrgSelect
               label="Office"
-              options={masterData.offices}
+              options={lists.offices}
               value={draft.officeId}
-              loading={masterData.isLoading}
-              onChange={(id) => set({ officeId: id })}
+              loading={lists.isLoading}
+              onChange={(id) => setOrg("officeId", id)}
             />
           </Stack>
 
@@ -270,9 +301,9 @@ function ReportFilterDialogBody({
             </Typography>
             <OrgSelect
               label="Employment type"
-              options={masterData.employmentTypes}
+              options={lists.employmentTypes}
               value={draft.employmentTypeId}
-              loading={masterData.isLoading}
+              loading={lists.isLoading}
               onChange={(id) =>
                 // Clear the plural sibling: the backend treats
                 // employmentTypeId and employmentTypeIds as alternatives, and
@@ -304,17 +335,17 @@ function ReportFilterDialogBody({
                 backend keeps only people holding every one chosen. */}
             <Autocomplete<OrgOption, true, false, false>
               multiple
-              options={masterData.leadershipGroups}
+              options={leadershipOptions}
               getOptionLabel={(o) => o.label}
               isOptionEqualToValue={(opt, val) => opt.id === val.id}
-              value={masterData.leadershipGroups.filter((o) =>
+              value={leadershipOptions.filter((o) =>
                 (draft.leadershipGroupIds ?? []).includes(o.id),
               )}
               onChange={(_, selected) =>
                 // Absent when empty, so an untouched filter isn't counted.
                 set({ leadershipGroupIds: selected.length > 0 ? selected.map((o) => o.id) : undefined })
               }
-              loading={masterData.isLoading}
+              loading={lists.isLoading}
               size="small"
               slotProps={{ listbox: { style: { maxHeight: 240 } } }}
               renderInput={(params) => (

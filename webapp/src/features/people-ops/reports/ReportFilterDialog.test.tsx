@@ -16,30 +16,65 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import ReportFilterDialog, { type ReportFilterDialogProps } from "./ReportFilterDialog";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { OrgReference } from "@features/my/api/orgTypes";
+import type { OrgSelection } from "@features/my/api/useOrgReference";
 import { EmployeeStatus } from "../api/peopleOpsTypes";
-import type { OrgMasterData } from "../api/useOrgMasterData";
 
-const masterData: OrgMasterData = {
-  businessUnits: [],
-  teams: [],
-  subTeams: [],
-  units: [],
-  careerFunctions: [],
-  designations: [{ id: 1, label: "Software Engineer" }],
-  companies: [],
-  offices: [],
-  employmentTypes: [],
-  leadershipGroups: [
-    { id: 7, label: "Business Leadership" },
-    { id: 8, label: "Senior Leadership" },
-  ],
-  isLoading: false,
+// The option lists are the network edge. Teams depend on the business unit
+// chosen, which is what makes the lists narrow.
+const lists = vi.hoisted(() => ({
   isError: false,
-};
+  selections: [] as unknown[],
+}));
+vi.mock("@features/my/api/useOrgReference", () => ({
+  useOrgReference: (selection: OrgSelection): OrgReference => {
+    lists.selections.push(selection);
+    return {
+      businessUnits: [
+        { id: 1, label: "Engineering" },
+        { id: 2, label: "Sales" },
+      ],
+      teams:
+        selection.businessUnitId === 2
+          ? [{ id: 20, label: "Channel Sales" }]
+          : [
+              { id: 10, label: "Platform" },
+              { id: 20, label: "Channel Sales" },
+            ],
+      subTeams: [],
+      units: [],
+      careerFunctions: [],
+      designations: [{ id: 1, label: "Software Engineer" }],
+      companies: [],
+      offices: [],
+      employmentTypes: [],
+      managers: [{ email: "lead@wso2.com" }],
+      isLoading: false,
+      isError: lists.isError,
+    };
+  },
+}));
+vi.mock("../api/useLeadershipGroups", () => ({
+  useLeadershipGroups: () => ({
+    data: [
+      { id: 7, label: "Business Leadership" },
+      { id: 8, label: "Senior Leadership" },
+    ],
+    isLoading: false,
+    isError: false,
+  }),
+}));
 
-const show = (props: Partial<ReportFilterDialogProps> = {}) =>
+const { default: ReportFilterDialog } = await import("./ReportFilterDialog");
+type Props = Parameters<typeof ReportFilterDialog>[0];
+
+beforeEach(() => {
+  lists.isError = false;
+  lists.selections.length = 0;
+});
+
+const show = (props: Partial<Props> = {}) =>
   render(
     <ReportFilterDialog
       open
@@ -47,11 +82,14 @@ const show = (props: Partial<ReportFilterDialogProps> = {}) =>
       applied={{ employeeStatus: EmployeeStatus.Active }}
       onApply={vi.fn()}
       onClearAll={vi.fn()}
-      masterData={masterData}
-      managerEmails={[]}
       {...props}
     />,
   );
+
+async function choose(user: ReturnType<typeof userEvent.setup>, field: string | RegExp, option: string) {
+  await user.click(screen.getByRole("combobox", { name: field }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
 
 describe("ReportFilterDialog", () => {
   // The backend stores "Not Specified" (its column default); "Other" matched
@@ -76,14 +114,46 @@ describe("ReportFilterDialog", () => {
     const onApply = vi.fn();
     show({ onApply });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("combobox", { name: /Leadership attributes/ }));
-    await user.click(await screen.findByRole("option", { name: "Senior Leadership" }));
+    await choose(user, /Leadership attributes/, "Senior Leadership");
     await user.click(screen.getByRole("button", { name: "Apply" }));
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ leadershipGroupIds: [8] }));
   });
 
-  it("says so when the manager list couldn't be loaded", () => {
-    show({ managersError: true });
-    expect(screen.getByText(/manager list couldn't be loaded/i)).toBeInTheDocument();
+  it("says so when some options couldn't be loaded", () => {
+    lists.isError = true;
+    show();
+    expect(screen.getByText(/Some filter options couldn't be loaded/)).toBeInTheDocument();
+  });
+});
+
+// Decision 2026-11-23: narrow each list by the one above it, as My Team does.
+// In the People App the lists were unrelated, so a mismatched pair silently
+// matched nobody.
+describe("ReportFilterDialog org filters", () => {
+  it("narrows the teams to the business unit chosen", async () => {
+    show();
+    const user = userEvent.setup();
+    await choose(user, "Business unit", "Sales");
+    expect(lists.selections.at(-1)).toMatchObject({ businessUnitId: 2 });
+    await user.click(screen.getByRole("combobox", { name: "Team" }));
+    const teams = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(teams).toEqual(["Channel Sales"]);
+  });
+
+  it("clears the team when the business unit changes", async () => {
+    const onApply = vi.fn();
+    show({ onApply, applied: { employeeStatus: EmployeeStatus.Active, businessUnitId: 1, teamId: 10 } });
+    const user = userEvent.setup();
+    await choose(user, "Business unit", "Sales");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    const applied = onApply.mock.calls[0][0] as Record<string, unknown>;
+    expect(applied.businessUnitId).toBe(2);
+    expect(applied.teamId).toBeUndefined();
+  });
+
+  it("offers the managers from the shared list", async () => {
+    show();
+    await userEvent.setup().click(screen.getByRole("combobox", { name: "Manager email" }));
+    expect(await screen.findByRole("option", { name: "lead@wso2.com" })).toBeInTheDocument();
   });
 });

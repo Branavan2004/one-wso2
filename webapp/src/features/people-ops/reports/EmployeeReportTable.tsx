@@ -52,13 +52,7 @@ import { Link as RouterLink, useNavigate } from "react-router";
 import { describeError } from "@api/errors";
 import { EmployeeStatus } from "../api/peopleOpsTypes";
 import type { Employee, Filters } from "../api/peopleOpsTypes";
-import {
-  saveCsv,
-  useEmployeeReportDownload,
-  useEmployeeSearch,
-  useManagers,
-} from "../api/useEmployeeReport";
-import { useOrgMasterData } from "../api/useOrgMasterData";
+import { saveCsv, useEmployeeReportDownload, useEmployeeSearch } from "../api/useEmployeeReport";
 import ColumnSelectorDialog from "./ColumnSelectorDialog";
 import ReportFilterDialog from "./ReportFilterDialog";
 import { COLUMN_WIDTHS, cellText } from "./reportCells";
@@ -211,8 +205,6 @@ export default function EmployeeReportTable({
   );
 
   const search = useEmployeeSearch(searchPayload);
-  const masterData = useOrgMasterData(filterDialogOpen);
-  const managers = useManagers(filterDialogOpen);
   const download = useEmployeeReportDownload();
 
   const rows: Employee[] = search.data?.employees ?? [];
@@ -230,11 +222,6 @@ export default function EmployeeReportTable({
   // taken while searching would quietly contain more rows than the table
   // shows. Say so rather than letting the file surprise someone.
   const searchExcludedFromExport = Boolean(searchTerm);
-
-  const managerEmails = useMemo(
-    () => (managers.data ?? []).map((m) => m.workEmail).sort(),
-    [managers.data],
-  );
 
   // Any filter the user could have changed. Baseline defaults deliberately
   // count: switching "Exclude future joiners" off is a deviation worth
@@ -673,9 +660,6 @@ export default function EmployeeReportTable({
         // is for is not the user's to change from in here.
         onApply={(next) => setAppliedFilters({ ...next, employeeStatus })}
         onClearAll={() => setAppliedFilters(baselineFilters)}
-        masterData={masterData}
-        managerEmails={managerEmails}
-        managersError={managers.isError}
         showExcludeFutureFilter={showExcludeFutureFilter}
         showIncludeMarkedLeaversFilter={showIncludeMarkedLeaversFilter}
         markedLeaversLabel={markedLeaversLabel}
