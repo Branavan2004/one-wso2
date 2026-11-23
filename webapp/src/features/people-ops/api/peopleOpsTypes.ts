@@ -24,6 +24,9 @@ export enum EmployeeStatus {
   Active = "Active",
   Left = "Left",
   MarkedLeaver = "Marked leaver",
+  // Accepted offers whose start date hasn't come; the scheduler moves them to
+  // Active on the day. The Active report reaches them only by asking for this.
+  NewJoiner = "New joiner",
 }
 
 // A row of POST /employees/search. Every nullable field here is genuinely

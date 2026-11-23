@@ -23,6 +23,7 @@ import { EmployeeStatus } from "../api/peopleOpsTypes";
 import { localIsoDate } from "@utils/localDate";
 
 const saveCsv = vi.fn();
+const searchPayloads: { filters: Record<string, unknown> }[] = [];
 const downloadMutate = vi.fn((_vars: unknown, opts: { onSuccess: (csv: string) => void }) =>
   opts.onSuccess("a,b\n1,2"),
 );
@@ -30,12 +31,15 @@ const downloadMutate = vi.fn((_vars: unknown, opts: { onSuccess: (csv: string) =
 vi.mock("../api/useEmployeeReport", () => ({
   isPeopleBackendConfigured: () => true,
   saveCsv: (...args: unknown[]) => saveCsv(...args),
-  useEmployeeSearch: () => ({
+  useEmployeeSearch: (payload: { filters: Record<string, unknown> }) => {
+    searchPayloads.push(payload);
+    return {
     data: { employees: [], totalCount: 0 },
     isLoading: false,
     isError: false,
     error: null,
-  }),
+    };
+  },
   useManagers: () => ({ data: [], isLoading: false, isError: false }),
   useEmployeeReportDownload: () => ({ mutate: downloadMutate, isPending: false }),
 }));
@@ -49,6 +53,7 @@ const { default: EmployeeReportTable } = await import("./EmployeeReportTable");
 beforeEach(() => {
   saveCsv.mockClear();
   downloadMutate.mockClear();
+  searchPayloads.length = 0;
   vi.useFakeTimers({ toFake: ["Date"] });
   // Just past midnight UTC, which is the previous evening in the suite's zone.
   vi.setSystemTime(new Date("2026-08-31T02:00:00.000Z"));
@@ -84,5 +89,36 @@ describe("the exported filename", () => {
     // this is 30 Aug while `toISOString()` would say 31 Aug.
     const [, filename] = saveCsv.mock.calls[0];
     expect(filename).toBe(`active_employees_${localIsoDate()}.csv`);
+  });
+});
+
+// With future joiners not excluded, both the preview and the export must ask
+// for the New joiner status too — otherwise they can never include them.
+describe("future joiners on the Active report", () => {
+  const showIncludingFutureJoiners = () =>
+    render(
+      <MemoryRouter>
+        <EmployeeReportTable
+          employeeStatus={EmployeeStatus.Active}
+          previewAlertText="Preview"
+          countChipLabel="employees"
+          downloadFilenamePrefix="active_employees"
+          showExcludeFutureFilter={false}
+        />
+      </MemoryRouter>,
+    );
+
+  it("are asked for in the preview", () => {
+    showIncludingFutureJoiners();
+    const last = searchPayloads[searchPayloads.length - 1];
+    expect(last.filters.employeeStatuses).toContain(EmployeeStatus.NewJoiner);
+  });
+
+  it("are asked for in the export", async () => {
+    showIncludingFutureJoiners();
+    fireEvent.click(await screen.findByRole("button", { name: /export|download/i }));
+    await waitFor(() => expect(downloadMutate).toHaveBeenCalled());
+    const vars = downloadMutate.mock.calls[0][0] as { filters: Record<string, unknown> };
+    expect(vars.filters.employeeStatuses).toContain(EmployeeStatus.NewJoiner);
   });
 });

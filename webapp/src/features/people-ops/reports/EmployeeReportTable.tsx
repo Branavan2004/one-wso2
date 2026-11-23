@@ -65,7 +65,7 @@ import { COLUMN_WIDTHS, cellText } from "./reportCells";
 import { getAllKeys, getColumnsForStatus } from "./reportColumns";
 import { employeeDetailPath } from "./reportRoutes";
 import { pageView } from "./reportPaging";
-import { baselineFiltersFor } from "./reportBaseline";
+import { baselineFiltersFor, requestFiltersFor } from "./reportBaseline";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { localIsoDate } from "@utils/localDate";
 
@@ -97,10 +97,8 @@ export interface EmployeeReportTableProps {
   showIncludeMarkedLeaversFilter?: boolean;
   /**
    * Whether "include marked leavers" starts on. Separate from showing it,
-   * because the two reports want opposite defaults: on Active, people
-   * serving notice are still staff and belong in the headcount; on
-   * Resignations, defaulting it on would silently widen "who has left" to
-   * include people who haven't left yet.
+   * so a report can offer the toggle without defaulting it. Both reports
+   * default it on, as the People App does.
    */
   defaultIncludeMarkedLeavers?: boolean;
   /** Wording for that toggle; see ReportFilterDialog for why it varies. */
@@ -186,6 +184,10 @@ export default function EmployeeReportTable({
   // the rest of the component from depending on that subtlety.
   const effectivePage = queryChanged ? 0 : page;
 
+  // What is actually sent, to the preview and the export alike — see
+  // requestFiltersFor for why it can differ from what the dialog holds.
+  const requestFilters = useMemo(() => requestFiltersFor(appliedFilters), [appliedFilters]);
+
   // Memoised because it is part of the query key — a fresh object per render
   // would look like a new query every time the parent re-rendered.
   const searchPayload = useMemo(
@@ -193,12 +195,12 @@ export default function EmployeeReportTable({
       // Omitted entirely when empty: the backend treats an absent
       // searchString differently from an empty one.
       ...(searchTerm ? { searchString: searchTerm } : {}),
-      filters: appliedFilters,
+      filters: requestFilters,
       pagination: { limit: pageSize, offset: effectivePage * pageSize },
       sort: { sortField: "employeeId", sortOrder: "ASC" as const },
       leadOnly: false,
     }),
-    [appliedFilters, effectivePage, pageSize, searchTerm],
+    [requestFilters, effectivePage, pageSize, searchTerm],
   );
 
   const search = useEmployeeSearch(searchPayload);
@@ -249,7 +251,7 @@ export default function EmployeeReportTable({
   const handleExport = useCallback(() => {
     setDownloadError(null);
     download.mutate(
-      { filters: appliedFilters, columns: selectedColumns },
+      { filters: requestFilters, columns: selectedColumns },
       {
         onSuccess: (csv) => {
           // The filename dates the export for whoever downloads it, so it has
@@ -259,7 +261,7 @@ export default function EmployeeReportTable({
         onError: (err) => setDownloadError(describeError(err)),
       },
     );
-  }, [appliedFilters, download, downloadFilenamePrefix, selectedColumns]);
+  }, [requestFilters, download, downloadFilenamePrefix, selectedColumns]);
 
   const columnTooltip =
     columnBadgeCount > 0

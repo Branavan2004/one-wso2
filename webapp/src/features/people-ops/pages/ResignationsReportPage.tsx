@@ -42,19 +42,19 @@ export default function ResignationsReportPage() {
       eyebrow={REPORTS_EYEBROW}
       access="readAnyEmployee"
       title="Resignations"
-      subtitle="Everyone who has left, with their resignation dates and reasons. Preview here, then export the full dataset as CSV."
+      subtitle="Everyone who has resigned, including people still serving their notice, with their resignation dates and reasons. Preview here, then export the full dataset as CSV."
     >
       <EmployeeReportTable
         employeeStatus={EmployeeStatus.Left}
         countChipLabel="Total resigned"
         downloadFilenamePrefix="resigned-employees"
         showExcludeFutureFilter={false}
-        // Offered but OFF by default. Turning it on widens the status filter
-        // to "Marked leaver", i.e. people who have resigned but are still
-        // working their notice — a resignation that hasn't taken effect yet.
-        // Useful to see, but it would be wrong to fold silently into a
-        // report whose headline count answers "how many people have left".
+        // ON by default, as in the People App: People Ops counts a resignation
+        // from the moment it is recorded, so people still working their notice
+        // ("Marked leaver") are in the total and the CSV. Turning it off
+        // narrows the report to people who have actually left.
         showIncludeMarkedLeaversFilter
+        defaultIncludeMarkedLeavers
         markedLeaversLabel="Include people serving notice"
         previewAlertText={
           <>

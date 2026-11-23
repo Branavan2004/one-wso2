@@ -52,58 +52,15 @@ export function parseYmd(input: string | null | undefined): Date | null {
   return date;
 }
 
+// Spelled out rather than taken from toLocaleDateString: current Chrome's
+// en-GB short form for September is "Sept", where People App writes "Sep".
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 /** "15 Jan 2026" — matches People App's `d MMM yyyy` report format. */
 export function formatReportDate(input: string | null | undefined): string {
   const date = parseYmd(input);
   if (!date) return EMPTY_CELL;
-  return date.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-export interface ServiceLength {
-  years: number;
-  months: number;
-}
-
-// Whole months between `start` and `now`, counting a month only once its
-// day-of-month has been reached — the same rule date-fns differenceInMonths
-// applies, so service lengths agree with People App to the month.
-function wholeMonthsBetween(start: Date, now: Date): number {
-  let months =
-    (now.getFullYear() - start.getFullYear()) * 12 +
-    (now.getMonth() - start.getMonth());
-  if (now.getDate() < start.getDate()) months -= 1;
-  return months;
-}
-
-/**
- * Service length as of `now`. Returns null for a missing/malformed date or
- * one in the future — a future joiner has not started accruing service, and
- * reporting "0 months" would imply they had.
- */
-export function calculateServiceLength(
-  startDate: string | null | undefined,
-  now: Date = new Date(),
-): ServiceLength | null {
-  const start = parseYmd(startDate);
-  if (!start || start > now) return null;
-  const totalMonths = wholeMonthsBetween(start, now);
-  if (totalMonths < 0) return null;
-  return { years: Math.floor(totalMonths / 12), months: totalMonths % 12 };
-}
-
-/** "3 years 2 months" / "1 year" / "Less than 1 month". */
-export function formatServiceLength(length: ServiceLength | null): string {
-  if (!length) return EMPTY_CELL;
-  const { years, months } = length;
-  if (years === 0 && months === 0) return "Less than 1 month";
-  const y = `${years} ${years === 1 ? "year" : "years"}`;
-  const m = `${months} ${months === 1 ? "month" : "months"}`;
-  if (years > 0 && months > 0) return `${y} ${m}`;
-  return years > 0 ? y : m;
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
 /** Any value → a display string, with the shared placeholder for blanks. */

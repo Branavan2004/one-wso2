@@ -29,42 +29,9 @@
 // (The CSV export never comes through here — the backend resolves the same
 // keys server-side, which is why the two must stay in step.)
 
+import { serviceLength } from "@features/my/api/derive";
 import type { Employee } from "../api/peopleOpsTypes";
-import {
-  calculateServiceLength,
-  displayValue,
-  formatReportDate,
-  formatServiceLength,
-  parseYmd,
-} from "./reportFormat";
-
-/**
- * How long someone served, measured to the right end date.
- *
- * Service stops on `finalDayOfEmployment` for anyone who has left. Measuring
- * to today instead keeps a leaver's service growing after they have gone, so
- * a report run months apart reports different tenure for the same finished
- * employment — which is what this fixes.
- *
- * The start is the continuous service date when there is one, so a rehire
- * counts from their original joining rather than their latest.
- *
- * KNOWN GAP: the CSV export does NOT do this. The backend's
- * calculateLengthOfService (modules/database/utils.bal) takes only a start
- * date and measures to time:utcNow(), so an exported Resignations report
- * still inflates service for people who have left. Fixing that means passing
- * the employee's final day into that function server-side. Until then the
- * table and the CSV disagree in this one column, for leavers only.
- */
-export function serviceLengthOf(row: Employee, now?: Date) {
-  const start = row.continuousServiceDate ?? row.startDate;
-  // parseYmd rejects malformed and non-existent dates, so a bad final day
-  // falls back to `now` rather than poisoning the result. A final day before
-  // the start date yields a negative span, which calculateServiceLength
-  // reports as null — rendered as the placeholder, not "-3 months".
-  const end = parseYmd(row.finalDayOfEmployment);
-  return calculateServiceLength(start, end ?? now);
-}
+import { displayValue, formatReportDate } from "./reportFormat";
 
 /** Column keys whose cells are dates. */
 const DATE_KEYS = new Set([
@@ -133,11 +100,13 @@ export function cellText(row: Employee, columnKey: string, now?: Date): string {
     return formatReportDate(row[columnKey as keyof Employee] as string | null);
   }
 
-  // Derived: falls back to startDate when there is no continuous-service
-  // date, matching People App — someone with no prior stint has served
-  // exactly as long as they have been here.
+  // The Me page's own calculation, so a person's tenure reads the same on
+  // their profile, in this table and in the CSV: from the continuous service
+  // date (else the start date), and — once the final day of employment has
+  // come — up to and including that day. A final day still ahead caps
+  // nothing; someone serving notice has served up to today.
   if (columnKey === "lengthOfService") {
-    return formatServiceLength(serviceLengthOf(row, now));
+    return serviceLength(row.continuousServiceDate ?? row.startDate, now, row.finalDayOfEmployment);
   }
 
   const alias = FIELD_ALIASES[columnKey];
