@@ -39,6 +39,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("ResignationDetails field history", () => {
+  it("offers each detail's history beside it, as the People App does", () => {
+    const fields: unknown[] = [];
+    render(
+      <ResignationDetails
+        employee={leaver({ finalDayInOffice: "2026-12-01", finalDayOfEmployment: "2026-12-31", resignationReason: "Studies" })}
+        fieldHistory={(field, label) => {
+          fields.push(field);
+          return <span>{`history for ${label}`}</span>;
+        }}
+      />,
+    );
+    expect(screen.getByText("history for Resignation reason")).toBeInTheDocument();
+    expect(fields).toEqual(["final_day_in_office", "final_day_of_employment", "reason"]);
+  });
+});
+
 describe("ResignationDetails", () => {
   it("shows a marked leaver's last day in office, final day of employment and reason", () => {
     render(

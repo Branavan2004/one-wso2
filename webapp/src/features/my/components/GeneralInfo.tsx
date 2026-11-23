@@ -21,6 +21,35 @@ import type { Employee } from "../api/types";
 import { DASH, display, formatProfileDate, fullName, serviceLength } from "../api/derive";
 import { employeeStatusMeta } from "../my-team/util/employeeStatus";
 import FieldGrid, { type FieldDef } from "./FieldGrid";
+import { withFieldHistory, type FieldHistoryRenderer } from "./fieldHistory";
+
+// The audit column(s) behind each field that has a history icon on someone
+// else's record — the People App's set. Name, Job band, Continuous service
+// date, Length of service and Subordinates have none there, so none here.
+// Designation shows three columns at once, so its icon covers all three.
+const AUDIT_FIELDS: Record<string, string | readonly string[]> = {
+  "Employee ID": "employee_id",
+  "Work email": "work_email",
+  EPF: "epf",
+  Designation: ["designation_id", "secondary_job_title", "job_role"],
+  "External designation": "external_designation",
+  "Business unit": "business_unit_id",
+  Team: "team_id",
+  "Sub team": "sub_team_id",
+  Unit: "unit_id",
+  "Leadership attributes": "leadership_group",
+  Company: "company_id",
+  Office: "office_id",
+  "Work location": "work_location",
+  "Employment type": "employment_type_id",
+  House: "house_id",
+  "Employee status": "employee_status",
+  "Start date": "start_date",
+  "Probation end date": "probation_end_date",
+  "Agreement end date": "agreement_end_date",
+  Lead: "manager_email",
+  "Additional leads": "additional_manager",
+};
 
 // Renders the field grid the people-app profile shows for General
 // information, in people-app's order and with its rules for which fields
@@ -31,9 +60,12 @@ import FieldGrid, { type FieldDef } from "./FieldGrid";
 export default function GeneralInfo({
   employee,
   isLoading,
+  fieldHistory,
 }: {
   employee?: Employee;
   isLoading?: boolean;
+  /** Each field's history control, on someone else's record; absent on your own. */
+  fieldHistory?: FieldHistoryRenderer;
 }) {
   if (!employee) {
     return (
@@ -120,7 +152,7 @@ export default function GeneralInfo({
 
   return (
     <Card variant="outlined" sx={{ p: 2 }}>
-      <FieldGrid fields={fields} />
+      <FieldGrid fields={withFieldHistory(fields, AUDIT_FIELDS, fieldHistory)} />
     </Card>
   );
 }

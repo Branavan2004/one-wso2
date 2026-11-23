@@ -13,7 +13,7 @@
 // KIND, either express or implied.  See the License for the
 // specific language governing permissions and limitations
 // under the License.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, Collapse, Typography } from "@wso2/oxygen-ui";
 import { ChevronDownIcon } from "@wso2/oxygen-ui-icons-react";
 
@@ -48,6 +48,7 @@ export default function CollapsibleSection({
   children,
   onOpen,
   rememberAs,
+  openRequest = 0,
 }: {
   title: string;
   children: ReactNode;
@@ -61,10 +62,30 @@ export default function CollapsibleSection({
    * section that should always start closed.
    */
   rememberAs?: string;
+  /**
+   * Bump to open the section from outside and bring it into view — a field's
+   * history popover does this to show the whole timeline. 0 asks nothing.
+   */
+  openRequest?: number;
 }) {
   const [open, setOpen] = useState(() =>
     rememberAs ? openSections.has(rememberAs) : false,
   );
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Opening from outside goes through the same onOpen as a click, so a
+  // section that fetches on open still fetches.
+  useEffect(() => {
+    if (!openRequest) return;
+    if (!open) {
+      onOpen?.();
+      if (rememberAs) openSections.add(rememberAs);
+      setOpen(true);
+    }
+    rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Only a new request should act; `open` and the callbacks are read fresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest]);
 
   // `onOpen` is called here rather than inside the state updater. React calls
   // updaters twice under StrictMode, so a side effect in one runs twice —
@@ -91,7 +112,7 @@ export default function CollapsibleSection({
   };
 
   return (
-    <Box>
+    <Box ref={rootRef}>
       <Typography
         component="button"
         type="button"

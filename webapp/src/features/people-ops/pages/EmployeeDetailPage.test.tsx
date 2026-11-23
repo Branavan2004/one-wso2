@@ -131,11 +131,41 @@ describe("EmployeeDetailPage", () => {
     expect(screen.getByText("Higher studies")).toBeInTheDocument();
   });
 
-  it("offers the employee's history, fetched once opened", () => {
+  // Fetched with the page, as the People App does, because each field's
+  // history icon reads it; the History section shares the same request.
+  it("fetches the employee's history with the record, for each field's history", () => {
     show();
-    expect(history.useEmployeeHistory).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(history.useEmployeeHistory).toHaveBeenCalledWith("LK100003");
+    expect(screen.getByRole("button", { name: "History" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("offers a field's history beside it, and the whole timeline from there", async () => {
+    history.useEmployeeHistory.mockReturnValue({
+      data: {
+        periods: [],
+        events: [
+          {
+            employeePkId: 1,
+            field: "team_id",
+            sourceTable: "employee_audit",
+            previousValue: "Platform",
+            currentValue: "Runtime",
+            occurredOn: "2022-04-01 10:15:00",
+            isSystem: false,
+            actionBy: "admin@wso2.com",
+          },
+        ],
+        promotionsUnavailable: false,
+      },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    Element.prototype.scrollIntoView = vi.fn();
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Team history" }));
+    fireEvent.click(await screen.findByRole("button", { name: "View full history" }));
+    expect(screen.getByRole("button", { name: "History" })).toHaveAttribute("aria-expanded", "true");
   });
 
   // A change queued for a later date is shown above the record, so nobody

@@ -30,6 +30,9 @@ import PersonalInfo from "../../components/PersonalInfo";
 import EmergencyContacts from "../../components/EmergencyContacts";
 import CollapsibleSection from "../../components/CollapsibleSection";
 import EmployeeHistory from "../../history/EmployeeHistory";
+import FieldHistory from "../../history/FieldHistory";
+import { useEmployeeHistory } from "../../api/useEmployeeHistory";
+import type { FieldHistoryRenderer } from "../../components/fieldHistory";
 import { useMePersonalInfo } from "../../api/useMeProfile";
 import { useTeamMember, useTeamMemberReportingLine } from "../api/useTeamSearch";
 import ReportingLineNote from "../components/ReportingLineNote";
@@ -73,6 +76,23 @@ function TeamMemberRecord({ employeeId }: { employeeId: string | undefined }) {
   const viewer = useUserInfo();
   const isSelf = Boolean(employeeId) && viewer.data?.employeeId === employeeId;
   const canSeePersonal = gate.canReadAnyEmployee || isSelf;
+
+  // Each field's history icon, as the People App gives a lead for a report —
+  // not on their own record. Read from the history fetched once with the page
+  // (the History section shares it); "View full history" opens that section.
+  const showFieldHistory = Boolean(employeeId) && !isSelf;
+  const history = useEmployeeHistory(showFieldHistory ? employeeId : undefined);
+  const [historyOpenRequest, setHistoryOpenRequest] = useState(0);
+  const fieldHistory: FieldHistoryRenderer | undefined = showFieldHistory
+    ? (field, label) => (
+        <FieldHistory
+          events={history.data?.events ?? []}
+          field={field}
+          label={label}
+          onViewAll={() => setHistoryOpenRequest((n) => n + 1)}
+        />
+      )
+    : undefined;
   const [wantsPersonal, setWantsPersonal] = useState(false);
   const personal = useMePersonalInfo(
     employeeId,
@@ -135,10 +155,10 @@ function TeamMemberRecord({ employeeId }: { employeeId: string | undefined }) {
       )}
 
       <SectionHeader>General information</SectionHeader>
-      <GeneralInfo employee={e} isLoading={isLoading} />
+      <GeneralInfo employee={e} isLoading={isLoading} fieldHistory={fieldHistory} />
 
       {/* Renders nothing unless the member is leaving or has left. */}
-      <ResignationDetails employee={e} />
+      <ResignationDetails employee={e} fieldHistory={fieldHistory} />
 
       {canSeePersonal && (
         <>
@@ -179,7 +199,7 @@ function TeamMemberRecord({ employeeId }: { employeeId: string | undefined }) {
       {/* Mounted only once opened, so the timeline is fetched on demand.
           Personal-info changes follow the Personal information rule above:
           a lead who can't open that section doesn't read it here either. */}
-      <CollapsibleSection title="History">
+      <CollapsibleSection title="History" openRequest={historyOpenRequest}>
         <EmployeeHistory employeeId={employeeId} showPersonalInfo={canSeePersonal} />
       </CollapsibleSection>
     </Box>

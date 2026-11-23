@@ -26,6 +26,9 @@ import EmergencyContacts from "@features/my/components/EmergencyContacts";
 import ResignationDetails from "@features/my/components/ResignationDetails";
 import CollapsibleSection from "@features/my/components/CollapsibleSection";
 import EmployeeHistory from "@features/my/history/EmployeeHistory";
+import FieldHistory from "@features/my/history/FieldHistory";
+import { useEmployeeHistory } from "@features/my/api/useEmployeeHistory";
+import type { FieldHistoryRenderer } from "@features/my/components/fieldHistory";
 import { describeError } from "@api/errors";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import PeopleOpsShell from "../components/PeopleOpsShell";
@@ -68,6 +71,23 @@ export default function EmployeeDetailPage() {
   const wanted = gate.canReadAnyEmployee && Boolean(employeeId);
   const viewer = useUserInfo();
   const isSelf = Boolean(employeeId) && viewer.data?.employeeId === employeeId;
+
+  // Each field's history icon, as in the People App — on anyone's record but
+  // your own. They read the history fetched once, with the page, which the
+  // History section below shares; "View full history" opens that section.
+  const showFieldHistory = wanted && !isSelf;
+  const history = useEmployeeHistory(showFieldHistory ? employeeId : undefined);
+  const [historyOpenRequest, setHistoryOpenRequest] = useState(0);
+  const fieldHistory: FieldHistoryRenderer | undefined = showFieldHistory
+    ? (field, label) => (
+        <FieldHistory
+          events={history.data?.events ?? []}
+          field={field}
+          label={label}
+          onViewAll={() => setHistoryOpenRequest((n) => n + 1)}
+        />
+      )
+    : undefined;
   const { data, isLoading, isError, error } = useMeProfile(employeeId, wanted);
   const navigate = useNavigate();
   const location = useLocation();
@@ -133,10 +153,10 @@ export default function EmployeeDetailPage() {
           )}
 
           <SectionHeader>General information</SectionHeader>
-          <GeneralInfo employee={employee} isLoading={isLoading} />
+          <GeneralInfo employee={employee} isLoading={isLoading} fieldHistory={fieldHistory} />
 
           {/* Renders nothing unless the employee is leaving or has left. */}
-          <ResignationDetails employee={employee} />
+          <ResignationDetails employee={employee} fieldHistory={fieldHistory} />
 
           {/* Its own request, so its own failure. Without the notice a failed
               fetch reads as an employee with no personal details on file. */}
@@ -166,7 +186,7 @@ export default function EmployeeDetailPage() {
 
           {/* The whole timeline, who-did-what included: these roles get the
               backend's full projection. Mounted only once opened. */}
-          <CollapsibleSection title="History">
+          <CollapsibleSection title="History" openRequest={historyOpenRequest}>
             <EmployeeHistory employeeId={employeeId} />
           </CollapsibleSection>
         </>

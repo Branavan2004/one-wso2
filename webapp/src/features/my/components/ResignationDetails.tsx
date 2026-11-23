@@ -19,6 +19,7 @@ import SectionHeader from "@features/people-ops/components/SectionHeader";
 import type { Employee } from "../api/types";
 import { display, formatProfileDate } from "../api/derive";
 import FieldGrid, { type FieldDef } from "./FieldGrid";
+import { withFieldHistory, type FieldHistoryRenderer } from "./fieldHistory";
 
 // people-app's "Resignation Details" section: the three leaver details an
 // admin sets — last day in office, final day of employment, reason.
@@ -34,7 +35,20 @@ import FieldGrid, { type FieldDef } from "./FieldGrid";
 //
 // Read-only. people-app lets an admin edit these in place; that belongs to the
 // employee detail page and arrives with it.
-export default function ResignationDetails({ employee }: { employee?: Employee }) {
+const AUDIT_FIELDS: Record<string, string> = {
+  "Last day in office": "final_day_in_office",
+  "Final day of employment": "final_day_of_employment",
+  "Resignation reason": "reason",
+};
+
+export default function ResignationDetails({
+  employee,
+  fieldHistory,
+}: {
+  employee?: Employee;
+  /** Each detail's history control, on someone else's record; absent on your own. */
+  fieldHistory?: FieldHistoryRenderer;
+}) {
   const status = (employee?.employeeStatus ?? "").trim().toLowerCase();
   if (!employee || (status !== "marked leaver" && status !== "left")) return null;
 
@@ -53,7 +67,7 @@ export default function ResignationDetails({ employee }: { employee?: Employee }
     <>
       <SectionHeader>Resignation details</SectionHeader>
       <Card variant="outlined" sx={{ p: 2 }}>
-        <FieldGrid fields={fields} />
+        <FieldGrid fields={withFieldHistory(fields, AUDIT_FIELDS, fieldHistory)} />
       </Card>
     </>
   );

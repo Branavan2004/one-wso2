@@ -284,11 +284,45 @@ describe("TeamMemberPage QR code", () => {
 });
 
 describe("TeamMemberPage history", () => {
-  it("fetches the member's history only once it is opened", () => {
+  // Fetched with the page, as the People App does for a lead, because each
+  // field's history icon reads it.
+  it("fetches the member's history with the page, for each field's history", () => {
     renderPage();
-    expect(history.useEmployeeHistory).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(history.useEmployeeHistory).toHaveBeenCalledWith("LK100003");
+  });
+
+  it("offers a field's history beside it", () => {
+    history.useEmployeeHistory.mockReturnValue({
+      data: {
+        periods: [],
+        events: [
+          {
+            employeePkId: 1,
+            field: "team_id",
+            sourceTable: "employee_audit",
+            previousValue: "Platform",
+            currentValue: "Runtime",
+            occurredOn: "2022-04-01 10:15:00",
+            isSystem: false,
+          },
+        ],
+        promotionsUnavailable: false,
+      },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    expect(screen.getByRole("button", { name: "Team history" })).toBeInTheDocument();
+  });
+
+  // Not on your own record, as in the People App — and then nothing asks for
+  // the history until the section is opened.
+  it("offers no field history on the lead's own record", () => {
+    access.employeeId = "LK100003";
+    renderPage();
+    expect(history.useEmployeeHistory).not.toHaveBeenCalledWith("LK100003");
+    expect(screen.queryByRole("button", { name: /history$/ })).toBeNull();
   });
 
   // The backend sends a lead every change to a report's personal details,

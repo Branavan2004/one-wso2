@@ -83,6 +83,42 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// On someone else's record each field the backend audits carries its own
+// history icon, as in the People App — except the ones it leaves out.
+describe("GeneralInfo field history", () => {
+  const asked: { field: string | readonly string[]; label: string }[] = [];
+  const fieldHistory = (field: string | readonly string[], label: string) => {
+    asked.push({ field, label });
+    return <span>{`history for ${label}`}</span>;
+  };
+
+  it("offers a field's history beside it", () => {
+    asked.length = 0;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["people-ops", "employees-basic-info", "user-under-test"], directory);
+    render(
+      <QueryClientProvider client={client}>
+        <GeneralInfo employee={employee()} fieldHistory={fieldHistory} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("history for Team")).toBeInTheDocument();
+    expect(screen.getByText("history for Lead")).toBeInTheDocument();
+    expect(asked.find((a) => a.label === "Designation")?.field).toEqual([
+      "designation_id",
+      "secondary_job_title",
+      "job_role",
+    ]);
+    for (const none of ["Name", "Job band", "Length of service", "Subordinates"]) {
+      expect(screen.queryByText(`history for ${none}`)).toBeNull();
+    }
+  });
+
+  it("offers none without it, as on your own profile", () => {
+    renderInfo(employee());
+    expect(screen.queryByText(/history for/)).toBeNull();
+  });
+});
+
 // The card also shows a colleague's record, where "your account" is wrong.
 describe("GeneralInfo with nothing to show", () => {
   it("says so without assuming whose record it is", () => {
