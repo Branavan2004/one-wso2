@@ -37,6 +37,7 @@ import { useAccessToken } from "@hooks/useAccessToken";
 import { peopleBackendUrl, peopleServiceUrls } from "@config/apiConfig";
 import { foldIdentityError, useAsgardeoSub } from "@hooks/useAsgardeoSub";
 import { ORG_REFERENCE_KEY } from "@features/my/api/useOrgReference";
+import { HIERARCHY_KEY } from "./useOrgHierarchy";
 import type {
   CreateOrgChartEntityPayload,
   EmployeeBasicInfo,
@@ -190,15 +191,17 @@ export function useEmployeesBasicInfo(enabled = true) {
 // still up while the table reloads, so it closes onto fresh data instead of
 // flashing the old row for a moment.
 //
-// The filter dropdowns are a plain invalidate: they are usually not mounted,
-// nobody is waiting on them, and they will refetch when next opened. They are
-// the shared lists behind My Team's and the reports' filters (useOrgReference,
-// keyed under ORG_REFERENCE_KEY).
+// The other copies — the shared lists behind My Team's and the reports'
+// filters (useOrgReference, under ORG_REFERENCE_KEY) and the Hierarchy tab —
+// are refetched too, not merely invalidated, and for the same reason: with
+// refetchOnMount off, a stale copy that isn't on screen would be shown as it
+// was when next opened. Nobody waits on them, so they aren't awaited.
 function useRefreshOrgData(kind: OrgEntityKind) {
   const qc = useQueryClient();
   return async () => {
     await qc.refetchQueries({ queryKey: ["people-ops", "org-chart", kind] });
-    void qc.invalidateQueries({ queryKey: ORG_REFERENCE_KEY });
+    void qc.refetchQueries({ queryKey: ORG_REFERENCE_KEY });
+    void qc.refetchQueries({ queryKey: HIERARCHY_KEY });
   };
 }
 

@@ -31,16 +31,30 @@ describe("saving an org entity", () => {
   // My Team's and the reports' filters read the same entities from the
   // shared org lists. Refreshing only the old report key left them showing a
   // new or renamed team as it was, for hours.
-  it("refreshes the shared filter lists My Team and the reports use", async () => {
-    const client = new QueryClient();
-    const invalidate = vi.spyOn(client, "invalidateQueries");
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-    const { result } = renderHook(() => useCreateOrgChartEntity("team"), { wrapper });
+  //
+  // Fetched again, not just marked stale: the app sets refetchOnMount: false,
+  // so a stale list that isn't on screen would be shown as it was when next
+  // opened.
+  it("refetches the shared filter lists My Team and the reports use", async () => {
+    const { refetch, run } = setUp();
+    await run();
+    expect(refetch).toHaveBeenCalledWith({ queryKey: ["people", "org"] });
+  });
 
-    await result.current.mutateAsync({ name: "Platform" });
-
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["people", "org"] });
+  // The Hierarchy tab names the same entities; it kept the old names.
+  it("refetches the org hierarchy", async () => {
+    const { refetch, run } = setUp();
+    await run();
+    expect(refetch).toHaveBeenCalledWith({ queryKey: ["people-ops", "org-hierarchy"] });
   });
 });
+
+function setUp() {
+  const client = new QueryClient();
+  const refetch = vi.spyOn(client, "refetchQueries");
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(() => useCreateOrgChartEntity("team"), { wrapper });
+  return { refetch, run: () => result.current.mutateAsync({ name: "Platform" }) };
+}
