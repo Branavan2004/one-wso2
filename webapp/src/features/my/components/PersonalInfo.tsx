@@ -110,7 +110,10 @@ export default function PersonalInfo({
   }
 
   const p = personalInfo;
-  const isDirty = !stateEqual(form, initial);
+  // Dirty only when something would actually be sent. Comparing the raw
+  // fields made an edit that only added spaces look like a change, though
+  // the trimmed patch was empty — saving it sent {} and said "updated".
+  const isDirty = Object.keys(buildPatch(initial, form)).length > 0;
   const validation = validate(form, initial);
   const hasValidationError = Object.values(validation).some(Boolean);
   const canSave = editing && isDirty && !hasValidationError && !mutation.isPending && Boolean(employeeId);
@@ -236,10 +239,6 @@ function toFormState(p?: EmployeePersonalInfo): FormState {
     stateOrProvince: p?.stateOrProvince ?? "",
     country: p?.country ?? "",
   };
-}
-
-function stateEqual(a: FormState, b: FormState): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 // Only send fields that actually changed; unchanged values are omitted.

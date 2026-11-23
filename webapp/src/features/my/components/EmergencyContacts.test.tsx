@@ -171,6 +171,20 @@ describe("EmergencyContacts", () => {
       expect(screen.queryByRole("button", { name: "Keep changes" })).not.toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
     });
+
+    // An empty telephone is "none" whether it was never typed or typed and
+    // deleted; only the second used to count as a change.
+    it("doesn't count a telephone typed and deleted again as a change", async () => {
+      render(card([contact("Asha")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const telephone = screen.getAllByRole("textbox", { name: "Telephone" })[0];
+      await userEvent.type(telephone, "0112");
+      await userEvent.clear(telephone);
+
+      await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+      expect(screen.queryByRole("button", { name: "Keep changes" })).not.toBeInTheDocument();
+    });
   });
 
   // people-app checks both numbers against the backend's PHONE_PATTERN —

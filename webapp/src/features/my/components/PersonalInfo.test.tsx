@@ -305,6 +305,15 @@ describe("PersonalInfo", () => {
       expect(mutate.mock.calls[0][0]).toEqual({ city: "Galle" });
     });
 
+    // Only spaces added: nothing would be saved (the values are trimmed), so
+    // it mustn't offer to save and then report "updated".
+    it("doesn't count added spaces as a change", async () => {
+      render(card(info("Colombo")));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "City" }), "  ");
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+
     // The backend leaves a field alone when it is sent null, and clears it
     // when sent "" — so a cleared field has to go as "".
     it("really clears an address field that is emptied", async () => {

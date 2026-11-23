@@ -117,11 +117,12 @@ export default function EmergencyContacts({
     );
   }
 
-  // Compare only the persisted fields; the client-side `_id` is
-  // irrelevant to dirty-tracking and would otherwise register a false
-  // change when the user reorders rows.
+  // Compared as they would be saved — trimmed, an empty telephone as none —
+  // so only a change that would reach the backend counts. Comparing the raw
+  // rows made a telephone typed and deleted again ("" against null) look
+  // like an edit, and saving it reported "updated" for nothing.
   const isDirty =
-    JSON.stringify(form.map(stripId)) !== JSON.stringify(initial.map(stripId));
+    JSON.stringify(form.map(toSaved)) !== JSON.stringify(initial.map(toSaved));
   // "At least one" is not checked here: the last row's Remove is disabled
   // (see EditRow), so a list can't be emptied, only left empty.
   const problem = isDirty ? contactsProblem(form) : null;
@@ -150,12 +151,7 @@ export default function EmergencyContacts({
     setError(null);
     mutation.mutate(
       {
-        emergencyContacts: form.map((c) => ({
-          name: c.name.trim(),
-          relationship: c.relationship.trim(),
-          telephone: c.telephone && c.telephone.trim() !== "" ? c.telephone.trim() : null,
-          mobile: c.mobile.trim(),
-        })),
+        emergencyContacts: form.map(toSaved),
       },
       {
         onSuccess: () => {
@@ -326,10 +322,14 @@ function normalize(contacts?: EmergencyContact[]): EmergencyContactRow[] {
   }));
 }
 
-function stripId(r: EmergencyContactRow): EmergencyContact {
-  const { _id, ...rest } = r;
-  void _id;
-  return rest;
+/** A row as it is sent to the backend: no client id, trimmed, empty telephone as null. */
+function toSaved(c: EmergencyContactRow): EmergencyContact {
+  return {
+    name: c.name.trim(),
+    relationship: c.relationship.trim(),
+    telephone: c.telephone && c.telephone.trim() !== "" ? c.telephone.trim() : null,
+    mobile: c.mobile.trim(),
+  };
 }
 
 function rowIsIncomplete(c: EmergencyContact): boolean {
