@@ -970,8 +970,8 @@ export default function App() {
             path="people-ops/reports/resignations"
             element={<ResignationsReportPage />}
           />
-          {/* Master Data → Org Structure. The four org-chart entity tabs;
-              the hierarchy drill-down is still to come. */}
+          {/* Master Data → Org Structure: the hierarchy drill-down and the
+              four org-chart entity tabs. */}
           <Route
             path="people-ops/master-data/org-structure"
             element={<OrgStructurePage />}

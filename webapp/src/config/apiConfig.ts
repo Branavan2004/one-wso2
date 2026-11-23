@@ -106,7 +106,8 @@ export const peopleServiceUrls = {
   // ---- People Ops reports -------------------------------------------------
   //
   // POST. Streams the FULL filtered dataset back as CSV text (not JSON), so
-  // it is read with authedPostText rather than authedPost. ADMIN-only.
+  // it is read with authedPostText rather than authedPost. Admin, Employee
+  // View and Resignation (the backend's canReadAnyEmployee).
   reportsEmployees: `${peopleBackendUrl}/reports/employees/generate`,
   // GET. Every current employee's id/name/email/photo — Active and Marked
   // leaver; the backend filters on employee_status itself, so this never

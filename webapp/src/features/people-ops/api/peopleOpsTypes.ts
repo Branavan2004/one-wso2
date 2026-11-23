@@ -154,8 +154,8 @@ export interface EmployeeSearchPayload {
   pagination: Pagination;
   sort: Sort;
   // Restricts results to the caller's own reports. The reports always send
-  // false: they are org-wide by definition, and the backend only serves the
-  // org-wide form to ADMIN callers.
+  // false: they are org-wide by definition, and the backend serves the
+  // org-wide form to admin, Employee View and Resignation (canReadAnyEmployee).
   leadOnly?: boolean;
 }
 
