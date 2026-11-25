@@ -80,8 +80,11 @@ describe.each([
   );
 });
 
-describe("Master Data → Org Structure", () => {
-  const id = "people-master-data-org-structure";
+describe.each([
+  ["Org Structure", "people-master-data-org-structure"],
+  ["Career Functions", "people-master-data-career-functions"],
+  ["Leadership Attributes", "people-master-data-leadership-attributes"],
+])("Master Data → %s", (_screen, id) => {
 
   it("is shown to admins", () => {
     expect(seenBy("admin", id)).toBe(true);

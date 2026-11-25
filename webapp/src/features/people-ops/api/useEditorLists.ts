@@ -104,7 +104,7 @@ export function useEditorLists(careerFunctionId: number, enabled: boolean): Edit
         ...base,
         // Retired ones too (admin only), so one the employee still holds has a name.
         queryKey: [...LEADERSHIP_GROUPS_KEY, "with-inactive"],
-        queryFn: () => get(`${peopleServiceUrls.leadershipGroups}?includeInactive=true`),
+        queryFn: () => get(peopleServiceUrls.leadershipGroupsWithInactive),
       },
     ],
     combine: (results) => ({

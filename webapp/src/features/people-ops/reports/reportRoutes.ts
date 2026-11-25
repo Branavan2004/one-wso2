@@ -26,6 +26,8 @@ export const ALL_EMPLOYEES_PATH = "/people-ops/employees";
 export const ACTIVE_EMPLOYEES_REPORT_PATH = "/people-ops/reports/active-employees";
 export const RESIGNATIONS_REPORT_PATH = "/people-ops/reports/resignations";
 export const ORG_STRUCTURE_PATH = "/people-ops/master-data/org-structure";
+export const CAREER_FUNCTIONS_PATH = "/people-ops/master-data/career-functions";
+export const LEADERSHIP_ATTRIBUTES_PATH = "/people-ops/master-data/leadership-attributes";
 
 // Eyebrow chip descriptor shared by every report screen, mirroring
 // FINANCE_EYEBROW. One definition so the report list and the employee detail

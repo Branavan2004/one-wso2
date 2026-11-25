@@ -127,6 +127,20 @@ export const peopleServiceUrls = {
       ? `${peopleBackendUrl}/offices`
       : `${peopleBackendUrl}/offices?companyId=${companyId}`,
 
+  // ---- Master Data: Career Functions and Leadership Attributes ----------
+  //
+  // GET (admin) with retired ones too, for the screens that manage them; the
+  // plain lists above are what pickers offer. POST to the collection URLs
+  // creates one, PATCH to these changes one (admin).
+  careerFunctionsWithInactive: `${peopleBackendUrl}/career-functions?includeInactive=true`,
+  careerFunction: (id: number) => `${peopleBackendUrl}/career-functions/${id}`,
+  designationsWithInactive: `${peopleBackendUrl}/designations?includeInactive=true`,
+  designation: (id: number) => `${peopleBackendUrl}/designations/${id}`,
+  designationsCollection: `${peopleBackendUrl}/designations`,
+  // Each with its holder count.
+  leadershipGroupsWithInactive: `${peopleBackendUrl}/leadership-groups?includeInactive=true`,
+  leadershipGroup: (id: number) => `${peopleBackendUrl}/leadership-groups/${id}`,
+
   // ---- People Ops reports -------------------------------------------------
   //
   // POST. Streams the FULL filtered dataset back as CSV text (not JSON), so

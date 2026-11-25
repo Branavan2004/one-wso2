@@ -370,11 +370,8 @@ export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
     path: "/people-ops/reports/resignations",
     requires: ["admin", "employeeView", "resignation"],
   },
-  // A group, not a leaf: people-app's Master Data has several screens (org
-  // structure, career functions, …) and Org Structure is the first ported.
-  // Grouping now means the next one is a new child rather than a reshape of
-  // the rail — see MenuApp.alwaysGroup for why a one-child group is right
-  // when more are known to be coming.
+  // A group, not a leaf: people-app's Master Data has three screens — Org
+  // Structure, Career Functions and Leadership Attributes.
   {
     id: "people-master-data",
     label: "Master Data",
@@ -385,6 +382,18 @@ export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
         id: "people-master-data-org-structure",
         label: "Org Structure",
         path: "/people-ops/master-data/org-structure",
+        requires: ["admin"],
+      },
+      {
+        id: "people-master-data-career-functions",
+        label: "Career Functions",
+        path: "/people-ops/master-data/career-functions",
+        requires: ["admin"],
+      },
+      {
+        id: "people-master-data-leadership-attributes",
+        label: "Leadership Attributes",
+        path: "/people-ops/master-data/leadership-attributes",
         requires: ["admin"],
       },
     ],

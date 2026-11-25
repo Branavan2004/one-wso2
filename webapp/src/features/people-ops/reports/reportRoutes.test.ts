@@ -25,6 +25,8 @@ import {
   ALL_EMPLOYEES_PATH,
   ACTIVE_EMPLOYEES_REPORT_PATH,
   ORG_STRUCTURE_PATH,
+  CAREER_FUNCTIONS_PATH,
+  LEADERSHIP_ATTRIBUTES_PATH,
   RESIGNATIONS_REPORT_PATH,
 } from "@features/people-ops/reports/reportRoutes";
 
@@ -59,17 +61,16 @@ describe("People Ops rail sections", () => {
   });
 
   it("routes Master data through a child, not the group itself", () => {
-    // Master data is a GROUP: more of its screens are still to be ported, so
-    // the route hangs off a child and the group has no path of its own. The
+    // Master data is a GROUP of the People App's three screens, so each
+    // route hangs off a child and the group has no path of its own. The
     // overview card and the rail both key off that distinction.
     const masterData = section("people-master-data");
     expect(masterData?.path).toBeUndefined();
-    expect(masterData?.children).toHaveLength(1);
-    expect(masterData?.children?.[0]).toMatchObject({
-      label: "Org Structure",
-      path: ORG_STRUCTURE_PATH,
-      requires: ["admin"],
-    });
+    expect(masterData?.children).toEqual([
+      expect.objectContaining({ label: "Org Structure", path: ORG_STRUCTURE_PATH, requires: ["admin"] }),
+      expect.objectContaining({ label: "Career Functions", path: CAREER_FUNCTIONS_PATH, requires: ["admin"] }),
+      expect.objectContaining({ label: "Leadership Attributes", path: LEADERSHIP_ATTRIBUTES_PATH, requires: ["admin"] }),
+    ]);
   });
 
   it("gates every live screen, nested ones included, except the documented exceptions", () => {

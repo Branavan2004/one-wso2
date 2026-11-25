@@ -75,6 +75,8 @@ import AppLayout from "@layouts/AppLayout";
 import ActiveEmployeesReportPage from "@features/people-ops/pages/ActiveEmployeesReportPage";
 import ResignationsReportPage from "@features/people-ops/pages/ResignationsReportPage";
 import OrgStructurePage from "@features/people-ops/pages/OrgStructurePage";
+import CareerFunctionsPage from "@features/people-ops/pages/CareerFunctionsPage";
+import LeadershipAttributesPage from "@features/people-ops/pages/LeadershipAttributesPage";
 import MySubscriptionsPage from "@features/subscriptions/pages/MySubscriptionsPage";
 import ManageSubscriptionsPage from "@features/subscriptions/pages/ManageSubscriptionsPage";
 import EmployeeDetailPage from "@features/people-ops/pages/EmployeeDetailPage";
@@ -976,6 +978,16 @@ export default function App() {
           <Route
             path="people-ops/master-data/org-structure"
             element={<OrgStructurePage />}
+          />
+          {/* Master Data → Career Functions (with their designations) and
+              Leadership Attributes, as in the People App. Admin only. */}
+          <Route
+            path="people-ops/master-data/career-functions"
+            element={<CareerFunctionsPage />}
+          />
+          <Route
+            path="people-ops/master-data/leadership-attributes"
+            element={<LeadershipAttributesPage />}
           />
           {/* The organisation's employee list — people-app's Employees › All —
               and one employee's record, reached from it or a report row. Same
