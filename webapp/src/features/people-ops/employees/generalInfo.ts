@@ -657,6 +657,11 @@ const SCHEDULABLE_COLUMNS: Partial<Record<keyof JobInfoChanges, string>> = {
 
 // The clears a scheduled change can carry: the backend turns these "" into
 // NULL when it stores one. Any other scheduled "" is stored as it is.
+//
+// Office and unit "None" (NONE, -1) are schedulable too: People App backend
+// 1.4.2 stores a scheduled -1 for either as NULL. Before 1.4.2 the -1 was
+// written as is on the effective date and failed the foreign key — so this
+// release must follow that backend's (as AGREEMENT_END_CLEARABLE does).
 const SCHEDULABLE_CLEARS = new Set<keyof JobInfoChanges>([
   "probationEndDate",
   ...(AGREEMENT_END_CLEARABLE ? (["agreementEndDate"] as const) : []),

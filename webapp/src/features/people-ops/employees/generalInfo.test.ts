@@ -345,6 +345,13 @@ describe("scheduling", () => {
     expect(canSchedule({ agreementEndDate: "" })).toBe(true);
   });
 
+  // A team move for next month clears the unit; backend 1.4.2 stores the
+  // scheduled "None" as NULL instead of writing -1 on the day.
+  it("is offered for a move that clears the office or unit", () => {
+    expect(canSchedule({ teamId: 51, subTeamId: 61, unitId: NONE })).toBe(true);
+    expect(canSchedule({ companyId: 11, officeId: NONE, workLocation: "UAE" })).toBe(true);
+  });
+
   it("names the fields that already have a change queued", () => {
     const pending = [{ changes: { team_id: 12, unit_id: null } }] as unknown as ScheduledChange[];
     expect(scheduleConflicts({ teamId: 51, jobRole: "x" }, pending)).toEqual(["Team"]);
