@@ -70,6 +70,7 @@ import PromotionCycleHistoryPage, {
 import CycleHistoryTab from "@features/promotion/pages/CycleHistoryTab";
 import PeopleHrArchiveTab from "@features/promotion/pages/PeopleHrArchiveTab";
 import AuthGuard from "@layouts/AuthGuard";
+import { isEngagementAppBackendConfigured } from "@config/apiConfig";
 import { isPreviewEnabled } from "@config/previewFeatures";
 import AppLayout from "@layouts/AppLayout";
 import ActiveEmployeesReportPage from "@features/people-ops/pages/ActiveEmployeesReportPage";
@@ -1121,7 +1122,7 @@ export default function App() {
             </Route>
           )}
           {/* Sales opens on the first rail row the caller can see, which is
-              Echo → Meetings (`forwardsToFirstItem`); someone the backend
+              Opportunities (`forwardsToFirstItem`); someone the backend
               refuses is told so here, by PerspectiveLanding. */}
           <Route path="sales" element={<PerspectiveLanding />} />
           {/* Echo → Meetings: the recorded meetings. Scheduling stays in the
@@ -1140,13 +1141,13 @@ export default function App() {
               preview flag; Cado2Shell resolves access for every page. See
               @features/sales/cado2/routes and docs/ported-apps/cado2.md. */}
           {isPreviewEnabled("quickquote") && cado2Routes}
-          {/* Finance → Engagement App and its pages under Me (the legacy
-              Allocations and Travel apps), behind the `engagementApp` preview
-              flag; EngagementShell resolves access for every page. See
+          {/* Finance → Engagement App (engagements, allocations and travel) and
+              its pages under Me, only while ONE_WSO2_ENGAGEMENT_APP_BACKEND_URL
+              is set. EngagementShell resolves access for every page. See
               @features/finance/engagement-app/routes and
               docs/ported-apps/engagement-app.md. */}
-          {isPreviewEnabled("engagementApp") && engagementRoutes}
-          {isPreviewEnabled("engagementApp") && myEngagementRoutes}
+          {isEngagementAppBackendConfigured() && engagementRoutes}
+          {isEngagementAppBackendConfigured() && myEngagementRoutes}
           {/* Me → Procurement, behind the `procurement` preview flag. */}
           {isPreviewEnabled("procurement") && procurementRoutes}
           {isPreviewEnabled("procurement") && procurementWorkspaceRoutes}

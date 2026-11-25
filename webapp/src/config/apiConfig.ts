@@ -2205,6 +2205,11 @@ export const procurementServiceUrls = {
   request: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}`,
   submitRequest: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/submit`,
   cancelRequest: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/cancel`,
+  /** GET lists a request's files; POST attaches one. */
+  attachments: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/attachments`,
+  /** GET downloads one file of a request; DELETE removes it. */
+  attachment: (requestId: string, attachmentId: string): string =>
+    `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/attachments/${encodeSegment(attachmentId)}`,
 };
 
 export const cado2ServiceUrls = {
@@ -2229,6 +2234,10 @@ export const cado2ServiceUrls = {
   // the quote's price book and currency, checked for loading (D150).
   opportunityLines: (opportunityId: string): string =>
     `${cado2BackendUrl}/opportunities/${encodeSegment(opportunityId)}/products`,
+  // A renewal opportunity's own product lines, each sorted for import into
+  // the quote with its price book and currency (D178).
+  opportunityImport: (opportunityId: string, currency: string, pricebookId: string): string =>
+    `${cado2BackendUrl}/opportunities/${encodeSegment(opportunityId)}/import?${new URLSearchParams({ currency, pricebookId }).toString()}`,
   // One page of a price book's products in a currency. Paged server-side by
   // limit/offset (Salesforce stops at offset 2000).
   products: (
@@ -2401,7 +2410,7 @@ export const cado2ServiceUrls = {
 // (Finance → Engagement App, and its pages under Me). Its own Go backend, the
 // Engagement App Backend, configured with the version segment included. Unset
 // means "not connected": the pages say so and make no requests. Gated as a
-// whole by the `engagementApp` preview flag as well (previewFeatures.ts).
+//
 //
 // Paths are finance-tools apps/engagement-app/backend/openapi.yaml (0.2.0).
 export const engagementAppBackendUrl: string = stripTrailingSlashes(
@@ -2448,6 +2457,12 @@ export const engagementServiceUrls = {
   campaigns: (search: string): string => ea("/campaigns", { search, limit: 20 }),
   employees: (search: string, limit = 20): string => ea("/employees", { search, limit }),
   dashboard: ea("/dashboard"),
+  // An explicit empty `sections` is the widget catalogue alone: the date and the widgets, with no section computed.
+  dashboardCatalogue: `${engagementAppBackendUrl}/dashboard?sections=`,
+  /** The dashboard with only these sections (a widget the caller turned on that is not on by default). */
+  dashboardSections: (sections: readonly string[]): string => ea("/dashboard", { sections: sections.join(",") }),
+  travelCosts: (params: EngagementQueryParams): string => ea("/dashboard/travel-costs", params),
+  travelCostTransactions: (params: EngagementQueryParams): string => ea("/dashboard/travel-costs/transactions", params),
   allocationsToday: (params: EngagementQueryParams): string => ea("/dashboard/allocations-today", params),
   myOverview: ea("/me/overview"),
   myAllocations: (params: EngagementQueryParams = {}): string => ea("/me/allocations", params),
@@ -2477,6 +2492,8 @@ export const engagementServiceUrls = {
   perDiem: (job: string, id: string): string => ea(`/travel-requests/${encodeSegment(job)}/per-diems/${encodeSegment(id)}`),
   tripInvoices: (job: string): string => ea(`/travel-requests/${encodeSegment(job)}/invoices`),
   travelCards: (job: string): string => ea(`/travel-requests/${encodeSegment(job)}/travel-cards`),
+  jobCostSummary: (job: string): string => ea(`/travel-requests/${encodeSegment(job)}/cost-summary`),
+  tripExpenses: (job: string): string => ea(`/travel-requests/${encodeSegment(job)}/expenses`),
   tripPayments: (job: string): string => ea(`/travel-requests/${encodeSegment(job)}/per-diem-payments`),
   invoices: (params: EngagementQueryParams = {}): string => ea("/invoices", params),
   invoicesApprove: ea("/invoices/approve"),
@@ -2705,6 +2722,8 @@ export const echoServiceUrls = {
     `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}`,
   approve: (opportunityId: string): string =>
     `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}/approve`,
+  rejectProposal: (opportunityId: string, fieldKey: string): string =>
+    `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}/proposals/${encodeURIComponent(fieldKey)}/reject`,
   moveStage: (opportunityId: string): string =>
     `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}/move-stage`,
   includeCalls: (opportunityId: string): string =>
