@@ -30,6 +30,14 @@ import {
 import { humanizeHttpError } from "@api/http";
 import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
 import { isPhoneNumber } from "../util/phoneNumber";
+import {
+  MAX_CONTACTS,
+  NAME_MAX,
+  RELATIONSHIP_MAX,
+  contactsProblem,
+  hasBadTelephone,
+  toSavedContact,
+} from "../util/emergencyContacts";
 import { CONFIRM_DISCARD, CONFIRM_SAVE } from "./confirmations";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import type { EmergencyContact } from "../api/types";
@@ -43,12 +51,7 @@ import Pager from "@features/people-ops/components/Pager";
 // paging.
 const READ_PAGE_SIZE = 2;
 
-// people-app's rules (the emergencyContacts part of its personalInfoSchema).
-// The backend enforces none of them — no cap on contacts, no lengths — so
-// they hold only because both screens apply them.
-const MAX_CONTACTS = 4;
-const NAME_MAX = 100;
-const RELATIONSHIP_MAX = 50;
+// people-app's rules — shared with onboarding, see util/emergencyContacts.
 const MAX_CONTACTS_NOTE = `Maximum ${MAX_CONTACTS} emergency contacts reached.`;
 
 // Client-side row wrapper. Because the backend's EmergencyContact has no
@@ -332,39 +335,10 @@ function normalize(contacts?: EmergencyContact[]): EmergencyContactRow[] {
   }));
 }
 
-/** A row as it is sent to the backend: no client id, trimmed, empty telephone as null. */
+/** A row as it is sent to the backend: no client id. */
 function toSaved(c: EmergencyContactRow): EmergencyContact {
-  return {
-    name: c.name.trim(),
-    relationship: c.relationship.trim(),
-    telephone: c.telephone && c.telephone.trim() !== "" ? c.telephone.trim() : null,
-    mobile: c.mobile.trim(),
-  };
+  return toSavedContact(c);
 }
-
-function rowIsIncomplete(c: EmergencyContact): boolean {
-  return !c.name.trim() || !c.relationship.trim() || !c.mobile.trim();
-}
-
-// The telephone is optional: only a filled-in one is checked.
-function hasBadTelephone(c: EmergencyContact): boolean {
-  const telephone = (c.telephone ?? "").trim();
-  return telephone !== "" && !isPhoneNumber(telephone);
-}
-
-// The first thing stopping a save, or null when there is nothing. One at a
-// time, in the order a person would fix them.
-function contactsProblem(rows: EmergencyContact[]): string | null {
-  if (rows.length > MAX_CONTACTS) return `Remove contacts until there are ${MAX_CONTACTS} or fewer to save.`;
-  if (rows.some(rowIsIncomplete)) return "Fill in every required field (name, relationship, mobile) to save.";
-  if (rows.some((c) => !isPhoneNumber(c.mobile.trim()))) return "Invalid mobile number format";
-  if (rows.some(hasBadTelephone)) return "Invalid telephone number format";
-  if (rows.some((c) => c.name.trim().length > NAME_MAX)) return `Name must be at most ${NAME_MAX} characters`;
-  if (rows.some((c) => c.relationship.trim().length > RELATIONSHIP_MAX))
-    return `Relationship must be at most ${RELATIONSHIP_MAX} characters`;
-  return null;
-}
-
 
 // ---- subcomponents ---------------------------------------------------------
 

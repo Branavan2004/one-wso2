@@ -64,6 +64,8 @@ export interface ServiceRecord {
   employeeId: string;
   startDate: string;
   employeeStatus: string;
+  firstName?: string | null;
+  lastName?: string | null;
 }
 
 export interface EditorLists {

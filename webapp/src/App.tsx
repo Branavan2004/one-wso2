@@ -77,6 +77,8 @@ import ResignationsReportPage from "@features/people-ops/pages/ResignationsRepor
 import OrgStructurePage from "@features/people-ops/pages/OrgStructurePage";
 import CareerFunctionsPage from "@features/people-ops/pages/CareerFunctionsPage";
 import LeadershipAttributesPage from "@features/people-ops/pages/LeadershipAttributesPage";
+import SingleOnboardingPage from "@features/people-ops/pages/SingleOnboardingPage";
+import BulkOnboardingPage from "@features/people-ops/pages/BulkOnboardingPage";
 import MySubscriptionsPage from "@features/subscriptions/pages/MySubscriptionsPage";
 import ManageSubscriptionsPage from "@features/subscriptions/pages/ManageSubscriptionsPage";
 import EmployeeDetailPage from "@features/people-ops/pages/EmployeeDetailPage";
@@ -993,6 +995,9 @@ export default function App() {
               and one employee's record, reached from it or a report row. Same
               gate as the reports; the backend lets those roles read anyone. */}
           <Route path="people-ops/employees" element={<AllEmployeesPage />} />
+          {/* Onboarding: one employee through the wizard, or a CSV of them. */}
+          <Route path="people-ops/onboarding/single" element={<SingleOnboardingPage />} />
+          <Route path="people-ops/onboarding/bulk" element={<BulkOnboardingPage />} />
           <Route
             path="people-ops/employees/:employeeId"
             element={<EmployeeDetailPage />}

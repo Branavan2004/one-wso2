@@ -378,23 +378,38 @@ export interface ProblemContext {
   teamHasSubTeams?: boolean;
   /** Leadership attributes that can no longer be given, by id. */
   inactiveLeadership?: Map<number, string>;
+  /**
+   * Onboarding: a joiner's account may not exist yet, so the work email can
+   * be left empty — and the backend fills in its shared placeholder, which
+   * mustn't be typed by hand.
+   */
+  workEmailOptional?: boolean;
+  /** Onboarding: the backend assigns the house, so there's none to ask for. */
+  houseAssigned?: boolean;
 }
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** The backend's shared work emails: for joiners without an account, and former employees without one on record. */
+export const PLACEHOLDER_WORK_EMAILS = new Set(["future-joiner@wso2.com", "ex-employee@wso2.com"]);
 
 /** The People App's job-info rules, field by field; empty when it can be saved. */
 export function generalProblems(before: GeneralDraft, after: GeneralDraft, ctx: ProblemContext = {}): GeneralProblems {
   const p: GeneralProblems = {};
   const workEmail = after.workEmail.trim();
-  if (!workEmail) p.workEmail = "Work email is required";
-  else if (!EMAIL_PATTERN.test(workEmail)) p.workEmail = "Invalid email format";
+  if (!workEmail) {
+    if (!ctx.workEmailOptional) p.workEmail = "Work email is required";
+  } else if (!EMAIL_PATTERN.test(workEmail)) p.workEmail = "Invalid email format";
   else if (workEmail.length > 254) p.workEmail = "Email must be at most 254 characters";
+  else if (ctx.workEmailOptional && PLACEHOLDER_WORK_EMAILS.has(workEmail.toLowerCase())) {
+    p.workEmail = "Leave the work email empty when the account is not created yet";
+  }
   if (after.epf.trim().length > 45) p.epf = "EPF must be at most 45 characters";
   if (!(after.employmentTypeId > 0)) p.employmentTypeId = "Employment type is required";
   if (!after.startDate) p.startDate = "Start date is required";
   if (!(after.companyId > 0)) p.companyId = "Company is required";
   if (!after.workLocation.trim()) p.workLocation = "Work location is required";
-  if (!(after.houseId > 0)) p.houseId = "House is required";
+  if (!ctx.houseAssigned && !(after.houseId > 0)) p.houseId = "House is required";
   if (!(after.businessUnitId > 0)) p.businessUnitId = "Business unit is required";
   if (!(after.teamId > 0)) p.teamId = "Team is required";
   if (before.subTeamId > 0 && after.subTeamId === 0) {

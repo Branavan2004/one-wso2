@@ -1,0 +1,250 @@
+// Copyright (c) 2026 WSO2 LLC. (https://www.wso2.com).
+//
+// WSO2 LLC. licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+// Onboarding → Single, the People App's wizard: personal details, job
+// details, review, create. Admin only.
+//
+// Back keeps what was entered; Next checks the step it leaves. When the job
+// details open, the NIC/Passport is looked up, so a returning employee is
+// recognised — and their former work email filled in — and someone employed
+// now isn't onboarded twice.
+
+import { useState } from "react";
+import { Alert, Box, Button, Card, Step, StepLabel, Stepper } from "@wso2/oxygen-ui";
+import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
+import { describeError } from "@api/errors";
+import { useNotifications } from "@context/notifications/NotificationsContext";
+import type { Employee } from "@features/my/api/types";
+import PeopleOpsShell from "../components/PeopleOpsShell";
+import { ONBOARDING_EYEBROW } from "../reports/reportRoutes";
+import { useCreateEmployee, useReturningEmployee } from "../api/useOnboarding";
+import { useEpfCheck } from "../api/useEditorLists";
+import GeneralInfoFields, { type ProbationState } from "../employees/GeneralInfoFields";
+import { useGeneralEditorData } from "../employees/useGeneralEditorData";
+import PersonalInfoStep from "../onboarding/PersonalInfoStep";
+import ReviewStep from "../onboarding/ReviewStep";
+import {
+  EMPTY_JOB,
+  EMPTY_PERSONAL,
+  identityNotice,
+  jobProblems,
+  personalProblems,
+  toCreatePayload,
+  type JobDraft,
+  type PersonalDraft,
+  type ReturningEmployee,
+} from "../onboarding/onboarding";
+
+const STEPS = ["Personal info", "Job info", "Review"];
+
+// No record yet: the job lists have no current values to keep offering.
+const NO_RECORD = { employeeId: "" } as Employee;
+
+export default function SingleOnboardingPage() {
+  return (
+    <PeopleOpsShell
+      eyebrow={ONBOARDING_EYEBROW}
+      title="Onboarding"
+      subtitle="Complete the steps below to add a new employee to the system"
+    >
+      <Wizard />
+    </PeopleOpsShell>
+  );
+}
+
+function Wizard() {
+  const [step, setStep] = useState(0);
+  const [personal, setPersonal] = useState<PersonalDraft>(EMPTY_PERSONAL);
+  const [job, setJob] = useState<JobDraft>(EMPTY_JOB);
+  const [probation, setProbation] = useState<ProbationState>({ added: false, internshipMonths: 0 });
+  const [lookupEmail, setLookupEmail] = useState("");
+  const [tried, setTried] = useState<boolean[]>([false, false]);
+  // The EPF check's answer, for the EPF it was asked about; null when it failed.
+  const [epfCheck, setEpfCheck] = useState<{ epf: string; taken: boolean | null } | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmationContent | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const data = useGeneralEditorData(NO_RECORD, job, lookupEmail, step >= 1);
+  const returning = useReturningEmployee(personal.nicOrPassport, step >= 1);
+  const epfTaken = useEpfCheck();
+  const create = useCreateEmployee();
+  const { showSuccess } = useNotifications();
+
+  // A returning employee is rehired under a work email they held before, so
+  // it's filled in for them — once, and only into an empty field.
+  const [prefilledFor, setPrefilledFor] = useState<ReturningEmployee | null | undefined>(undefined);
+  if (returning.isSuccess && returning.data !== prefilledFor) {
+    setPrefilledFor(returning.data);
+    const former = returning.data?.formerWorkEmail;
+    if (former && !returning.data?.isCurrentEmployee && !job.workEmail.trim()) {
+      setJob((j) => ({ ...j, workEmail: former }));
+      setLookupEmail(former);
+    }
+  }
+
+  // A relocation link the earlier employments no longer allow is dropped.
+  const staleLink =
+    data.priorEmploymentsSettled &&
+    job.continuousServiceRecord != null &&
+    !data.priorEmployments.some((r) => r.id === job.continuousServiceRecord);
+  const current = staleLink ? { ...job, continuousServiceRecord: null } : job;
+
+  const epf = current.epf.trim();
+  const checked = epfCheck && epfCheck.epf === epf ? epfCheck : null;
+  const personalErrors = personalProblems(personal);
+  const jobErrors = jobProblems(current, {
+    ...data.context,
+    nameOfEmploymentType: data.nameOfEmploymentType,
+    epfTaken: checked?.taken ?? undefined,
+  });
+  if (!jobErrors.epf && checked && checked.taken === null) jobErrors.epf = "Failed to validate EPF";
+  const notice = identityNotice(
+    returning.data,
+    current.workEmail.trim(),
+    data.priorEmploymentsSettled ? data.serviceRecords : null,
+  );
+  // Someone employed now can't be onboarded again.
+  const blocked = notice?.severity === "error";
+  const problems = [personalErrors, jobErrors];
+
+  const onEpfSettled = async (value: string) => {
+    if (!value) return setEpfCheck(null);
+    try {
+      setEpfCheck({ epf: value, taken: await epfTaken(value) });
+    } catch {
+      setEpfCheck({ epf: value, taken: null });
+    }
+  };
+
+  const next = () => {
+    setTried((t) => t.map((v, i) => (i === step ? true : v)));
+    if (Object.keys(problems[step]).length > 0 || (step === 1 && blocked)) return;
+    setStep((s) => s + 1);
+  };
+
+  const reset = () => {
+    setStep(0);
+    setPersonal(EMPTY_PERSONAL);
+    setJob(EMPTY_JOB);
+    setProbation({ added: false, internshipMonths: 0 });
+    setLookupEmail("");
+    setTried([false, false]);
+    setEpfCheck(null);
+    setPrefilledFor(undefined);
+  };
+
+  const submit = async () => {
+    setFailure(null);
+    try {
+      await create.mutateAsync(toCreatePayload(personal, current, data.nameOfEmploymentType));
+      showSuccess("Employee created successfully!");
+      reset();
+    } catch (err) {
+      setFailure(`Couldn't create the employee. ${describeError(err)}`);
+    }
+  };
+
+  return (
+    <Box sx={{ maxWidth: 1200 }}>
+      <Stepper activeStep={step} sx={{ mb: 3 }}>
+        {STEPS.map((label) => (
+          <Step key={label}>
+            <StepLabel>{label}</StepLabel>
+          </Step>
+        ))}
+      </Stepper>
+
+      {failure && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {failure}
+        </Alert>
+      )}
+
+      {step === 0 && (
+        <Card variant="outlined" sx={{ p: 2.5 }}>
+          <PersonalInfoStep draft={personal} onChange={setPersonal} errors={tried[0] ? personalErrors : {}} />
+        </Card>
+      )}
+
+      {step === 1 && (
+        <Card variant="outlined" sx={{ p: 2.5 }}>
+          {notice && (
+            <Alert severity={notice.severity} sx={{ mb: 2 }}>
+              {notice.message}
+            </Alert>
+          )}
+          {data.isError && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              Some of the lists to choose from couldn&apos;t be loaded, so a few fields may be missing options.
+            </Alert>
+          )}
+          <GeneralInfoFields
+            employeeId=""
+            before={EMPTY_JOB}
+            draft={current}
+            onChange={(next) => setJob((j) => ({ ...j, ...next }))}
+            probation={probation}
+            onProbationChange={setProbation}
+            onEmailSettled={setLookupEmail}
+            // The EPF's answer is said as soon as it's in, like the People App.
+            errors={tried[1] ? jobErrors : jobErrors.epf ? { epf: jobErrors.epf } : {}}
+            data={data}
+            becomingLeaver={false}
+            disabled={create.isPending}
+            onboarding={{
+              employeeId: job.employeeId,
+              onEmployeeIdChange: (employeeId) => setJob((j) => ({ ...j, employeeId })),
+              employeeIdError: tried[1] ? jobErrors.employeeId : undefined,
+              onEpfSettled: (value) => void onEpfSettled(value),
+            }}
+          />
+        </Card>
+      )}
+
+      {step === 2 && (
+        <ReviewStep personal={personal} job={current} internshipMonths={probation.internshipMonths} data={data} />
+      )}
+
+      <Box sx={{ display: "flex", justifyContent: "space-between", mt: 2.5 }}>
+        <Button variant="outlined" onClick={() => setStep((s) => s - 1)} disabled={step === 0 || create.isPending}>
+          Back
+        </Button>
+        {step < 2 ? (
+          <Button variant="contained" onClick={next}>
+            Next
+          </Button>
+        ) : (
+          <Button
+            variant="contained"
+            disabled={create.isPending || blocked}
+            onClick={() =>
+              setConfirm({
+                title: "Confirm Employee Creation",
+                text: "Are you sure you want to create this employee?",
+                confirmLabel: "Confirm",
+                confirmColor: "primary",
+                confirmAction: () => void submit(),
+              })
+            }
+          >
+            {create.isPending ? "Creating…" : "Create employee"}
+          </Button>
+        )}
+      </Box>
+      <ConfirmationDialog content={confirm} onClose={() => setConfirm(null)} />
+    </Box>
+  );
+}

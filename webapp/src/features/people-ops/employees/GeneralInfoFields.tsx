@@ -18,11 +18,20 @@
 // goes straight to the part they came to change instead of scanning twenty
 // fields. Every rule lives in generalInfo.ts; this only lays them out.
 
-import type { ReactNode } from "react";
-import { Autocomplete, Box, Checkbox, FormControlLabel, MenuItem, TextField, Typography } from "@wso2/oxygen-ui";
+import { useState } from "react";
+import {
+  Autocomplete,
+  Box,
+  Checkbox,
+  FormControlLabel,
+  MenuItem,
+  TextField,
+  Typography,
+} from "@wso2/oxygen-ui";
 import type { OrgOption } from "@features/my/api/orgTypes";
 import { formatProfileDate } from "@features/my/api/derive";
 import ResignationFields from "./ResignationFields";
+import FieldGroup from "./FieldGroup";
 import {
   EMPLOYEE_STATUSES,
   INTERNSHIP_MONTHS,
@@ -64,6 +73,7 @@ export default function GeneralInfoFields({
   data,
   becomingLeaver,
   disabled,
+  onboarding,
 }: {
   employeeId: string;
   before: GeneralDraft;
@@ -77,20 +87,48 @@ export default function GeneralInfoFields({
   data: GeneralEditorData;
   becomingLeaver: boolean;
   disabled: boolean;
+  /**
+   * A joiner rather than a record: no status, house or leadership attributes
+   * (the backend sets or leaves them), an optional work email, the EPF
+   * checked as it's left, and a fixed-term contract's Employee ID typed in.
+   */
+  onboarding?: {
+    employeeId: string;
+    onEmployeeIdChange: (value: string) => void;
+    employeeIdError?: string;
+    onEpfSettled: (epf: string) => void;
+  };
 }) {
   const { options } = data;
-  const kind = employmentKind(data.nameOfEmploymentType(draft.employmentTypeId));
+  const kind = employmentKind(
+    data.nameOfEmploymentType(draft.employmentTypeId),
+  );
   const probationApplies = hasProbationByType(kind) || probation.added;
-  const set = (patch: Partial<GeneralDraft>) => onChange({ ...draft, ...patch });
+  const set = (patch: Partial<GeneralDraft>) =>
+    onChange({ ...draft, ...patch });
   // A change to what the probation end date is worked out from fills it in
   // when it's empty; one already there is left alone.
   const withProbation = (next: GeneralDraft, applies = probationApplies) =>
-    applies ? fillProbation(next, data.probationMonths) : next;
+    applies ? fillProbation(next, data.probationMonthsAt(next.companyId, next.workLocation)) : next;
 
-  const linked = data.priorEmployments.find((r) => r.id === draft.continuousServiceRecord);
-  const offered = linked ?? data.priorEmployments[0];
+  const linked = data.priorEmployments.find(
+    (r) => r.id === draft.continuousServiceRecord,
+  );
+  // The one the checkbox would link: the one linked, else the one picked, else the latest.
+  const [picked, setPicked] = useState<number | null>(null);
+  const offered =
+    linked ??
+    data.priorEmployments.find((r) => r.id === picked) ??
+    data.priorEmployments[0];
+  // The lead isn't also their own additional lead.
+  const additionalLeadOptions = options.leads.filter(
+    (email) => email.toLowerCase() !== draft.managerEmail.trim().toLowerCase(),
+  );
 
-  const text = (key: "epf" | "secondaryJobTitle" | "jobRole" | "externalDesignation", label: string) => (
+  const text = (
+    key: "epf" | "secondaryJobTitle" | "jobRole" | "externalDesignation",
+    label: string,
+  ) => (
     <TextField
       size="small"
       fullWidth
@@ -118,7 +156,10 @@ export default function GeneralInfoFields({
       error={Boolean(errors[key])}
       helperText={errors[key]}
       disabled={disabled}
-      slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: LATEST_DATE } }}
+      slotProps={{
+        inputLabel: { shrink: true },
+        htmlInput: { max: LATEST_DATE },
+      }}
     />
   );
 
@@ -136,12 +177,18 @@ export default function GeneralInfoFields({
       fullWidth
       label={label}
       value={value > 0 ? value : ""}
-      onChange={(e) => onPick(e.target.value === "" ? 0 : Number(e.target.value))}
+      onChange={(e) =>
+        onPick(e.target.value === "" ? 0 : Number(e.target.value))
+      }
       error={Boolean(errors[key])}
       helperText={errors[key]}
       disabled={disabled || opts.parentMissing}
       // Where None is a choice, it says None rather than looking unfilled.
-      slotProps={opts.none ? { select: { displayEmpty: true }, inputLabel: { shrink: true } } : undefined}
+      slotProps={
+        opts.none
+          ? { select: { displayEmpty: true }, inputLabel: { shrink: true } }
+          : undefined
+      }
     >
       {opts.none && (
         <MenuItem value="">
@@ -156,7 +203,9 @@ export default function GeneralInfoFields({
       {list.length === 0 && (
         // Otherwise an empty list looks like one that hasn't loaded.
         <MenuItem disabled value="-">
-          {data.isLoading ? `Loading ${label.toLowerCase()}…` : `No ${label.toLowerCase()} found`}
+          {data.isLoading
+            ? `Loading ${label.toLowerCase()}…`
+            : `No ${label.toLowerCase()} found`}
         </MenuItem>
       )}
     </TextField>
@@ -164,7 +213,7 @@ export default function GeneralInfoFields({
 
   return (
     <Box>
-      <Group title="Employment">
+      <FieldGroup title="Employment">
         <TextField
           size="small"
           fullWidth
@@ -179,23 +228,95 @@ export default function GeneralInfoFields({
             onEmailSettled(email);
           }}
           error={Boolean(errors.workEmail)}
-          helperText={errors.workEmail}
+          helperText={
+            errors.workEmail ??
+            (onboarding
+              ? "Leave empty if the account isn't created yet"
+              : undefined)
+          }
           disabled={disabled}
         />
-        {text("epf", "EPF")}
-        {select("employmentTypeId", "Employment type", options.employmentTypes, draft.employmentTypeId, (id) => {
-          const { draft: next, internshipMonths } = setEmploymentType(draft, id, data.nameOfEmploymentType);
-          const nextKind = employmentKind(data.nameOfEmploymentType(id));
-          const keepsAdded = probation.added && Boolean(next.probationEndDate);
-          onProbationChange({ added: keepsAdded, internshipMonths });
-          onChange(withProbation(next, hasProbationByType(nextKind) || keepsAdded));
-        })}
-        {date("startDate", "Start date", (value) => onChange(withProbation({ ...draft, startDate: value })))}
-        {/* A fixed-term contract's ID is assigned by hand; shown, not edited. */}
-        {kind.isFixedTerm && (
-          <TextField size="small" fullWidth label="Employee ID" value={employeeId} slotProps={{ htmlInput: { readOnly: true } }} />
+        {onboarding ? (
+          <TextField
+            size="small"
+            fullWidth
+            label="EPF"
+            value={draft.epf}
+            onChange={(e) => set({ epf: e.target.value })}
+            // Checked as it's left, as the People App does — trimmed, which it didn't.
+            onBlur={(e) => onboarding.onEpfSettled(e.target.value.trim())}
+            error={Boolean(errors.epf)}
+            helperText={errors.epf}
+            disabled={disabled}
+          />
+        ) : (
+          text("epf", "EPF")
         )}
-        {hasProbationByType(kind) && date("probationEndDate", "Probation end date")}
+        {select(
+          "employmentTypeId",
+          "Employment type",
+          options.employmentTypes,
+          draft.employmentTypeId,
+          (id) => {
+            const { draft: next, internshipMonths } = setEmploymentType(
+              draft,
+              id,
+              data.nameOfEmploymentType,
+            );
+            const nextKind = employmentKind(data.nameOfEmploymentType(id));
+            const keepsAdded =
+              probation.added && Boolean(next.probationEndDate);
+            onProbationChange({ added: keepsAdded, internshipMonths });
+            onChange(
+              withProbation(next, hasProbationByType(nextKind) || keepsAdded),
+            );
+          },
+        )}
+        {date("startDate", "Start date", (value) =>
+          onChange(withProbation({ ...draft, startDate: value })),
+        )}
+        {/* A fixed-term contract's ID is assigned by hand; shown, not edited. */}
+        {kind.isFixedTerm && onboarding && (
+          <TextField
+            size="small"
+            fullWidth
+            required
+            label="Employee ID"
+            value={onboarding.employeeId}
+            onChange={(e) => onboarding.onEmployeeIdChange(e.target.value)}
+            error={Boolean(onboarding.employeeIdError)}
+            helperText={
+              onboarding.employeeIdError ??
+              "A fixed-term contract's ID is assigned by hand"
+            }
+            disabled={disabled}
+          />
+        )}
+        {kind.isFixedTerm && !onboarding && (
+          <TextField
+            size="small"
+            fullWidth
+            label="Employee ID"
+            value={employeeId}
+            slotProps={{ htmlInput: { readOnly: true } }}
+          />
+        )}
+        {hasProbationByType(kind) &&
+          (onboarding &&
+          draft.workLocation &&
+          data.probationMonths == null &&
+          !draft.probationEndDate ? (
+            <TextField
+              size="small"
+              fullWidth
+              label="Probation end date"
+              value="N/A — No probation for this location"
+              disabled
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
+          ) : (
+            date("probationEndDate", "Probation end date")
+          ))}
         {kind.isInternship && (
           <TextField
             select
@@ -209,7 +330,11 @@ export default function GeneralInfoFields({
               const end = addMonths(draft.startDate, months);
               if (end) set({ agreementEndDate: end });
             }}
-            helperText={probation.internshipMonths ? "Agreement end date is calculated from the start date" : undefined}
+            helperText={
+              probation.internshipMonths
+                ? "Agreement end date is calculated from the start date"
+                : undefined
+            }
             disabled={disabled}
           >
             {INTERNSHIP_MONTHS.map((m) => (
@@ -219,7 +344,8 @@ export default function GeneralInfoFields({
             ))}
           </TextField>
         )}
-        {kind.hasAgreementEndDate && date("agreementEndDate", "Agreement end date")}
+        {kind.hasAgreementEndDate &&
+          date("agreementEndDate", "Agreement end date")}
         {/* Other types carry a probation end date only once one is added. */}
         {!hasProbationByType(kind) && draft.employmentTypeId > 0 && (
           <>
@@ -232,7 +358,11 @@ export default function GeneralInfoFields({
                   onChange={(e) => {
                     const added = e.target.checked;
                     onProbationChange({ ...probation, added });
-                    onChange(added ? withProbation(draft, true) : { ...draft, probationEndDate: "" });
+                    onChange(
+                      added
+                        ? withProbation(draft, true)
+                        : { ...draft, probationEndDate: "" },
+                    );
                   }}
                 />
               }
@@ -243,6 +373,28 @@ export default function GeneralInfoFields({
         )}
         {/* An earlier employment under this address that has ended or is ending
             can carry its continuous service over — a relocation. */}
+        {offered && data.priorEmployments.length > 1 && (
+          // More than one earlier employment: which one this continues.
+          <TextField
+            select
+            size="small"
+            fullWidth
+            label="Employee ID (previous)"
+            value={offered.id}
+            onChange={(e) => {
+              const id = Number(e.target.value);
+              setPicked(id);
+              if (linked) set({ continuousServiceRecord: id });
+            }}
+            disabled={disabled}
+          >
+            {data.priorEmployments.map((r) => (
+              <MenuItem key={r.id} value={r.id}>
+                {`${r.employeeId} · started ${formatProfileDate(r.startDate)}`}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
         {offered && (
           <Box sx={{ gridColumn: "1 / -1" }}>
             <FormControlLabel
@@ -251,7 +403,13 @@ export default function GeneralInfoFields({
                   size="small"
                   checked={Boolean(linked)}
                   disabled={disabled}
-                  onChange={(e) => set({ continuousServiceRecord: e.target.checked ? offered.id : null })}
+                  onChange={(e) =>
+                    set({
+                      continuousServiceRecord: e.target.checked
+                        ? offered.id
+                        : null,
+                    })
+                  }
                 />
               }
               label={
@@ -260,16 +418,24 @@ export default function GeneralInfoFields({
                   <Box component="span" sx={{ fontWeight: 600 }}>
                     {offered.employeeId}
                   </Box>
-                  {offered.startDate ? ` (started ${formatProfileDate(offered.startDate)})` : ""}
+                  {offered.startDate
+                    ? ` (started ${formatProfileDate(offered.startDate)})`
+                    : ""}
                 </Typography>
               }
             />
           </Box>
         )}
-      </Group>
+      </FieldGroup>
 
-      <Group title="Location">
-        {select("companyId", "Company", options.companies, draft.companyId, (id) => onChange(setCompany(draft, id)))}
+      <FieldGroup title="Location">
+        {select(
+          "companyId",
+          "Company",
+          options.companies,
+          draft.companyId,
+          (id) => onChange(setCompany(draft, id)),
+        )}
         {select(
           "officeId",
           "Office",
@@ -281,7 +447,9 @@ export default function GeneralInfoFields({
         <Autocomplete
           options={options.workLocations}
           value={draft.workLocation || null}
-          onChange={(_, value) => onChange(withProbation({ ...draft, workLocation: value ?? "" }))}
+          onChange={(_, value) =>
+            onChange(withProbation({ ...draft, workLocation: value ?? "" }))
+          }
           disabled={disabled || !(draft.companyId > 0)}
           size="small"
           renderInput={(params) => (
@@ -293,60 +461,106 @@ export default function GeneralInfoFields({
             />
           )}
         />
-        {select("houseId", "House", options.houses, draft.houseId, (id) => set({ houseId: id }))}
-      </Group>
+        {/* A joiner's house is the backend's to assign. */}
+        {!onboarding &&
+          select("houseId", "House", options.houses, draft.houseId, (id) =>
+            set({ houseId: id }),
+          )}
+      </FieldGroup>
 
-      <Group title="Organisation">
-        {select("businessUnitId", "Business unit", options.businessUnits, draft.businessUnitId, (id) =>
-          onChange(setBusinessUnit(draft, id)),
+      <FieldGroup title="Organisation">
+        {select(
+          "businessUnitId",
+          "Business unit",
+          options.businessUnits,
+          draft.businessUnitId,
+          (id) => onChange(setBusinessUnit(draft, id)),
         )}
-        {select("teamId", "Team", options.teams, draft.teamId, (id) => onChange(setTeam(draft, id)), {
-          parentMissing: !(draft.businessUnitId > 0),
-        })}
-        {select("subTeamId", "Sub team", options.subTeams, draft.subTeamId, (id) => onChange(setSubTeam(draft, id)), {
-          parentMissing: !(draft.teamId > 0),
-          // A sub team, once set, can't be removed — the backend has no way to.
-          none: before.subTeamId === 0,
-        })}
-        {select("unitId", "Unit", options.units, draft.unitId, (id) => set({ unitId: id > 0 ? id : NONE }), {
-          parentMissing: !(draft.subTeamId > 0),
-          none: true,
-        })}
-        <Box sx={{ gridColumn: { md: "span 2" } }}>
-          <Autocomplete
-            multiple
-            options={options.leadershipGroups}
-            getOptionLabel={(o) => o.label}
-            isOptionEqualToValue={(a, b) => a.id === b.id}
-            value={options.leadershipGroups.filter((g) => draft.leadershipGroupIds.includes(g.id))}
-            onChange={(_, chosen) => set({ leadershipGroupIds: chosen.map((g) => g.id) })}
-            disabled={disabled}
-            size="small"
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Leadership attributes"
-                error={Boolean(errors.leadershipGroupIds)}
-                helperText={errors.leadershipGroupIds}
-              />
-            )}
-          />
-        </Box>
-      </Group>
+        {select(
+          "teamId",
+          "Team",
+          options.teams,
+          draft.teamId,
+          (id) => onChange(setTeam(draft, id)),
+          {
+            parentMissing: !(draft.businessUnitId > 0),
+          },
+        )}
+        {select(
+          "subTeamId",
+          "Sub team",
+          options.subTeams,
+          draft.subTeamId,
+          (id) => onChange(setSubTeam(draft, id)),
+          {
+            parentMissing: !(draft.teamId > 0),
+            // A sub team, once set, can't be removed — the backend has no way to.
+            none: before.subTeamId === 0,
+          },
+        )}
+        {select(
+          "unitId",
+          "Unit",
+          options.units,
+          draft.unitId,
+          (id) => set({ unitId: id > 0 ? id : NONE }),
+          {
+            parentMissing: !(draft.subTeamId > 0),
+            none: true,
+          },
+        )}
+        {!onboarding && (
+          <Box sx={{ gridColumn: { md: "span 2" } }}>
+            <Autocomplete
+              multiple
+              options={options.leadershipGroups}
+              getOptionLabel={(o) => o.label}
+              isOptionEqualToValue={(a, b) => a.id === b.id}
+              value={options.leadershipGroups.filter((g) =>
+                draft.leadershipGroupIds.includes(g.id),
+              )}
+              onChange={(_, chosen) =>
+                set({ leadershipGroupIds: chosen.map((g) => g.id) })
+              }
+              disabled={disabled}
+              size="small"
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Leadership attributes"
+                  error={Boolean(errors.leadershipGroupIds)}
+                  helperText={errors.leadershipGroupIds}
+                />
+              )}
+            />
+          </Box>
+        )}
+      </FieldGroup>
 
-      <Group title="Role">
-        {select("careerFunctionId", "Career function", options.careerFunctions, draft.careerFunctionId, (id) =>
-          onChange(setCareerFunction(draft, id)),
+      <FieldGroup title="Role">
+        {select(
+          "careerFunctionId",
+          "Career function",
+          options.careerFunctions,
+          draft.careerFunctionId,
+          (id) => onChange(setCareerFunction(draft, id)),
         )}
-        {select("designationId", "Designation", options.designations, draft.designationId, (id) => set({ designationId: id }), {
-          parentMissing: !(draft.careerFunctionId > 0),
-        })}
+        {select(
+          "designationId",
+          "Designation",
+          options.designations,
+          draft.designationId,
+          (id) => set({ designationId: id }),
+          {
+            parentMissing: !(draft.careerFunctionId > 0),
+          },
+        )}
         {text("secondaryJobTitle", "Secondary job title")}
         {text("jobRole", "Job role")}
         {text("externalDesignation", "External designation")}
-      </Group>
+      </FieldGroup>
 
-      <Group title="Reporting">
+      <FieldGroup title="Reporting">
         <Autocomplete
           options={options.leads}
           value={draft.managerEmail || null}
@@ -354,13 +568,18 @@ export default function GeneralInfoFields({
           disabled={disabled}
           size="small"
           renderInput={(params) => (
-            <TextField {...params} label="Lead" error={Boolean(errors.managerEmail)} helperText={errors.managerEmail} />
+            <TextField
+              {...params}
+              label="Lead"
+              error={Boolean(errors.managerEmail)}
+              helperText={errors.managerEmail}
+            />
           )}
         />
         <Box sx={{ gridColumn: { md: "span 2" } }}>
           <Autocomplete
             multiple
-            options={options.leads}
+            options={additionalLeadOptions}
             value={draft.additionalManagerEmails}
             onChange={(_, value) => set({ additionalManagerEmails: value })}
             disabled={disabled}
@@ -375,83 +594,59 @@ export default function GeneralInfoFields({
             )}
           />
         </Box>
-      </Group>
+      </FieldGroup>
 
-      <Group title="Employment status">
-        <TextField
-          select
-          size="small"
-          fullWidth
-          label="Employee status"
-          value={draft.employeeStatus}
-          onChange={(e) => onChange(setStatus(draft, e.target.value))}
-          disabled={disabled}
-        >
-          {EMPLOYEE_STATUSES.map((s) => (
-            <MenuItem key={s} value={s}>
-              {s}
-            </MenuItem>
-          ))}
-        </TextField>
-        {/* Becoming a leaver says when and why, in the same save. */}
-        {becomingLeaver && (
-          <Box sx={{ gridColumn: "1 / -1" }}>
-            <ResignationFields
-              layout="row"
-              draft={{
-                finalDayInOffice: draft.finalDayInOffice,
-                finalDayOfEmployment: draft.finalDayOfEmployment,
-                reason: draft.resignationReason,
-              }}
-              onChange={(patch) =>
-                set({
-                  ...(patch.finalDayInOffice !== undefined && { finalDayInOffice: patch.finalDayInOffice }),
-                  ...(patch.finalDayOfEmployment !== undefined && { finalDayOfEmployment: patch.finalDayOfEmployment }),
-                  ...(patch.reason !== undefined && { resignationReason: patch.reason }),
-                })
-              }
-              errors={{
-                finalDayInOffice: errors.finalDayInOffice,
-                finalDayOfEmployment: errors.finalDayOfEmployment,
-                reason: errors.resignationReason,
-              }}
-              disabled={disabled}
-            />
-          </Box>
-        )}
-      </Group>
-    </Box>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Box component="section" aria-label={title} sx={{ "& + &": { mt: 3 } }}>
-      <Typography
-        sx={{
-          fontSize: 11,
-          fontWeight: 700,
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          color: "text.secondary",
-          mb: 1.5,
-          pb: 0.75,
-          borderBottom: 1,
-          borderColor: "divider",
-        }}
-      >
-        {title}
-      </Typography>
-      <Box
-        sx={{
-          display: "grid",
-          gap: 2,
-          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" },
-          alignItems: "start",
-        }}
-      >
-        {children}
-      </Box>
+      {!onboarding && (
+        <FieldGroup title="Employment status">
+          <TextField
+            select
+            size="small"
+            fullWidth
+            label="Employee status"
+            value={draft.employeeStatus}
+            onChange={(e) => onChange(setStatus(draft, e.target.value))}
+            disabled={disabled}
+          >
+            {EMPLOYEE_STATUSES.map((s) => (
+              <MenuItem key={s} value={s}>
+                {s}
+              </MenuItem>
+            ))}
+          </TextField>
+          {/* Becoming a leaver says when and why, in the same save. */}
+          {becomingLeaver && (
+            <Box sx={{ gridColumn: "1 / -1" }}>
+              <ResignationFields
+                layout="row"
+                draft={{
+                  finalDayInOffice: draft.finalDayInOffice,
+                  finalDayOfEmployment: draft.finalDayOfEmployment,
+                  reason: draft.resignationReason,
+                }}
+                onChange={(patch) =>
+                  set({
+                    ...(patch.finalDayInOffice !== undefined && {
+                      finalDayInOffice: patch.finalDayInOffice,
+                    }),
+                    ...(patch.finalDayOfEmployment !== undefined && {
+                      finalDayOfEmployment: patch.finalDayOfEmployment,
+                    }),
+                    ...(patch.reason !== undefined && {
+                      resignationReason: patch.reason,
+                    }),
+                  })
+                }
+                errors={{
+                  finalDayInOffice: errors.finalDayInOffice,
+                  finalDayOfEmployment: errors.finalDayOfEmployment,
+                  reason: errors.resignationReason,
+                }}
+                disabled={disabled}
+              />
+            </Box>
+          )}
+        </FieldGroup>
+      )}
     </Box>
   );
 }

@@ -30,6 +30,7 @@ import ConfirmChangesDialog from "@features/people-ops/employees/ConfirmChangesD
 import { NO_VALUE, type ChangeRow } from "@features/people-ops/employees/changeRows";
 import { GENDER_OPTIONS } from "../api/orgTypes";
 import { COUNTRIES } from "../util/countries";
+import { TITLES } from "../util/titles";
 import { humanizeHttpError } from "@api/http";
 import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
 import { isEmailAddress } from "../util/emailAddress";
@@ -65,8 +66,6 @@ type FormKey = EditableKey | IdentityKey;
 
 type FormState = Record<FormKey, string>;
 
-/** The People App's titles (config/constant.ts EmployeeTitle). */
-const TITLES = ["Mr", "Mrs", "Miss", "Ms", "Dr", "Prof"];
 
 // Personal info block. Identity fields (admin-only) sit up top labelled
 // "Personal details (restricted)". Contact/address flips between a

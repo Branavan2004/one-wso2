@@ -80,6 +80,15 @@ export const peopleServiceUrls = {
   // relocation can carry continuous service from.
   continuousServiceRecords: (workEmail: string) =>
     `${peopleBackendUrl}/continuous-service-records?workEmail=${encodeURIComponent(workEmail)}`,
+  // ---- Onboarding (admin) -------------------------------------------------
+  //
+  // POST: create one employee — the single onboarding wizard.
+  employees: `${peopleBackendUrl}/employees`,
+  // POST multipart (part "file"): create every employee in a CSV, or none.
+  employeesBulk: `${peopleBackendUrl}/employees/bulk`,
+  // POST {nicOrPassport}: who the NIC/Passport belongs to, if anyone — a
+  // body rather than a query string, so it stays out of URLs and logs.
+  returningEmployee: `${peopleBackendUrl}/employees/returning-employee`,
   // POST {epf} → {epfExists}: whether any employee already holds this EPF.
   validateEpf: `${peopleBackendUrl}/employees/validate-epf`,
   // GET: the houses an employee can belong to.

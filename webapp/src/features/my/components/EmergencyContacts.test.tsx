@@ -30,11 +30,13 @@ vi.mock("../api/useUpdatePersonalInfo", () => ({
 const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
 const { default: EmergencyContacts } = await import("./EmergencyContacts");
 
+// Each with a number of their own: a person's contacts can't share a mobile.
+let mobileSeq = 0;
 const contact = (name: string): EmergencyContact => ({
   name,
   relationship: "Sibling",
   telephone: null,
-  mobile: "0771234567",
+  mobile: `07712345${String(10 + (mobileSeq++ % 90))}`,
 });
 
 const card = (contacts: EmergencyContact[]) => (
@@ -80,7 +82,8 @@ describe("EmergencyContacts", () => {
     };
 
     it("asks before saving, and saves only once confirmed", async () => {
-      await renameFirst([contact("Asha")], "Nimal");
+      const asha = contact("Asha");
+      await renameFirst([asha], "Nimal");
       await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
       expect(screen.getByText("Are you sure you want to save these changes?")).toBeInTheDocument();
@@ -90,7 +93,7 @@ describe("EmergencyContacts", () => {
 
       expect(mutate).toHaveBeenCalledTimes(1);
       expect(mutate.mock.calls[0][0]).toEqual({
-        emergencyContacts: [{ name: "Nimal", relationship: "Sibling", telephone: null, mobile: "0771234567" }],
+        emergencyContacts: [{ name: "Nimal", relationship: "Sibling", telephone: null, mobile: asha.mobile }],
       });
     });
 

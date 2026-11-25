@@ -48,12 +48,19 @@ export interface GeneralEditorData {
   names: ChangeNames;
   context: ProblemContext;
   nameOfEmploymentType: (id: number) => string | undefined;
-  /** The work location's probation period in months, if it has one. */
+  /** The draft's work location's probation period in months, if it has one. */
   probationMonths: number | null;
+  /**
+   * Any company and work location's — for the probation end date a change
+   * implies, read from the values being changed to, not the ones before.
+   */
+  probationMonthsAt: (companyId: number, workLocation: string) => number | null;
   /** Earlier employments this one can continue, newest first. */
   priorEmployments: ServiceRecord[];
   /** Whether priorEmployments is the answer for the draft's work email. */
   priorEmploymentsSettled: boolean;
+  /** Every employment under the work email, eligible or not — onboarding names who holds it. */
+  serviceRecords: ServiceRecord[];
 }
 
 const byLabel = (a: OrgOption, b: OrgOption) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
@@ -116,9 +123,11 @@ export function useGeneralEditorData(
   const workLocations = (company?.allowedLocations ?? [])
     .map((l) => l.location)
     .sort((a, b) => a.localeCompare(b));
-  const location = company?.allowedLocations?.find(
-    (l) => l.location.trim().toUpperCase() === draft.workLocation.trim().toUpperCase(),
-  );
+  const probationMonthsAt = (companyId: number, workLocation: string) =>
+    extra.companies
+      .find((c) => c.id === companyId)
+      ?.allowedLocations?.find((l) => l.location.trim().toUpperCase() === workLocation.trim().toUpperCase())
+      ?.probationPeriod ?? null;
   const leads = [...new Set((staff.data ?? []).map((s) => s.workEmail).filter(Boolean))].sort((a, b) =>
     a.localeCompare(b),
   );
@@ -178,8 +187,10 @@ export function useGeneralEditorData(
       ),
     },
     nameOfEmploymentType: (id) => extra.employmentTypes.find((t) => t.id === id)?.name,
-    probationMonths: location?.probationPeriod ?? null,
+    probationMonths: probationMonthsAt(draft.companyId, draft.workLocation),
+    probationMonthsAt,
     priorEmployments,
     priorEmploymentsSettled: records.isSuccess && lookupEmail.trim().toLowerCase() === draft.workEmail.trim().toLowerCase(),
+    serviceRecords: records.data ?? [],
   };
 }

@@ -19,7 +19,7 @@
 // would be spelled out in App.tsx, the perspective registry, and both pages —
 // four chances for a typo that only shows up as a blank screen at runtime.
 
-import { ChartNoAxesCombinedIcon, DatabaseIcon, UsersRoundIcon } from "@wso2/oxygen-ui-icons-react";
+import { ChartNoAxesCombinedIcon, DatabaseIcon, UserPlusIcon, UsersRoundIcon } from "@wso2/oxygen-ui-icons-react";
 
 /** People App's Employees › All — the organisation's employee list. */
 export const ALL_EMPLOYEES_PATH = "/people-ops/employees";
@@ -28,6 +28,8 @@ export const RESIGNATIONS_REPORT_PATH = "/people-ops/reports/resignations";
 export const ORG_STRUCTURE_PATH = "/people-ops/master-data/org-structure";
 export const CAREER_FUNCTIONS_PATH = "/people-ops/master-data/career-functions";
 export const LEADERSHIP_ATTRIBUTES_PATH = "/people-ops/master-data/leadership-attributes";
+export const SINGLE_ONBOARDING_PATH = "/people-ops/onboarding/single";
+export const BULK_ONBOARDING_PATH = "/people-ops/onboarding/bulk";
 
 // Eyebrow chip descriptor shared by every report screen, mirroring
 // FINANCE_EYEBROW. One definition so the report list and the employee detail
@@ -50,6 +52,12 @@ export const MASTER_DATA_EYEBROW = {
 export const EMPLOYEES_EYEBROW = {
   icon: UsersRoundIcon,
   label: "Employees",
+} as const;
+
+// Adding employees, one at a time or from a CSV.
+export const ONBOARDING_EYEBROW = {
+  icon: UserPlusIcon,
+  label: "Onboarding",
 } as const;
 
 export function employeeDetailPath(employeeId: string): string {

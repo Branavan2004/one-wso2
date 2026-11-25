@@ -1,0 +1,254 @@
+// Copyright (c) 2026 WSO2 LLC. (https://www.wso2.com).
+//
+// WSO2 LLC. licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+// Onboarding, single and bulk, as the People App has it. The rules and lists
+// are the real ones; only the network is faked.
+
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "@api/http";
+
+vi.mock("@api/useUserInfo", () => ({
+  useUserInfo: () => ({ data: { privileges: [987, 999] }, isPending: false, isError: false, refetch: () => {} }),
+}));
+vi.mock("../api/useEmployeeReport", () => ({ isPeopleBackendConfigured: () => true }));
+
+const option = (id: number, label: string) => ({ id, label });
+vi.mock("@features/my/api/useOrgReference", () => ({
+  useOrgReference: (s: { businessUnitId: number | null; careerFunctionId: number | null }) => ({
+    businessUnits: [option(40, "Engineering")],
+    teams: s.businessUnitId === 40 ? [option(50, "Platform")] : [],
+    subTeams: [],
+    units: [],
+    careerFunctions: [option(80, "Software")],
+    designations: [],
+    companies: [option(10, "WSO2 - Sri Lanka")],
+    offices: [],
+    employmentTypes: [],
+    managers: [],
+    isLoading: false,
+    isError: false,
+  }),
+}));
+
+const net = vi.hoisted(() => ({
+  returning: null as unknown,
+  create: vi.fn(),
+  bulk: vi.fn(),
+  epfTaken: vi.fn(),
+}));
+vi.mock("../api/useEditorLists", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/useEditorLists")>()),
+  useEditorLists: () => ({
+    companies: [{ id: 10, name: "WSO2 - Sri Lanka", allowedLocations: [{ location: "Sri Lanka", probationPeriod: 6 }] }],
+    designations: [{ id: 90, designation: "Software Engineer", jobBand: 7 }],
+    employmentTypes: [{ id: 1, name: "Permanent", isActive: true }],
+    houses: [],
+    leadershipGroups: [],
+    isLoading: false,
+    isError: false,
+  }),
+  useServiceRecords: () => ({ data: [], isSuccess: true }),
+  useEpfCheck: () => net.epfTaken,
+}));
+vi.mock("../api/useOrgChartEntities", () => ({
+  useEmployeesBasicInfo: () => ({ data: [{ workEmail: "lead@wso2.com" }] }),
+}));
+vi.mock("../api/useOnboarding", () => ({
+  useReturningEmployee: (_nic: string, enabled: boolean) =>
+    enabled ? { data: net.returning, isSuccess: true } : { data: undefined, isSuccess: false },
+  useCreateEmployee: () => ({ mutateAsync: net.create, isPending: false }),
+  useBulkOnboard: () => ({ mutateAsync: net.bulk, isPending: false }),
+}));
+
+const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
+const { default: SingleOnboardingPage } = await import("./SingleOnboardingPage");
+const { default: BulkOnboardingPage } = await import("./BulkOnboardingPage");
+
+const show = (page: React.ReactNode) =>
+  render(
+    <NotificationsProvider>
+      <MemoryRouter>{page}</MemoryRouter>
+    </NotificationsProvider>,
+  );
+
+const pick = async (field: string | RegExp, choice: string) => {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: field }));
+  await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: choice }));
+};
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
+const setDate = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+async function fillPersonal() {
+  await pick(/Title/, "Ms");
+  type(/First name/, "Jane");
+  type(/Last name/, "Perera");
+  type(/NIC\/Passport/, "199012345678");
+  setDate(/Date of birth/, "1990-01-01");
+  await pick(/Gender/, "Female");
+  type(/Nationality/, "Sri Lankan");
+}
+
+beforeEach(() => {
+  net.returning = { latestEmployment: null, isCurrentEmployee: false, formerWorkEmail: null };
+  net.create.mockReset().mockResolvedValue(undefined);
+  net.bulk.mockReset();
+  net.epfTaken.mockReset().mockResolvedValue(false);
+});
+
+describe("Single onboarding", () => {
+  it("won't move on until the personal details are complete, and fills the full name", async () => {
+    show(<SingleOnboardingPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Title is required")).toBeInTheDocument();
+    expect(screen.getByText("NIC/Passport is required")).toBeInTheDocument();
+    await fillPersonal();
+    expect(screen.getByRole("textbox", { name: /Full name/ })).toHaveValue("Jane Perera");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Employment")).toBeInTheDocument();
+  });
+
+  it("creates the employee once the job details are in and it's confirmed", async () => {
+    show(<SingleOnboardingPage />);
+    const user = userEvent.setup();
+    await fillPersonal();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    await pick("Employment type", "Permanent");
+    setDate(/Start date/, "2026-12-01");
+    await pick("Company", "WSO2 - Sri Lanka");
+    await user.click(screen.getByRole("combobox", { name: "Work location" }));
+    await user.click(screen.getByRole("option", { name: "Sri Lanka" }));
+    await pick("Business unit", "Engineering");
+    await pick("Team", "Platform");
+    await pick("Career function", "Software");
+    await pick("Designation", "Software Engineer (JB 7)");
+    await user.click(screen.getByRole("combobox", { name: "Lead" }));
+    await user.click(screen.getByRole("option", { name: "lead@wso2.com" }));
+    // Six months' probation at this location, from the start date.
+    expect(screen.getByLabelText(/Probation end date/)).toHaveValue("2027-06-01");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByText("Not created yet — added later")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Create employee" }));
+    expect(screen.getByText("Are you sure you want to create this employee?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(net.create).toHaveBeenCalledTimes(1));
+    expect(net.create.mock.calls[0][0]).toMatchObject({
+      firstName: "Jane",
+      workEmail: undefined,
+      employmentTypeId: 1,
+      startDate: "2026-12-01",
+      probationEndDate: "2027-06-01",
+      companyId: 10,
+      workLocation: "Sri Lanka",
+      businessUnitId: 40,
+      teamId: 50,
+      designationId: 90,
+      managerEmail: "lead@wso2.com",
+      personalInfo: { nicOrPassport: "199012345678", fullName: "Jane Perera", gender: "Female" },
+    });
+    expect(await screen.findByText("Employee created successfully!")).toBeInTheDocument();
+    // A whole wizard's worth of clicks: more than the default 5 seconds on a busy machine.
+  }, 20_000);
+
+  it("recognises a returning employee and fills in their former work email", async () => {
+    net.returning = {
+      latestEmployment: { employeeId: "LK100001", firstName: "Jane", lastName: "Perera", employeeStatus: "Left" },
+      isCurrentEmployee: false,
+      formerWorkEmail: "jane@wso2.com",
+    };
+    show(<SingleOnboardingPage />);
+    await fillPersonal();
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText(/Returning employee: Jane Perera \(LK100001\)/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Work email" })).toHaveValue("jane@wso2.com");
+  });
+
+  it("won't onboard someone employed now", async () => {
+    net.returning = {
+      latestEmployment: { employeeId: "LK100001", firstName: "Jane", lastName: "Perera", employeeStatus: "Active" },
+      isCurrentEmployee: true,
+      formerWorkEmail: "jane@wso2.com",
+    };
+    show(<SingleOnboardingPage />);
+    await fillPersonal();
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText(/who is Active. They can't be onboarded again./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+  });
+
+  it("checks the EPF as it's left", async () => {
+    net.epfTaken.mockResolvedValue(true);
+    show(<SingleOnboardingPage />);
+    await fillPersonal();
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    const epf = screen.getByRole("textbox", { name: "EPF" });
+    fireEvent.change(epf, { target: { value: " E-1 " } });
+    fireEvent.blur(epf);
+    expect(await screen.findByText("EPF already exists")).toBeInTheDocument();
+    expect(net.epfTaken).toHaveBeenCalledWith("E-1");
+  });
+});
+
+describe("Bulk onboarding", () => {
+  const csv = (body: string) => new File([body], "joiners.csv", { type: "text/csv" });
+  const rows = "firstName,lastName\nJane,Perera\nSam,Silva\n";
+
+  it("says how many rows a file has, and how many were created", async () => {
+    net.bulk.mockResolvedValue({ created: 2, skipped: 0 });
+    show(<BulkOnboardingPage />);
+    await userEvent.upload(screen.getByLabelText("CSV file"), csv(rows));
+    expect(await screen.findByText("2 data rows detected")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Upload & create" }));
+    expect(await screen.findByText("Upload complete")).toBeInTheDocument();
+    expect(screen.getByText("employees created")).toBeInTheDocument();
+  });
+
+  it("lists a refused file's problems by row, with whose row it is", async () => {
+    net.bulk.mockRejectedValue(
+      new HttpError("u", 400, JSON.stringify([
+        { row: 3, field: "team", message: "Unknown team" },
+        { row: 3, field: "company", message: "Unknown company" },
+      ])),
+    );
+    show(<BulkOnboardingPage />);
+    await userEvent.upload(screen.getByLabelText("CSV file"), csv(rows));
+    await userEvent.click(await screen.findByRole("button", { name: "Upload & create" }));
+    expect(await screen.findByText(/2 errors across 1 row\. Fix all issues listed below and re-upload/)).toBeInTheDocument();
+    expect(screen.getByText(/· Sam Silva/)).toBeInTheDocument();
+    expect(screen.getByText(/Unknown company/)).toBeInTheDocument();
+  });
+
+  it("shows the backend's own reason for anything else", async () => {
+    net.bulk.mockRejectedValue(new HttpError("u", 500, JSON.stringify({ message: "Concurrent upload conflict — please retry" })));
+    show(<BulkOnboardingPage />);
+    await userEvent.upload(screen.getByLabelText("CSV file"), csv(rows));
+    await userEvent.click(await screen.findByRole("button", { name: "Upload & create" }));
+    expect(await screen.findByText(/Concurrent upload conflict — please retry/)).toBeInTheDocument();
+  });
+
+  it("refuses a file that isn't a CSV", async () => {
+    show(<BulkOnboardingPage />);
+    await userEvent.upload(screen.getByLabelText("CSV file"), new File(["x"], "joiners.xlsx"), { applyAccept: false });
+    expect(await screen.findByText("Only .csv files are supported.")).toBeInTheDocument();
+  });
+});

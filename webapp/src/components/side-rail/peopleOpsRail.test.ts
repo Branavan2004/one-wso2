@@ -81,10 +81,13 @@ describe.each([
 });
 
 describe.each([
-  ["Org Structure", "people-master-data-org-structure"],
-  ["Career Functions", "people-master-data-career-functions"],
-  ["Leadership Attributes", "people-master-data-leadership-attributes"],
-])("Master Data → %s", (_screen, id) => {
+  ["Master Data → Org Structure", "people-master-data-org-structure"],
+  ["Master Data → Career Functions", "people-master-data-career-functions"],
+  ["Master Data → Leadership Attributes", "people-master-data-leadership-attributes"],
+  // Onboarding is admin-only too, as the People App's backend has it.
+  ["Onboarding → Single", "people-onboarding-single"],
+  ["Onboarding → Bulk", "people-onboarding-bulk"],
+])("%s", (_screen, id) => {
 
   it("is shown to admins", () => {
     expect(seenBy("admin", id)).toBe(true);

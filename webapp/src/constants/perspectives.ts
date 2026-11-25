@@ -31,6 +31,7 @@ import {
   CheckCheckIcon,
   ClipboardCheckIcon,
   DatabaseIcon,
+  UserPlusIcon,
   FileSignatureIcon,
   HouseIcon,
   LandmarkIcon,
@@ -355,6 +356,28 @@ export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
     icon: UsersRoundIcon,
     path: "/people-ops/employees",
     requires: ["admin", "employeeView", "resignation"],
+  },
+  // Adding employees, as the People App does: one at a time through its
+  // wizard, or many from a CSV. Admin only, as the backend has it.
+  {
+    id: "people-onboarding",
+    label: "Onboarding",
+    icon: UserPlusIcon,
+    alwaysGroup: true,
+    children: [
+      {
+        id: "people-onboarding-single",
+        label: "Single",
+        path: "/people-ops/onboarding/single",
+        requires: ["admin"],
+      },
+      {
+        id: "people-onboarding-bulk",
+        label: "Bulk",
+        path: "/people-ops/onboarding/bulk",
+        requires: ["admin"],
+      },
+    ],
   },
   {
     id: "people-active-employee-report",
