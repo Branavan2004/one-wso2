@@ -333,9 +333,12 @@ function buildPatch(initial: FormState, current: FormState, withIdentity = false
     "country",
     ...(withIdentity ? IDENTITY_KEYS : []),
   ];
+  // A personal email is stored lower-case, as the People App stores it, so
+  // one address is never kept in two casings.
+  const normal = (key: FormKey, value: string) => (key === "personalEmail" ? value.trim().toLowerCase() : value.trim());
   for (const key of keys) {
-    const before = (initial[key] ?? "").trim();
-    const after = (current[key] ?? "").trim();
+    const before = normal(key, initial[key] ?? "");
+    const after = normal(key, current[key] ?? "");
     if (before === after) continue;
     patch[key] = after;
   }

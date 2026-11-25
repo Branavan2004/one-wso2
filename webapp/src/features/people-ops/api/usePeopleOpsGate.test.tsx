@@ -116,6 +116,18 @@ describe("once /user-info has answered", () => {
     expect(gate().canRecordResignation).toBe(allowed);
   });
 
+  // GET /employees/{id}/qr-code: admin, Service Desk and QR Export for anyone.
+  it.each([
+    ["admin", ADMIN, true],
+    ["Service Desk", 991, true],
+    ["QR Export", 983, true],
+    ["Employee View", 989, false],
+    ["Resignation", 985, false],
+  ])("lets %s view anyone's QR code: %s", (_role, privilege, allowed) => {
+    userInfo.data = { privileges: [987, privilege] };
+    expect(gate().canViewAnyQr).toBe(allowed);
+  });
+
   it("does not make Employee View or Resignation an admin", () => {
     userInfo.data = { privileges: [987, 989, 985] };
     expect(gate().isAdmin).toBe(false);

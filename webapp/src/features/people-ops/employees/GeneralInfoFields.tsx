@@ -52,6 +52,18 @@ import {
 } from "./generalInfo";
 import type { GeneralEditorData } from "./useGeneralEditorData";
 
+// What can't be left empty — marked, as onboarding's personal details are.
+const REQUIRED = new Set<keyof GeneralDraft>([
+  "employmentTypeId",
+  "startDate",
+  "companyId",
+  "houseId",
+  "businessUnitId",
+  "teamId",
+  "careerFunctionId",
+  "designationId",
+]);
+
 // Without a max, Chrome's date box takes a six-digit year when typed.
 const LATEST_DATE = "9999-12-31";
 
@@ -150,6 +162,7 @@ export default function GeneralInfoFields({
       type="date"
       size="small"
       fullWidth
+      required={REQUIRED.has(key)}
       label={label}
       value={draft[key]}
       onChange={(e) => onPick(e.target.value)}
@@ -175,6 +188,7 @@ export default function GeneralInfoFields({
       select
       size="small"
       fullWidth
+      required={REQUIRED.has(key) && !(key === "houseId" && onboarding)}
       label={label}
       value={value > 0 ? value : ""}
       onChange={(e) =>
@@ -217,6 +231,8 @@ export default function GeneralInfoFields({
         <TextField
           size="small"
           fullWidth
+          // A joiner's account may not exist yet.
+          required={!onboarding}
           label="Work email"
           value={draft.workEmail}
           onChange={(e) => set({ workEmail: e.target.value })}
@@ -455,6 +471,7 @@ export default function GeneralInfoFields({
           renderInput={(params) => (
             <TextField
               {...params}
+              required
               label="Work location"
               error={Boolean(errors.workLocation)}
               helperText={errors.workLocation}
@@ -570,6 +587,7 @@ export default function GeneralInfoFields({
           renderInput={(params) => (
             <TextField
               {...params}
+              required
               label="Lead"
               error={Boolean(errors.managerEmail)}
               helperText={errors.managerEmail}

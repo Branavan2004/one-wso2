@@ -179,6 +179,19 @@ describe("EmployeeDetailPage", () => {
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
+  // The backend refuses Employee View a colleague's QR code; the People App
+  // offered a button that failed.
+  it("offers the QR code only to those the backend serves it to", () => {
+    show();
+    expect(screen.queryByRole("button", { name: "View QR code" })).toBeNull();
+  });
+
+  it("offers admin the QR code", () => {
+    viewer.privileges = [987, 999];
+    show();
+    expect(screen.getByRole("button", { name: "View QR code" })).toBeInTheDocument();
+  });
+
   // Collapsed, as the People App has them, and not requested until opened.
   it("asks for personal details only once they're opened", () => {
     show();

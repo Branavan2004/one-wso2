@@ -241,6 +241,15 @@ describe("PersonalInfo", () => {
       await userEvent.paste(value);
     };
 
+    // As the People App stores it, so one address is never kept in two casings.
+    it("is saved lower-case", async () => {
+      mutate.mockReset();
+      await enter(" Jane.Doe@Gmail.com ");
+      await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(mutate).toHaveBeenCalledWith({ personalEmail: "jane.doe@gmail.com" }, expect.anything());
+    });
+
     it.each(["jane@gmail.com", "jane.doe+hr@wso2.co.uk", "j_d%1@mail-server.lk"])("accepts %s", async (value) => {
       await enter(value);
 

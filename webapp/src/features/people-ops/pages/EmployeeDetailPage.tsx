@@ -179,7 +179,9 @@ export default function EmployeeDetailPage() {
               for name/avatar, which would paint the VIEWER's identity over a
               colleague's record whenever the employee fetch is still in
               flight or came back empty. */}
-          <ProfileHero employee={employee} isLoading={isLoading} />
+          {/* Employee View and Resignation can read the record but not the
+              QR code — the People App showed them a button that failed. */}
+          <ProfileHero employee={employee} isLoading={isLoading} showQr={isSelf || gate.canViewAnyQr} />
 
           {/* Not on your own record, as in the People App; cancelling is the
               same permission as editing — admin. */}
