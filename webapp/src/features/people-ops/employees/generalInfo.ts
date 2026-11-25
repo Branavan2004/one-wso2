@@ -202,20 +202,28 @@ export function addMonths(iso: string, months: number): string | null {
 }
 
 /**
- * A new employment type, and what it takes with it: the probation end date
- * unless both types carry one by type, an agreement end date the new type
- * doesn't have, and for an internship, the agreement end date six months on.
+ * A new employment type, and what it takes with it. A date the new type
+ * doesn't use goes — unless it's one the record already holds (`saved`):
+ * that's kept, and said so, because the backend can't clear an agreement end
+ * date and an admin may still want either date. The confirmation offers to
+ * clear each one it can (see keptDates). An internship always gets its
+ * agreement end date six months on.
  */
 export function setEmploymentType(
   d: GeneralDraft,
   id: number,
   nameOf: (id: number) => string | undefined,
+  /** The record's own dates: only those are kept — never one this edit made, such as an internship's. */
+  { saved }: { saved?: Pick<GeneralDraft, KeptDateField> } = {},
 ): { draft: GeneralDraft; internshipMonths: number } {
   if (id === d.employmentTypeId) return { draft: d, internshipMonths: 0 };
   const was = employmentKind(nameOf(d.employmentTypeId));
   const next = employmentKind(nameOf(id));
+  const keeps = (field: KeptDateField) => Boolean(saved && d[field] && d[field] === saved[field]);
   let draft: GeneralDraft = { ...d, employmentTypeId: id };
-  if (!hasProbationByType(next) || !hasProbationByType(was)) draft = { ...draft, probationEndDate: "" };
+  if ((!hasProbationByType(next) || !hasProbationByType(was)) && !keeps("probationEndDate")) {
+    draft = { ...draft, probationEndDate: "" };
+  }
   if (next.isInternship) {
     const end = addMonths(draft.startDate, DEFAULT_INTERNSHIP_MONTHS);
     return {
@@ -223,8 +231,64 @@ export function setEmploymentType(
       internshipMonths: DEFAULT_INTERNSHIP_MONTHS,
     };
   }
-  if (!next.hasAgreementEndDate) draft = { ...draft, agreementEndDate: "" };
+  if (!next.hasAgreementEndDate && !keeps("agreementEndDate")) draft = { ...draft, agreementEndDate: "" };
   return { draft, internshipMonths: 0 };
+}
+
+/**
+ * Whether an admin can clear a saved agreement end date — now, or on a date.
+ *
+ * Needs People App backend 1.4.2 or later. Before it, the backend checked the
+ * field against a full date, refusing "" before its own "empty clears it" code
+ * ran (types.bal, UpdateEmployeeJobInfoPayload.agreementEndDate), and a
+ * scheduled "" wasn't turned into a clear (utils.bal, toSchedulableColumns).
+ * 1.4.2 treats it as the probation end date was already treated, so this
+ * release must follow that backend's.
+ */
+export const AGREEMENT_END_CLEARABLE = true;
+
+export type KeptDateField = "probationEndDate" | "agreementEndDate";
+
+export interface KeptDate {
+  field: KeptDateField;
+  /** As the confirmation says it — "probation end date". */
+  label: string;
+  date: string;
+  /** Whether the confirmation can offer to clear it. */
+  clearable: boolean;
+}
+
+/**
+ * The saved dates an employment-type change keeps although the new type
+ * doesn't use them by type — listed in the confirmation, with the offer to
+ * clear each one the backend can clear.
+ */
+export function keptDates(
+  before: GeneralDraft,
+  after: GeneralDraft,
+  nameOf: (id: number) => string | undefined,
+): KeptDate[] {
+  if (after.employmentTypeId === before.employmentTypeId) return [];
+  const kind = employmentKind(nameOf(after.employmentTypeId));
+  const unchanged = (field: KeptDateField) => Boolean(after[field]) && after[field] === before[field];
+  const kept: KeptDate[] = [];
+  if (!hasProbationByType(kind) && unchanged("probationEndDate")) {
+    kept.push({ field: "probationEndDate", label: "probation end date", date: after.probationEndDate, clearable: true });
+  }
+  if (!kind.hasAgreementEndDate && unchanged("agreementEndDate")) {
+    kept.push({
+      field: "agreementEndDate",
+      label: "agreement end date",
+      date: after.agreementEndDate,
+      clearable: AGREEMENT_END_CLEARABLE,
+    });
+  }
+  return kept;
+}
+
+/** The changes, with the kept dates the admin chose to clear cleared. */
+export function withClears(changes: JobInfoChanges, clears: KeptDateField[]): JobInfoChanges {
+  return clears.reduce<JobInfoChanges>((acc, field) => ({ ...acc, [field]: "" }), changes);
 }
 
 /**
@@ -420,6 +484,10 @@ export function generalProblems(before: GeneralDraft, after: GeneralDraft, ctx: 
   }
   if (!(after.careerFunctionId > 0)) p.careerFunctionId = "Career function is required";
   if (!(after.designationId > 0)) p.designationId = "Designation is required";
+  // The backend can't clear one yet (see AGREEMENT_END_CLEARABLE).
+  if (!AGREEMENT_END_CLEARABLE && before.agreementEndDate && !after.agreementEndDate) {
+    p.agreementEndDate = "An agreement end date can't be removed, only changed";
+  }
   if (after.secondaryJobTitle.trim().length > 20) {
     p.secondaryJobTitle = "Secondary job title must be at most 20 characters";
   }
@@ -587,23 +655,29 @@ const SCHEDULABLE_COLUMNS: Partial<Record<keyof JobInfoChanges, string>> = {
   additionalManagerEmails: "additional_manager_emails",
 };
 
+// The clears a scheduled change can carry: the backend turns these "" into
+// NULL when it stores one. Any other scheduled "" is stored as it is.
+const SCHEDULABLE_CLEARS = new Set<keyof JobInfoChanges>([
+  "probationEndDate",
+  ...(AGREEMENT_END_CLEARABLE ? (["agreementEndDate"] as const) : []),
+]);
+
+const schedulableField = (key: keyof JobInfoChanges, value: unknown) =>
+  key in SCHEDULABLE_COLUMNS && (value !== "" || SCHEDULABLE_CLEARS.has(key));
+
 /**
  * Whether the backend can hold these changes for a later date: every field on
- * its list, and none of them a clear — a scheduled "" is stored as it is,
- * not as nothing, except for the probation end date, which it handles.
+ * its list, and no clear it can't turn into one (SCHEDULABLE_CLEARS).
  */
 export function canSchedule(changes: JobInfoChanges): boolean {
   const keys = Object.keys(changes) as (keyof JobInfoChanges)[];
-  return (
-    keys.length > 0 &&
-    keys.every((key) => key in SCHEDULABLE_COLUMNS && (changes[key] !== "" || key === "probationEndDate"))
-  );
+  return keys.length > 0 && keys.every((key) => schedulableField(key, changes[key]));
 }
 
 /** The changes that keep an edit from being scheduled, by label. */
 export function unschedulable(changes: JobInfoChanges): string[] {
   return (Object.keys(changes) as (keyof JobInfoChanges)[])
-    .filter((key) => !(key in SCHEDULABLE_COLUMNS) || (changes[key] === "" && key !== "probationEndDate"))
+    .filter((key) => !schedulableField(key, changes[key]))
     .map((key) => FIELD_LABELS[key]);
 }
 

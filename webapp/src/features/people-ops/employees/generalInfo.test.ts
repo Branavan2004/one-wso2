@@ -26,7 +26,9 @@ import {
   generalChangeRows,
   generalChanges,
   generalProblems,
+  keptDates,
   scheduleConflicts,
+  withClears,
   setBusinessUnit,
   setCompany,
   setEmploymentType,
@@ -152,6 +154,40 @@ describe("employment types", () => {
     const { draft, internshipMonths } = setEmploymentType(d, 3, nameOf);
     expect(internshipMonths).toBe(6);
     expect(draft.agreementEndDate).toBe("2021-09-07");
+  });
+
+  // On a saved record the dates stay; the confirmation offers to clear them.
+  it("keeps both dates on a saved record, and lists them as kept", () => {
+    const { draft } = setEmploymentType(d, 5, nameOf, { saved: d });
+    expect(draft).toMatchObject({ probationEndDate: "2021-09-07", agreementEndDate: "2027-01-01" });
+    expect(keptDates(d, draft, nameOf)).toEqual([
+      { field: "probationEndDate", label: "probation end date", date: "2021-09-07", clearable: true },
+      // Needs People App backend 1.4.2.
+      { field: "agreementEndDate", label: "agreement end date", date: "2027-01-01", clearable: true },
+    ]);
+    expect(withClears({ employmentTypeId: 5 }, ["probationEndDate"])).toEqual({ employmentTypeId: 5, probationEndDate: "" });
+  });
+
+  it("lists nothing as kept when the type didn't change, or the new type uses the date", () => {
+    expect(keptDates(d, d, nameOf)).toEqual([]);
+    const { draft } = setEmploymentType(d, 2, nameOf, { saved: d });
+    expect(keptDates(d, draft, nameOf).map((k) => k.field)).toEqual(["agreementEndDate"]);
+  });
+
+  // An internship's date is this edit's, not the record's: back to Permanent drops it.
+  it("keeps only the record's own dates, not one this edit made", () => {
+    const permanent = draftFromEmployee(record());
+    const intern = setEmploymentType(permanent, 3, nameOf, { saved: permanent }).draft;
+    expect(intern.agreementEndDate).toBe("2021-09-07");
+    const back = setEmploymentType(intern, 1, nameOf, { saved: permanent }).draft;
+    expect(back.agreementEndDate).toBe("");
+    expect(generalChanges(permanent, back)).toEqual({});
+  });
+
+  // People App backend 1.4.2 clears one on "".
+  it("lets an agreement end date be emptied, which clears it", () => {
+    expect(generalProblems(d, { ...d, agreementEndDate: "" }).agreementEndDate).toBeUndefined();
+    expect(generalChanges(d, { ...d, agreementEndDate: "" })).toEqual({ agreementEndDate: "" });
   });
 
   it("adds months to a date, held to the end of a shorter month", () => {
@@ -299,9 +335,14 @@ describe("scheduling", () => {
   });
 
   // A scheduled "" would be stored as "", not cleared.
-  it("isn't offered for a clear", () => {
+  it("isn't offered for a clear the backend can't schedule", () => {
     expect(canSchedule({ epf: "" })).toBe(false);
-    expect(canSchedule({ agreementEndDate: "" })).toBe(false);
+  });
+
+  // The backend turns these into NULL (agreement end date: People App backend 1.4.2).
+  it("is offered for a cleared probation or agreement end date", () => {
+    expect(canSchedule({ probationEndDate: "" })).toBe(true);
+    expect(canSchedule({ agreementEndDate: "" })).toBe(true);
   });
 
   it("names the fields that already have a change queued", () => {

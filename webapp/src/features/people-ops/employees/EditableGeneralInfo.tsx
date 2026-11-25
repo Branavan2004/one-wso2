@@ -20,7 +20,7 @@
 // are admin's), never on their own record.
 
 import { useMemo, useState } from "react";
-import { Alert, Box, Button, Card, Stack, Typography } from "@wso2/oxygen-ui";
+import { Alert, Box, Button, Card, Checkbox, FormControlLabel, Stack, Typography } from "@wso2/oxygen-ui";
 import type { Employee } from "@features/my/api/types";
 import GeneralInfo from "@features/my/components/GeneralInfo";
 import EditToggle from "@features/my/components/EditToggle";
@@ -48,10 +48,13 @@ import {
   generalChanges,
   generalProblems,
   isBecomingLeaver,
+  keptDates,
   scheduleConflicts,
   unschedulable,
+  withClears,
   type GeneralDraft,
   type GeneralProblems,
+  type KeptDateField,
 } from "./generalInfo";
 
 export default function EditableGeneralInfo({
@@ -104,6 +107,7 @@ function Editor({
   const [failure, setFailure] = useState<string | null>(null);
   const [discardAsk, setDiscardAsk] = useState<ConfirmationContent | null>(null);
   const [checkingEpf, setCheckingEpf] = useState(false);
+  const [clears, setClears] = useState<KeptDateField[]>([]);
 
   const data = useGeneralEditorData(employee, draft, lookupEmail, editing);
   const pending = useScheduledChanges(employeeId, editing);
@@ -125,8 +129,15 @@ function Editor({
     !data.priorEmployments.some((r) => r.id === draft.continuousServiceRecord);
   const current = staleLink ? { ...draft, continuousServiceRecord: null } : draft;
 
-  const changes = generalChanges(before, current);
-  const isDirty = Object.keys(changes).length > 0;
+  const edits = generalChanges(before, current);
+  const isDirty = Object.keys(edits).length > 0;
+  // Saved dates a type change kept although the new type doesn't use them;
+  // the confirmation offers to clear each one the backend can clear.
+  const kept = keptDates(before, current, data.nameOfEmploymentType);
+  const changes = withClears(
+    edits,
+    clears.filter((field) => kept.some((k) => k.field === field && k.clearable)),
+  );
   const problems = generalProblems(before, current, data.context);
   const shown: GeneralProblems = tried
     ? problems
@@ -156,6 +167,7 @@ function Editor({
     setTried(true);
     if (Object.keys(problems).length > 0) return;
     setSchedule(APPLY_NOW);
+    setClears([]);
     setConfirming(true);
   };
 
@@ -255,6 +267,40 @@ function Editor({
         onConfirm={() => void confirm()}
         onClose={() => setConfirming(false)}
       >
+        {kept.length > 0 && (
+          <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: "divider" }}>
+            <Typography
+              sx={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "text.secondary" }}
+            >
+              Kept on the record
+            </Typography>
+            {kept.map((k) =>
+              k.clearable ? (
+                <FormControlLabel
+                  key={k.field}
+                  sx={{ display: "flex" }}
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={clears.includes(k.field)}
+                      disabled={saving}
+                      onChange={(e) =>
+                        setClears((c) => (e.target.checked ? [...c, k.field] : c.filter((f) => f !== k.field)))
+                      }
+                    />
+                  }
+                  label={
+                    <Typography sx={{ fontSize: 14 }}>{`Clear the ${k.label} (${formatProfileDate(k.date)})`}</Typography>
+                  }
+                />
+              ) : (
+                <Typography key={k.field} sx={{ fontSize: 13.5, mt: 0.75 }}>
+                  {`The ${k.label} (${formatProfileDate(k.date)}) stays on the record.`}
+                </Typography>
+              ),
+            )}
+          </Box>
+        )}
         {schedulable ? (
           <ScheduleChoice
             value={schedule}

@@ -22,6 +22,10 @@ import { DASH, display, formatProfileDate, fullName, serviceLength } from "../ap
 import { employeeStatusMeta } from "../my-team/util/employeeStatus";
 import FieldGrid, { type FieldDef } from "./FieldGrid";
 import { withFieldHistory, type FieldHistoryRenderer } from "./fieldHistory";
+import { employmentKind } from "@features/people-ops/employees/generalInfo";
+
+/** An agreement end date the employee's current type doesn't use — kept from an earlier one. */
+const AGREEMENT_FROM_EARLIER_CONTRACT = "Agreement end date (earlier contract)";
 
 // The audit column(s) behind each field that has a history icon on someone
 // else's record — the People App's set. Name, Job band, Continuous service
@@ -47,6 +51,7 @@ const AUDIT_FIELDS: Record<string, string | readonly string[]> = {
   "Start date": "start_date",
   "Probation end date": "probation_end_date",
   "Agreement end date": "agreement_end_date",
+  [AGREEMENT_FROM_EARLIER_CONTRACT]: "agreement_end_date",
   Lead: "manager_email",
   "Additional leads": "additional_manager",
 };
@@ -140,8 +145,12 @@ export default function GeneralInfo({
       label: "Probation end date",
       value: formatProfileDate(employee.probationEndDate),
     }),
+    // Kept from an earlier contract when the type changed: labelled so, so a
+    // Permanent employee isn't read as being on a contract.
     ...optional(Boolean(employee.agreementEndDate), {
-      label: "Agreement end date",
+      label: employmentKind(employee.employmentType).hasAgreementEndDate
+        ? "Agreement end date"
+        : AGREEMENT_FROM_EARLIER_CONTRACT,
       value: formatProfileDate(employee.agreementEndDate),
     }),
 

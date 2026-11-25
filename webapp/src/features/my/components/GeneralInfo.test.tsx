@@ -138,9 +138,17 @@ describe("GeneralInfo", () => {
   });
 
   it("shows the agreement end date for someone on a contract", () => {
-    renderInfo(employee({ agreementEndDate: "2027-03-31" }));
+    renderInfo(employee({ employmentType: "Consultancy", agreementEndDate: "2027-03-31" }));
 
     expect(screen.getByText("Agreement end date")).toBeInTheDocument();
+    expect(screen.getByText("31 Mar 2027")).toBeInTheDocument();
+  });
+
+  // Kept when the type changed: a Permanent employee isn't on a contract.
+  it("labels one kept from an earlier contract", () => {
+    renderInfo(employee({ employmentType: "Permanent", agreementEndDate: "2027-03-31" }));
+
+    expect(screen.getByText("Agreement end date (earlier contract)")).toBeInTheDocument();
     expect(screen.getByText("31 Mar 2027")).toBeInTheDocument();
   });
 

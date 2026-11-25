@@ -57,7 +57,10 @@ vi.mock("../api/useEditorLists", async (importOriginal) => ({
   useEditorLists: () => ({
     companies: [{ id: 10, name: "WSO2 - Sri Lanka", allowedLocations: [{ location: "Sri Lanka", probationPeriod: 6 }] }],
     designations: [{ id: 90, designation: "Software Engineer", jobBand: 7 }],
-    employmentTypes: [{ id: 1, name: "Permanent", isActive: true }],
+    employmentTypes: [
+      { id: 1, name: "Permanent", isActive: true },
+      { id: 5, name: "Part Time", isActive: true },
+    ],
     houses: [{ id: 30, name: "Phoenix" }],
     leadershipGroups: [
       { id: 1, name: "Leadership Group", isActive: true },
@@ -131,6 +134,13 @@ const record = (overrides: Partial<Employee> = {}): Employee =>
     resignationReason: null,
     ...overrides,
   }) as Employee;
+
+const showRecord = (overrides: Partial<Employee>) =>
+  render(
+    <NotificationsProvider>
+      <EditableGeneralInfo employee={record(overrides)} employeeId="LK100003" canEdit />
+    </NotificationsProvider>,
+  );
 
 const show = (canEdit = true) =>
   render(
@@ -250,6 +260,54 @@ describe("EditableGeneralInfo", () => {
     expect(network.jobInfo).not.toHaveBeenCalled();
     await dialogGone();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+  });
+
+  // A type change keeps the record's dates, says so, and lets the admin clear
+  // the probation end date when saving.
+  describe("a new employment type", () => {
+    it("keeps the probation end date, and clears it only when asked", async () => {
+      showRecord({});
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      await pick("Employment type", "Part Time");
+      expect(screen.getByLabelText(/Probation end date/)).toHaveValue("2021-09-07");
+      expect(screen.getByText("Kept from the earlier contract")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+      const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+      expect(within(dialog).getByText("Kept on the record")).toBeInTheDocument();
+      await user.click(within(dialog).getByRole("checkbox", { name: "Clear the probation end date (7 Sep 2021)" }));
+      expect(within(dialog).getByText("Probation end date")).toBeInTheDocument();
+      await user.click(within(dialog).getByRole("button", { name: "Update" }));
+      expect(network.jobInfo).toHaveBeenCalledWith({ employmentTypeId: 5, probationEndDate: "" });
+    });
+
+    it("leaves it on the record when not asked to clear it", async () => {
+      showRecord({});
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      await pick("Employment type", "Part Time");
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Update" }));
+      expect(network.jobInfo).toHaveBeenCalledWith({ employmentTypeId: 5 });
+    });
+
+    // As the probation end date: shown, kept, and cleared only when asked.
+    it("shows a kept agreement end date, and clears it only when asked", async () => {
+      showRecord({ agreementEndDate: "2027-01-01" });
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.getByDisplayValue("1 Jan 2027")).toBeInTheDocument();
+      await pick("Employment type", "Part Time");
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+      const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+      await user.click(within(dialog).getByRole("checkbox", { name: "Clear the agreement end date (1 Jan 2027)" }));
+      expect(within(dialog).getByText("Agreement end date")).toBeInTheDocument();
+      // A cleared date can wait for a later date too.
+      expect(within(dialog).getByRole("radio", { name: "Apply on a date" })).toBeInTheDocument();
+      await user.click(within(dialog).getByRole("button", { name: "Update" }));
+      expect(network.jobInfo).toHaveBeenCalledWith({ employmentTypeId: 5, agreementEndDate: "" });
+    });
   });
 
   it("asks when and why someone is leaving when their status moves to Marked leaver", async () => {

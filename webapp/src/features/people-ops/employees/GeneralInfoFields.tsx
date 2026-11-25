@@ -153,10 +153,21 @@ export default function GeneralInfoFields({
     />
   );
 
+  // A saved date an employment-type change kept although the new type doesn't
+  // use it by type — said, so it's not mistaken for one that belongs.
+  const keptHint = (key: "probationEndDate" | "agreementEndDate") =>
+    !onboarding &&
+    draft.employmentTypeId !== before.employmentTypeId &&
+    draft[key] &&
+    draft[key] === before[key]
+      ? "Kept from the earlier contract"
+      : undefined;
+
   const date = (
     key: "startDate" | "probationEndDate" | "agreementEndDate",
     label: string,
     onPick: (value: string) => void = (value) => set({ [key]: value }),
+    hint?: string,
   ) => (
     <TextField
       type="date"
@@ -167,7 +178,7 @@ export default function GeneralInfoFields({
       value={draft[key]}
       onChange={(e) => onPick(e.target.value)}
       error={Boolean(errors[key])}
-      helperText={errors[key]}
+      helperText={errors[key] ?? hint}
       disabled={disabled}
       slotProps={{
         inputLabel: { shrink: true },
@@ -274,14 +285,19 @@ export default function GeneralInfoFields({
           options.employmentTypes,
           draft.employmentTypeId,
           (id) => {
+            // A saved record keeps its dates; a joiner's drop what the type
+            // doesn't use.
             const { draft: next, internshipMonths } = setEmploymentType(
               draft,
               id,
               data.nameOfEmploymentType,
+              onboarding ? {} : { saved: before },
             );
             const nextKind = employmentKind(data.nameOfEmploymentType(id));
+            // A kept probation end date stays in sight, under "Probation".
             const keepsAdded =
-              probation.added && Boolean(next.probationEndDate);
+              (probation.added || !onboarding) &&
+              Boolean(next.probationEndDate);
             onProbationChange({ added: keepsAdded, internshipMonths });
             onChange(
               withProbation(next, hasProbationByType(nextKind) || keepsAdded),
@@ -362,6 +378,19 @@ export default function GeneralInfoFields({
         )}
         {kind.hasAgreementEndDate &&
           date("agreementEndDate", "Agreement end date")}
+        {/* Kept on the record although this type doesn't use one: shown, not
+            edited. It's cleared, if wanted, in the confirmation — as a kept
+            probation end date is. */}
+        {!kind.hasAgreementEndDate && !onboarding && draft.agreementEndDate && (
+          <TextField
+            size="small"
+            fullWidth
+            label="Agreement end date"
+            value={formatProfileDate(draft.agreementEndDate)}
+            helperText="Kept from the earlier contract — this employment type doesn't use one. You can clear it when you save."
+            slotProps={{ htmlInput: { readOnly: true }, inputLabel: { shrink: true } }}
+          />
+        )}
         {/* Other types carry a probation end date only once one is added. */}
         {!hasProbationByType(kind) && draft.employmentTypeId > 0 && (
           <>
@@ -384,7 +413,13 @@ export default function GeneralInfoFields({
               }
               label={<Typography sx={{ fontSize: 13.5 }}>Probation</Typography>}
             />
-            {probation.added && date("probationEndDate", "Probation end date")}
+            {probation.added &&
+              date(
+                "probationEndDate",
+                "Probation end date",
+                undefined,
+                keptHint("probationEndDate"),
+              )}
           </>
         )}
         {/* An earlier employment under this address that has ended or is ending
