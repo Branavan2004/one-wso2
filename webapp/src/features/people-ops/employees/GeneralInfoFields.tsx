@@ -122,6 +122,16 @@ export default function GeneralInfoFields({
   // when it's empty; one already there is left alone.
   const withProbation = (next: GeneralDraft, applies = probationApplies) =>
     applies ? fillProbation(next, data.probationMonthsAt(next.companyId, next.workLocation)) : next;
+  // An internship's agreement end date follows its start date and length,
+  // once a length is chosen — the People App recomputed it on either change,
+  // so picking Internship before the start date no longer leaves it empty.
+  const withInternshipEnd = (
+    next: GeneralDraft,
+    months = probation.internshipMonths,
+  ) =>
+    kind.isInternship && months > 0
+      ? { ...next, agreementEndDate: addMonths(next.startDate, months) ?? "" }
+      : next;
 
   const linked = data.priorEmployments.find(
     (r) => r.id === draft.continuousServiceRecord,
@@ -305,7 +315,9 @@ export default function GeneralInfoFields({
           },
         )}
         {date("startDate", "Start date", (value) =>
-          onChange(withProbation({ ...draft, startDate: value })),
+          onChange(
+            withInternshipEnd(withProbation({ ...draft, startDate: value })),
+          ),
         )}
         {/* A fixed-term contract's ID is assigned by hand; shown, not edited. */}
         {kind.isFixedTerm && onboarding && (
@@ -359,8 +371,7 @@ export default function GeneralInfoFields({
             onChange={(e) => {
               const months = Number(e.target.value);
               onProbationChange({ ...probation, internshipMonths: months });
-              const end = addMonths(draft.startDate, months);
-              if (end) set({ agreementEndDate: end });
+              onChange(withInternshipEnd(draft, months));
             }}
             helperText={
               probation.internshipMonths
@@ -376,8 +387,34 @@ export default function GeneralInfoFields({
             ))}
           </TextField>
         )}
+        {/* An internship with a length chosen: worked out from the start
+            date, so shown rather than typed — as the People App has it. */}
         {kind.hasAgreementEndDate &&
-          date("agreementEndDate", "Agreement end date")}
+          (kind.isInternship && probation.internshipMonths > 0 ? (
+            <TextField
+              size="small"
+              fullWidth
+              label="Agreement end date"
+              value={
+                draft.agreementEndDate
+                  ? formatProfileDate(draft.agreementEndDate)
+                  : ""
+              }
+              error={Boolean(errors.agreementEndDate)}
+              helperText={
+                errors.agreementEndDate ??
+                (draft.startDate
+                  ? `Start date + ${probation.internshipMonths} months`
+                  : "Pick a start date to work it out")
+              }
+              slotProps={{
+                htmlInput: { readOnly: true },
+                inputLabel: { shrink: true },
+              }}
+            />
+          ) : (
+            date("agreementEndDate", "Agreement end date")
+          ))}
         {/* Kept on the record although this type doesn't use one: shown, not
             edited. It's cleared, if wanted, in the confirmation — as a kept
             probation end date is. */}

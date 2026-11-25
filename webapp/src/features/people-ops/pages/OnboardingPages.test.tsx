@@ -57,7 +57,10 @@ vi.mock("../api/useEditorLists", async (importOriginal) => ({
   useEditorLists: () => ({
     companies: [{ id: 10, name: "WSO2 - Sri Lanka", allowedLocations: [{ location: "Sri Lanka", probationPeriod: 6 }] }],
     designations: [{ id: 90, designation: "Software Engineer", jobBand: 7 }],
-    employmentTypes: [{ id: 1, name: "Permanent", isActive: true }],
+    employmentTypes: [
+      { id: 1, name: "Permanent", isActive: true },
+      { id: 3, name: "Internship", isActive: true },
+    ],
     houses: [],
     leadershipGroups: [],
     isLoading: false,
@@ -168,6 +171,26 @@ describe("Single onboarding", () => {
     expect(await screen.findByText("Employee created successfully!")).toBeInTheDocument();
     // A whole wizard's worth of clicks: more than the default 5 seconds on a busy machine.
   }, 20_000);
+
+  // Internship is usually picked before the start date; the date used to stay empty.
+  it("works an intern's agreement end date out from the start date and length", async () => {
+    show(<SingleOnboardingPage />);
+    await fillPersonal();
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await pick("Employment type", "Internship");
+    const agreement = () => screen.getByRole("textbox", { name: "Agreement end date" });
+    expect(agreement()).toHaveValue("");
+    expect(screen.getByText("Pick a start date to work it out")).toBeInTheDocument();
+
+    setDate(/Start date/, "2026-12-01");
+    expect(agreement()).toHaveValue("1 Jun 2027");
+    expect(screen.getByText("Start date + 6 months")).toBeInTheDocument();
+
+    await pick("Internship duration", "3 months");
+    expect(agreement()).toHaveValue("1 Mar 2027");
+    setDate(/Start date/, "2027-01-15");
+    expect(agreement()).toHaveValue("15 Apr 2027");
+  });
 
   it("recognises a returning employee and fills in their former work email", async () => {
     net.returning = {
