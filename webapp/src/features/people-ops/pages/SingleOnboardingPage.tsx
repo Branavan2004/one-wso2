@@ -22,7 +22,7 @@
 // recognised — and their former work email filled in — and someone employed
 // now isn't onboarded twice.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Box, Button, Card, Step, StepLabel, Stepper } from "@wso2/oxygen-ui";
 import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
 import { describeError } from "@api/errors";
@@ -50,6 +50,9 @@ import {
 
 const STEPS = ["Personal info", "Job info", "Review"];
 
+/** Whether an EPF is taken, for the EPF asked about; null when the check failed. */
+type EpfCheck = { epf: string; taken: boolean | null };
+
 // No record yet: the job lists have no current values to keep offering.
 const NO_RECORD = { employeeId: "" } as Employee;
 
@@ -73,7 +76,12 @@ function Wizard() {
   const [lookupEmail, setLookupEmail] = useState("");
   const [tried, setTried] = useState<boolean[]>([false, false]);
   // The EPF check's answer, for the EPF it was asked about; null when it failed.
-  const [epfCheck, setEpfCheck] = useState<{ epf: string; taken: boolean | null } | null>(null);
+  const [epfCheck, setEpfCheck] = useState<EpfCheck | null>(null);
+  // Next is waiting on the EPF check.
+  const [checkingEpf, setCheckingEpf] = useState(false);
+  // The check in flight, so leaving the field and clicking Next — one click
+  // does both — share one request.
+  const epfRequest = useRef<{ epf: string; answer: Promise<boolean | null> } | null>(null);
   const [confirm, setConfirm] = useState<ConfirmationContent | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -105,12 +113,17 @@ function Wizard() {
   const epf = current.epf.trim();
   const checked = epfCheck && epfCheck.epf === epf ? epfCheck : null;
   const personalErrors = personalProblems(personal);
-  const jobErrors = jobProblems(current, {
-    ...data.context,
-    nameOfEmploymentType: data.nameOfEmploymentType,
-    epfTaken: checked?.taken ?? undefined,
-  });
-  if (!jobErrors.epf && checked && checked.taken === null) jobErrors.epf = "Failed to validate EPF";
+  // The job step's problems given an answer from the EPF check (or none yet).
+  const jobErrorsWith = (answer: EpfCheck | null) => {
+    const errors = jobProblems(current, {
+      ...data.context,
+      nameOfEmploymentType: data.nameOfEmploymentType,
+      epfTaken: answer?.taken ?? undefined,
+    });
+    if (!errors.epf && answer && answer.taken === null) errors.epf = "Failed to validate EPF";
+    return errors;
+  };
+  const jobErrors = jobErrorsWith(checked);
   const notice = identityNotice(
     returning.data,
     current.workEmail.trim(),
@@ -120,18 +133,44 @@ function Wizard() {
   const blocked = notice?.severity === "error";
   const problems = [personalErrors, jobErrors];
 
-  const onEpfSettled = async (value: string) => {
-    if (!value) return setEpfCheck(null);
-    try {
-      setEpfCheck({ epf: value, taken: await epfTaken(value) });
-    } catch {
-      setEpfCheck({ epf: value, taken: null });
-    }
+  // Whether an EPF is taken, null when the check failed. A check already in
+  // flight for the same EPF is shared; once it's answered, the next ask is new,
+  // so a failed one can be tried again.
+  const askEpf = (value: string): Promise<boolean | null> => {
+    const inFlight = epfRequest.current;
+    if (inFlight && inFlight.epf === value) return inFlight.answer;
+    const answer: Promise<boolean | null> = epfTaken(value)
+      .then(
+        (taken) => taken,
+        () => null,
+      )
+      .finally(() => {
+        if (epfRequest.current?.answer === answer) epfRequest.current = null;
+      });
+    epfRequest.current = { epf: value, answer };
+    return answer;
   };
 
-  const next = () => {
+  const onEpfSettled = async (value: string) => {
+    if (!value) return setEpfCheck(null);
+    setEpfCheck({ epf: value, taken: await askEpf(value) });
+  };
+
+  const next = async () => {
     setTried((t) => t.map((v, i) => (i === step ? true : v)));
-    if (Object.keys(problems[step]).length > 0 || (step === 1 && blocked)) return;
+    // Next waits for the EPF check, as the People App's did: clicked straight
+    // after typing one, it would otherwise move on before the answer came,
+    // and a taken EPF would only be refused at Create. One not yet answered
+    // for, or whose check failed, is asked about now.
+    let answer = checked;
+    if (step === 1 && epf && !jobErrorsWith(null).epf && (answer?.taken ?? null) === null) {
+      setCheckingEpf(true);
+      answer = { epf, taken: await askEpf(epf) };
+      setCheckingEpf(false);
+      setEpfCheck(answer);
+    }
+    const stepProblems = step === 1 ? jobErrorsWith(answer) : problems[step];
+    if (Object.keys(stepProblems).length > 0 || (step === 1 && blocked)) return;
     setStep((s) => s + 1);
   };
 
@@ -218,7 +257,8 @@ function Wizard() {
             errors={tried[1] ? jobErrors : jobErrors.epf ? { epf: jobErrors.epf } : {}}
             data={data}
             becomingLeaver={false}
-            disabled={create.isPending}
+            // Held while Next waits on the EPF check, so what moves on is what was checked.
+            disabled={create.isPending || checkingEpf}
             onboarding={{
               employeeId: job.employeeId,
               onEmployeeIdChange: (employeeId) => setJob((j) => ({ ...j, employeeId })),
@@ -234,12 +274,16 @@ function Wizard() {
       )}
 
       <Box sx={{ display: "flex", justifyContent: "space-between", mt: 2.5 }}>
-        <Button variant="outlined" onClick={() => setStep((s) => s - 1)} disabled={step === 0 || create.isPending}>
+        <Button
+          variant="outlined"
+          onClick={() => setStep((s) => s - 1)}
+          disabled={step === 0 || create.isPending || checkingEpf}
+        >
           Back
         </Button>
         {step < 2 ? (
-          <Button variant="contained" onClick={next}>
-            Next
+          <Button variant="contained" onClick={() => void next()} disabled={checkingEpf}>
+            {checkingEpf ? "Checking EPF…" : "Next"}
           </Button>
         ) : (
           <Button

@@ -17,7 +17,7 @@
 // Onboarding, single and bulk, as the People App has it. The rules and lists
 // are the real ones; only the network is faked.
 
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -115,6 +115,21 @@ async function fillPersonal() {
   type(/Nationality/, "Sri Lankan");
 }
 
+// Everything the job step needs, so only what a test adds can hold Next back.
+async function fillJob(user: ReturnType<typeof userEvent.setup>) {
+  await pick("Employment type", "Permanent");
+  setDate(/Start date/, "2026-12-01");
+  await pick("Company", "WSO2 - Sri Lanka");
+  await user.click(screen.getByRole("combobox", { name: "Work location" }));
+  await user.click(screen.getByRole("option", { name: "Sri Lanka" }));
+  await pick("Business unit", "Engineering");
+  await pick("Team", "Platform");
+  await pick("Career function", "Software");
+  await pick("Designation", "Software Engineer (JB 7)");
+  await user.click(screen.getByRole("combobox", { name: "Lead" }));
+  await user.click(screen.getByRole("option", { name: "lead@wso2.com" }));
+}
+
 beforeEach(() => {
   net.returning = { latestEmployment: null, isCurrentEmployee: false, formerWorkEmail: null };
   net.returningFails = false;
@@ -144,17 +159,7 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     await fillPersonal();
     await user.click(screen.getByRole("button", { name: "Next" }));
 
-    await pick("Employment type", "Permanent");
-    setDate(/Start date/, "2026-12-01");
-    await pick("Company", "WSO2 - Sri Lanka");
-    await user.click(screen.getByRole("combobox", { name: "Work location" }));
-    await user.click(screen.getByRole("option", { name: "Sri Lanka" }));
-    await pick("Business unit", "Engineering");
-    await pick("Team", "Platform");
-    await pick("Career function", "Software");
-    await pick("Designation", "Software Engineer (JB 7)");
-    await user.click(screen.getByRole("combobox", { name: "Lead" }));
-    await user.click(screen.getByRole("option", { name: "lead@wso2.com" }));
+    await fillJob(user);
     // Six months' probation at this location, from the start date.
     expect(screen.getByLabelText(/Probation end date/)).toHaveValue("2027-06-01");
     await user.click(screen.getByRole("button", { name: "Next" }));
@@ -250,6 +255,57 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     fireEvent.blur(epf);
     expect(await screen.findByText("EPF already exists")).toBeInTheDocument();
     expect(net.epfTaken).toHaveBeenCalledWith("E-1");
+  });
+
+  describe("Next waits for the EPF check", () => {
+    const toJobStep = async (user: ReturnType<typeof userEvent.setup>) => {
+      show(<SingleOnboardingPage />);
+      await fillPersonal();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await fillJob(user);
+    };
+
+    it("stays on the step when Next is clicked straight after typing a taken EPF", async () => {
+      let answer!: (taken: boolean) => void;
+      net.epfTaken.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve)));
+      const user = userEvent.setup();
+      await toJobStep(user);
+      await user.type(screen.getByRole("textbox", { name: "EPF" }), "E-1");
+      // Leaving the field and Next are one click, and share one check.
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(screen.getByRole("button", { name: "Checking EPF…" })).toBeDisabled();
+
+      await act(async () => answer(true));
+      expect(screen.getByText("EPF already exists")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+      expect(net.epfTaken).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays when the check fails, and asks again on the next Next", async () => {
+      net.epfTaken.mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce(false);
+      const user = userEvent.setup();
+      await toJobStep(user);
+      await user.type(screen.getByRole("textbox", { name: "EPF" }), "E-1");
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(await screen.findByText("Failed to validate EPF")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(await screen.findByRole("button", { name: "Create employee" })).toBeInTheDocument();
+      expect(net.epfTaken).toHaveBeenCalledTimes(2);
+    });
+
+    it("doesn't ask again about an EPF already checked", async () => {
+      const user = userEvent.setup();
+      await toJobStep(user);
+      await user.type(screen.getByRole("textbox", { name: "EPF" }), "E-1");
+      await user.tab();
+      await waitFor(() => expect(net.epfTaken).toHaveBeenCalledTimes(1));
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(await screen.findByRole("button", { name: "Create employee" })).toBeInTheDocument();
+      expect(net.epfTaken).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
