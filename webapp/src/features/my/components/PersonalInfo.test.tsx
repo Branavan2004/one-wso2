@@ -23,8 +23,10 @@ import type { EmployeePersonalInfo } from "../api/types";
 
 // One spy for every render, so a test can see whether a save was sent.
 const mutate = vi.hoisted(() => vi.fn());
+// Whether a save is in flight; a test sets it and re-renders.
+const saving = vi.hoisted(() => ({ pending: false }));
 vi.mock("../api/useUpdatePersonalInfo", () => ({
-  useUpdatePersonalInfo: () => ({ mutate, isPending: false }),
+  useUpdatePersonalInfo: () => ({ mutate, isPending: saving.pending }),
 }));
 
 const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
@@ -303,6 +305,37 @@ describe("PersonalInfo", () => {
   describe("saving", () => {
     beforeEach(() => {
       mutate.mockClear();
+      saving.pending = false;
+    });
+
+    // As in the People App: anything typed during the save wouldn't be sent,
+    // and would vanish when the card closes.
+    it("locks every field while the save is in flight", async () => {
+      const adminCard = () => (
+        <NotificationsProvider>
+          <PersonalInfo personalInfo={info("Colombo")} employeeId="E1" canEditIdentity />
+        </NotificationsProvider>
+      );
+      const { rerender } = render(adminCard());
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.getByRole("textbox", { name: "City" })).toBeEnabled();
+
+      saving.pending = true;
+      rerender(adminCard());
+      for (const name of ["City", "Personal email", "Address line 1", "First name", "NIC/Passport"]) {
+        expect(screen.getByRole("textbox", { name })).toBeDisabled();
+      }
+      expect(screen.getByLabelText("Date of birth")).toBeDisabled();
+      // The pick lists: a disabled MUI select marks its visible box.
+      for (const name of ["Title", "Gender", "Country"]) {
+        expect(screen.getByRole("combobox", { name })).toHaveAttribute("aria-disabled", "true");
+      }
+      expect(screen.getByRole("button", { name: "Discard changes" })).toBeDisabled();
+
+      // A failed save hands the fields back.
+      saving.pending = false;
+      rerender(adminCard());
+      expect(screen.getByRole("textbox", { name: "City" })).toBeEnabled();
     });
 
     const editCity = async (city: string) => {

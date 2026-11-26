@@ -254,6 +254,9 @@ export default function EmergencyContacts({
             onRemove={() => setForm((f) => f.filter((x) => x._id !== c._id))}
             canRemove={form.length > 1}
             last={idx === visible.length - 1}
+            // Locked while saving, as in the People App: a change made now
+            // wouldn't be sent, and would vanish when the card closes.
+            disabled={mutation.isPending}
           />
         ))
       ) : (
@@ -268,7 +271,7 @@ export default function EmergencyContacts({
             variant="outlined"
             size="small"
             onClick={addContact}
-            disabled={atMax}
+            disabled={atMax || mutation.isPending}
             startIcon={<PlusIcon />}
             sx={{
               fontSize: 12,
@@ -404,6 +407,7 @@ function EditRow({
   canRemove,
   last,
   showErrors,
+  disabled,
 }: {
   contact: EmergencyContactRow;
   onChange: (updated: EmergencyContactRow) => void;
@@ -412,6 +416,7 @@ function EditRow({
   canRemove: boolean;
   last: boolean;
   showErrors: boolean;
+  disabled: boolean;
 }) {
   // Only render the red-error state once the user has made changes AND the
   // field is empty when required, too long, or not a phone number. Suppresses
@@ -439,6 +444,7 @@ function EditRow({
         size="small"
         value={contact.name}
         onChange={(e) => onChange({ ...contact, name: e.target.value })}
+        disabled={disabled}
         placeholder="Full name"
         error={nameError}
         slotProps={{ htmlInput: { "aria-label": "Name" } }}
@@ -447,6 +453,7 @@ function EditRow({
         size="small"
         value={contact.relationship}
         onChange={(e) => onChange({ ...contact, relationship: e.target.value })}
+        disabled={disabled}
         placeholder="e.g. Spouse"
         error={relError}
         slotProps={{ htmlInput: { "aria-label": "Relationship" } }}
@@ -455,6 +462,7 @@ function EditRow({
         size="small"
         value={contact.telephone ?? ""}
         onChange={(e) => onChange({ ...contact, telephone: e.target.value })}
+        disabled={disabled}
         placeholder="Optional"
         error={telephoneError}
         slotProps={{ htmlInput: { "aria-label": "Telephone" } }}
@@ -463,6 +471,7 @@ function EditRow({
         size="small"
         value={contact.mobile}
         onChange={(e) => onChange({ ...contact, mobile: e.target.value })}
+        disabled={disabled}
         error={mobileError}
         slotProps={{ htmlInput: { "aria-label": "Mobile" } }}
       />
@@ -474,7 +483,7 @@ function EditRow({
             size="small"
             aria-label="Remove contact"
             onClick={onRemove}
-            disabled={!canRemove}
+            disabled={!canRemove || disabled}
             sx={{
               width: 26,
               height: 26,

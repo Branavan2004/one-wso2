@@ -217,7 +217,7 @@ export default function PersonalInfo({
       {editing && canEditIdentity ? (
         // Clear of the corner's ✕.
         <Box sx={{ pt: 4 }}>
-          <IdentityEditGrid form={form} onChange={setScalar} validation={validation} />
+          <IdentityEditGrid form={form} onChange={setScalar} validation={validation} disabled={mutation.isPending} />
         </Box>
       ) : (
         <FieldGrid fields={editing ? readOnly : withFieldHistory(readOnly, AUDIT_FIELDS, fieldHistory)} />
@@ -230,6 +230,9 @@ export default function PersonalInfo({
             onScalarChange={setScalar}
             validation={validation}
             countries={canEditIdentity ? withValue(COUNTRIES, initial.country) : undefined}
+            // Locked while saving, as in the People App: anything typed now
+            // wouldn't be sent, and would vanish when the card closes.
+            disabled={mutation.isPending}
           />
         ) : (
           <ReadOnlyContactGrid form={form} fieldHistory={fieldHistory} />
@@ -468,12 +471,14 @@ function EditableGrid({
   onScalarChange,
   validation,
   countries,
+  disabled,
 }: {
   form: FormState;
   onScalarChange: (key: FormKey) => (e: React.ChangeEvent<HTMLInputElement>) => void;
   validation: ValidationErrors;
   /** Picked from this list when given, rather than typed. */
   countries?: string[];
+  disabled: boolean;
 }) {
   return (
     <Box
@@ -483,16 +488,16 @@ function EditableGrid({
         gap: "14px 22px",
       }}
     >
-      <LabelledInput label="Personal email" value={form.personalEmail} onChange={onScalarChange("personalEmail")} error={validation.personalEmail} />
-      <LabelledInput label="Personal phone" value={form.personalPhone} onChange={onScalarChange("personalPhone")} error={validation.personalPhone} />
-      <LabelledInput label="Resident number" value={form.residentNumber} onChange={onScalarChange("residentNumber")} error={validation.residentNumber} />
+      <LabelledInput disabled={disabled} label="Personal email" value={form.personalEmail} onChange={onScalarChange("personalEmail")} error={validation.personalEmail} />
+      <LabelledInput disabled={disabled} label="Personal phone" value={form.personalPhone} onChange={onScalarChange("personalPhone")} error={validation.personalPhone} />
+      <LabelledInput disabled={disabled} label="Resident number" value={form.residentNumber} onChange={onScalarChange("residentNumber")} error={validation.residentNumber} />
       {/* people-app's order: the address top to bottom, postal code last. */}
-      <LabelledInput label="Address line 1" value={form.addressLine1} onChange={onScalarChange("addressLine1")} span={2} error={validation.addressLine1} />
-      <LabelledInput label="Address line 2" value={form.addressLine2} onChange={onScalarChange("addressLine2")} span={2} error={validation.addressLine2} />
-      <LabelledInput label="City" value={form.city} onChange={onScalarChange("city")} error={validation.city} />
-      <LabelledInput label="State / province" value={form.stateOrProvince} onChange={onScalarChange("stateOrProvince")} error={validation.stateOrProvince} />
-      <LabelledInput label="Country" value={form.country} onChange={onScalarChange("country")} error={validation.country} options={countries} />
-      <LabelledInput label="Postal code" value={form.postalCode} onChange={onScalarChange("postalCode")} error={validation.postalCode} />
+      <LabelledInput disabled={disabled} label="Address line 1" value={form.addressLine1} onChange={onScalarChange("addressLine1")} span={2} error={validation.addressLine1} />
+      <LabelledInput disabled={disabled} label="Address line 2" value={form.addressLine2} onChange={onScalarChange("addressLine2")} span={2} error={validation.addressLine2} />
+      <LabelledInput disabled={disabled} label="City" value={form.city} onChange={onScalarChange("city")} error={validation.city} />
+      <LabelledInput disabled={disabled} label="State / province" value={form.stateOrProvince} onChange={onScalarChange("stateOrProvince")} error={validation.stateOrProvince} />
+      <LabelledInput disabled={disabled} label="Country" value={form.country} onChange={onScalarChange("country")} error={validation.country} options={countries} />
+      <LabelledInput disabled={disabled} label="Postal code" value={form.postalCode} onChange={onScalarChange("postalCode")} error={validation.postalCode} />
     </Box>
   );
 }
@@ -537,27 +542,30 @@ function IdentityEditGrid({
   form,
   onChange,
   validation,
+  disabled,
 }: {
   form: FormState;
   onChange: (key: FormKey) => (e: React.ChangeEvent<HTMLInputElement>) => void;
   validation: ValidationErrors;
+  disabled: boolean;
 }) {
   return (
     <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" }, gap: "14px 22px" }}>
-      <LabelledInput label="Title" value={form.title} onChange={onChange("title")} error={validation.title} options={withValue(TITLES, form.title)} />
-      <LabelledInput label="First name" value={form.firstName} onChange={onChange("firstName")} error={validation.firstName} />
-      <LabelledInput label="Last name" value={form.lastName} onChange={onChange("lastName")} error={validation.lastName} />
-      <LabelledInput label="NIC/Passport" value={form.nicOrPassport} onChange={onChange("nicOrPassport")} error={validation.nicOrPassport} />
-      <LabelledInput label="Full name" value={form.fullName} onChange={onChange("fullName")} span={2} error={validation.fullName} />
-      <LabelledInput label="Date of birth" value={form.dob} onChange={onChange("dob")} error={validation.dob} type="date" />
+      <LabelledInput disabled={disabled} label="Title" value={form.title} onChange={onChange("title")} error={validation.title} options={withValue(TITLES, form.title)} />
+      <LabelledInput disabled={disabled} label="First name" value={form.firstName} onChange={onChange("firstName")} error={validation.firstName} />
+      <LabelledInput disabled={disabled} label="Last name" value={form.lastName} onChange={onChange("lastName")} error={validation.lastName} />
+      <LabelledInput disabled={disabled} label="NIC/Passport" value={form.nicOrPassport} onChange={onChange("nicOrPassport")} error={validation.nicOrPassport} />
+      <LabelledInput disabled={disabled} label="Full name" value={form.fullName} onChange={onChange("fullName")} span={2} error={validation.fullName} />
+      <LabelledInput disabled={disabled} label="Date of birth" value={form.dob} onChange={onChange("dob")} error={validation.dob} type="date" />
       <LabelledInput
+        disabled={disabled}
         label="Gender"
         value={form.gender}
         onChange={onChange("gender")}
         error={validation.gender}
         options={withValue(GENDER_OPTIONS, form.gender)}
       />
-      <LabelledInput label="Nationality" value={form.nationality} onChange={onChange("nationality")} error={validation.nationality} />
+      <LabelledInput disabled={disabled} label="Nationality" value={form.nationality} onChange={onChange("nationality")} error={validation.nationality} />
     </Box>
   );
 }
@@ -570,6 +578,7 @@ function LabelledInput({
   error,
   options,
   type,
+  disabled,
 }: {
   label: string;
   value: string;
@@ -579,6 +588,7 @@ function LabelledInput({
   /** A pick list instead of free text. */
   options?: string[];
   type?: "date";
+  disabled: boolean;
 }) {
   return (
     <Box sx={{ gridColumn: span === 2 ? "span 2" : undefined }}>
@@ -599,6 +609,7 @@ function LabelledInput({
         fullWidth
         value={value}
         onChange={onChange}
+        disabled={disabled}
         error={Boolean(error)}
         helperText={error}
         select={Boolean(options)}

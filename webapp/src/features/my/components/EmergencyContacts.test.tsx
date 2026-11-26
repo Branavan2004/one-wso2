@@ -23,8 +23,10 @@ import type { EmergencyContact } from "../api/types";
 
 // One spy for every render, so a test can see whether a save was sent.
 const mutate = vi.hoisted(() => vi.fn());
+// Whether a save is in flight; a test sets it and re-renders.
+const saving = vi.hoisted(() => ({ pending: false }));
 vi.mock("../api/useUpdatePersonalInfo", () => ({
-  useUpdatePersonalInfo: () => ({ mutate, isPending: false }),
+  useUpdatePersonalInfo: () => ({ mutate, isPending: saving.pending }),
 }));
 
 const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
@@ -70,6 +72,30 @@ describe("EmergencyContacts", () => {
   describe("saving", () => {
     beforeEach(() => {
       mutate.mockClear();
+      saving.pending = false;
+    });
+
+    // As in the People App: a change made during the save wouldn't be sent,
+    // and would vanish when the card closes.
+    it("locks the contacts, Add and Remove while the save is in flight", async () => {
+      const contacts = [contact("Asha"), contact("Ravi")];
+      const { rerender } = render(card(contacts));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.getAllByRole("button", { name: "Remove contact" })[0]).toBeEnabled();
+
+      saving.pending = true;
+      rerender(card(contacts));
+      for (const name of ["Name", "Relationship", "Telephone", "Mobile"]) {
+        for (const field of screen.getAllByRole("textbox", { name })) expect(field).toBeDisabled();
+      }
+      for (const remove of screen.getAllByRole("button", { name: "Remove contact" })) expect(remove).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Add contact" })).toBeDisabled();
+
+      // A failed save hands them back.
+      saving.pending = false;
+      rerender(card(contacts));
+      expect(screen.getAllByRole("textbox", { name: "Name" })[0]).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Add contact" })).toBeEnabled();
     });
 
     const renameFirst = async (contacts: EmergencyContact[], name: string) => {
