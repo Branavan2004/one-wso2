@@ -37,7 +37,7 @@ import { useUpdateJobInfo } from "../api/useUpdateJobInfo";
 import { useRecordResignation } from "../api/useRecordResignation";
 import ConfirmChangesDialog from "./ConfirmChangesDialog";
 import ResignationFields from "./ResignationFields";
-import { OTHER_SECTION_EDITING, type SectionLock } from "./sectionLock";
+import { OTHER_SECTION_EDITING, useEditingState, type SectionLock } from "./sectionLock";
 import {
   DATE_ORDER_MESSAGE,
   draftFromRecord,
@@ -69,11 +69,7 @@ export default function EditableResignationDetails({
   const viaJobInfo = useUpdateJobInfo(employeeId);
   const viaResignation = useRecordResignation(employeeId);
   const { showSuccess } = useNotifications();
-  const [editing, setEditingState] = useState(false);
-  const setEditing = (value: boolean) => {
-    setEditingState(value);
-    onEditingChange?.(value);
-  };
+  const [editing, setEditing] = useEditingState(onEditingChange);
   const [draft, setDraft] = useState<ResignationDraft>(() => draftFromRecord(recordOf(employee)));
   const [tried, setTried] = useState(false);
   const [confirming, setConfirming] = useState(false);

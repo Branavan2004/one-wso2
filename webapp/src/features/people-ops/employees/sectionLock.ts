@@ -13,6 +13,7 @@
 // KIND, either express or implied.  See the License for the
 // specific language governing permissions and limitations
 // under the License.
+import { useEffect, useRef, useState } from "react";
 
 /** One section of a record edited at a time, as in the People App. */
 export interface SectionLock {
@@ -22,3 +23,31 @@ export interface SectionLock {
 }
 
 export const OTHER_SECTION_EDITING = "Finish editing the other section first";
+
+/**
+ * A card's "being edited" flag, reported to the page's section lock as it
+ * changes. If the card unmounts mid-edit, it reports that it stopped, so the
+ * other sections aren't left locked by an editor nobody can see.
+ */
+export function useEditingState(onEditingChange?: (editing: boolean) => void) {
+  const [editing, setEditingState] = useState(false);
+  const report = useRef(onEditingChange);
+  const editingNow = useRef(false);
+
+  useEffect(() => {
+    report.current = onEditingChange;
+  });
+  useEffect(
+    () => () => {
+      if (editingNow.current) report.current?.(false);
+    },
+    [],
+  );
+
+  const setEditing = (value: boolean) => {
+    editingNow.current = value;
+    setEditingState(value);
+    onEditingChange?.(value);
+  };
+  return [editing, setEditing] as const;
+}

@@ -288,6 +288,19 @@ describe("EmployeeDetailPage", () => {
       fireEvent.click(general);
       expect(personalEdit).toBeDisabled();
     });
+
+    // Closing it would unmount the editor and lose the changes unasked.
+    it("stays open while being edited", () => {
+      viewer.privileges = [987, 999];
+      withDetails();
+      show();
+      personalCard();
+      const header = screen.getByRole("button", { name: "Personal information" });
+      fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]);
+      fireEvent.click(header);
+      expect(header).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByDisplayValue("Colombo")).toBeInTheDocument();
+    });
   });
 
   // A recorded departure is corrected in place by admin and Resignation;

@@ -45,6 +45,7 @@ import { display } from "../api/derive";
 import { useUpdatePersonalInfo } from "../api/useUpdatePersonalInfo";
 import EditToggle from "./EditToggle";
 import Pager from "@features/people-ops/components/Pager";
+import { useEditingState } from "@features/people-ops/employees/sectionLock";
 
 // Read mode paginates 2 rows per page; edit mode shows all rows so the
 // user can work across their whole list without being interrupted by
@@ -97,11 +98,7 @@ export default function EmergencyContacts({
 }) {
   const initial = useMemo<EmergencyContactRow[]>(() => normalize(contacts), [contacts]);
   const [form, setForm] = useState<EmergencyContactRow[]>(initial);
-  const [editing, setEditingState] = useState(false);
-  const setEditing = (value: boolean) => {
-    setEditingState(value);
-    onEditingChange?.(value);
-  };
+  const [editing, setEditing] = useEditingState(onEditingChange);
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationContent | null>(null);

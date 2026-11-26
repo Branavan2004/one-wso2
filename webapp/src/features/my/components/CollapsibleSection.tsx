@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Box, Collapse, Typography } from "@wso2/oxygen-ui";
+import { Box, Collapse, Tooltip, Typography } from "@wso2/oxygen-ui";
 import { ChevronDownIcon } from "@wso2/oxygen-ui-icons-react";
 
 // A section header that is also its own disclosure.
@@ -49,6 +49,7 @@ export default function CollapsibleSection({
   onOpen,
   rememberAs,
   openRequest = 0,
+  holdOpen = false,
 }: {
   title: string;
   children: ReactNode;
@@ -67,6 +68,11 @@ export default function CollapsibleSection({
    * history popover does this to show the whole timeline. 0 asks nothing.
    */
   openRequest?: number;
+  /**
+   * Something inside is being edited, so the section can't be closed: closing
+   * it unmounts the editor and would throw the edit away without asking.
+   */
+  holdOpen?: boolean;
 }) {
   const [open, setOpen] = useState(() =>
     rememberAs ? openSections.has(rememberAs) : false,
@@ -102,7 +108,10 @@ export default function CollapsibleSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const held = open && holdOpen;
+
   const toggle = () => {
+    if (held) return;
     if (!open) onOpen?.();
     if (rememberAs) {
       if (open) openSections.delete(rememberAs);
@@ -111,47 +120,61 @@ export default function CollapsibleSection({
     setOpen((wasOpen) => !wasOpen);
   };
 
+  const header = (
+    <Typography
+      component="button"
+      type="button"
+      onClick={toggle}
+      aria-expanded={open}
+      aria-disabled={held || undefined}
+      sx={{
+        // Matches SectionHeader, plus the button reset a Typography-as-button
+        // needs: it would otherwise inherit the browser's control styling.
+        all: "unset",
+        boxSizing: "border-box",
+        cursor: held ? "default" : "pointer",
+        width: "100%",
+        fontSize: 11,
+        textTransform: "uppercase",
+        letterSpacing: "0.08em",
+        color: "text.disabled",
+        fontWeight: 700,
+        mt: 3,
+        mb: 1.25,
+        display: "flex",
+        alignItems: "center",
+        gap: 1.25,
+        "&:hover": { color: "text.secondary" },
+        "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+        "&::before": { content: '""', width: 14, height: "1px", bgcolor: "divider" },
+        "&::after": { content: '""', flex: 1, height: "1px", bgcolor: "divider" },
+      }}
+    >
+      <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+        {title}
+        <ChevronDownIcon
+          size={13}
+          style={{
+            transition: "transform .15s",
+            transform: open ? "rotate(180deg)" : "none",
+          }}
+        />
+      </Box>
+    </Typography>
+  );
+
   return (
     <Box ref={rootRef}>
-      <Typography
-        component="button"
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        sx={{
-          // Matches SectionHeader, plus the button reset a Typography-as-button
-          // needs: it would otherwise inherit the browser's control styling.
-          all: "unset",
-          boxSizing: "border-box",
-          cursor: "pointer",
-          width: "100%",
-          fontSize: 11,
-          textTransform: "uppercase",
-          letterSpacing: "0.08em",
-          color: "text.disabled",
-          fontWeight: 700,
-          mt: 3,
-          mb: 1.25,
-          display: "flex",
-          alignItems: "center",
-          gap: 1.25,
-          "&:hover": { color: "text.secondary" },
-          "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
-          "&::before": { content: '""', width: 14, height: "1px", bgcolor: "divider" },
-          "&::after": { content: '""', flex: 1, height: "1px", bgcolor: "divider" },
-        }}
+      {/* Only the tooltip is conditional: the header stays the same element,
+          so focus isn't lost when editing starts or ends. `describeChild`
+          keeps the section's name as the header's accessible name. */}
+      <Tooltip
+        title={held ? "Save or discard your changes first" : ""}
+        placement="top-start"
+        describeChild
       >
-        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
-          {title}
-          <ChevronDownIcon
-            size={13}
-            style={{
-              transition: "transform .15s",
-              transform: open ? "rotate(180deg)" : "none",
-            }}
-          />
-        </Box>
-      </Typography>
+        {header}
+      </Tooltip>
 
       <Collapse in={open} unmountOnExit>
         {children}

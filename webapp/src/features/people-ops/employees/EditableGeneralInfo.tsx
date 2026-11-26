@@ -40,7 +40,7 @@ import ScheduleChoice from "./ScheduleChoice";
 import { APPLY_NOW, isScheduleReady, type ScheduleSelection } from "./schedule";
 import { DATE_ORDER_MESSAGE } from "./resignation";
 import { useGeneralEditorData } from "./useGeneralEditorData";
-import { OTHER_SECTION_EDITING, type SectionLock } from "./sectionLock";
+import { OTHER_SECTION_EDITING, useEditingState, type SectionLock } from "./sectionLock";
 import {
   canSchedule,
   draftFromEmployee,
@@ -97,7 +97,7 @@ function Editor({
   fieldHistory?: FieldHistoryRenderer;
 } & SectionLock) {
   const before = useMemo(() => draftFromEmployee(employee), [employee]);
-  const [editing, setEditingState] = useState(false);
+  const [editing, setEditing] = useEditingState(onEditingChange);
   const [draft, setDraft] = useState<GeneralDraft>(before);
   const [probation, setProbation] = useState<ProbationState>({ added: false, internshipMonths: 0 });
   const [lookupEmail, setLookupEmail] = useState("");
@@ -115,11 +115,6 @@ function Editor({
   const scheduleChange = useScheduleChange(employeeId);
   const epfTaken = useEpfCheck();
   const { showSuccess } = useNotifications();
-
-  const setEditing = (value: boolean) => {
-    setEditingState(value);
-    onEditingChange?.(value);
-  };
 
   // A relocation link the earlier employments no longer allow — the start
   // date moved before it — is dropped rather than sent and refused.

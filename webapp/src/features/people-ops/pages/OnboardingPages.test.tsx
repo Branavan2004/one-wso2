@@ -115,7 +115,9 @@ beforeEach(() => {
   net.epfTaken.mockReset().mockResolvedValue(false);
 });
 
-describe("Single onboarding", () => {
+// Each of these clicks through the wizard: 1–3 seconds alone, past the default
+// 5 when the whole suite runs at once or on CI's smaller machines.
+describe("Single onboarding", { timeout: 20_000 }, () => {
   it("won't move on until the personal details are complete, and fills the full name", async () => {
     show(<SingleOnboardingPage />);
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -169,8 +171,7 @@ describe("Single onboarding", () => {
       personalInfo: { nicOrPassport: "199012345678", fullName: "Jane Perera", gender: "Female" },
     });
     expect(await screen.findByText("Employee created successfully!")).toBeInTheDocument();
-    // A whole wizard's worth of clicks: more than the default 5 seconds on a busy machine.
-  }, 20_000);
+  });
 
   // Internship is usually picked before the start date; the date used to stay empty.
   it("works an intern's agreement end date out from the start date and length", async () => {

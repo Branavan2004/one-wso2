@@ -215,7 +215,11 @@ export default function EmployeeDetailPage() {
 
           {/* Its own request, so its own failure. Without the notice a failed
               fetch reads as an employee with no personal details on file. */}
-          <CollapsibleSection title="Personal information" onOpen={openPersonal}>
+          <CollapsibleSection
+            title="Personal information"
+            onOpen={openPersonal}
+            holdOpen={editingSection === "personal"}
+          >
             {personal.isError ? (
               <ErrorNotice error={personal.error} onRetry={() => personal.refetch()} retrying={personal.isFetching}>
                 Couldn&apos;t load this employee&apos;s personal information.
@@ -235,7 +239,11 @@ export default function EmployeeDetailPage() {
             )}
           </CollapsibleSection>
 
-          <CollapsibleSection title="Emergency contacts" onOpen={openPersonal}>
+          <CollapsibleSection
+            title="Emergency contacts"
+            onOpen={openPersonal}
+            holdOpen={editingSection === "contacts"}
+          >
             {personal.isError ? (
               <ErrorNotice error={personal.error} onRetry={() => personal.refetch()} retrying={personal.isFetching}>
                 Couldn&apos;t load this employee&apos;s emergency contacts.

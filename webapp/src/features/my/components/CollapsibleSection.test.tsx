@@ -47,4 +47,40 @@ describe("CollapsibleSection", () => {
     expect(onOpen).toHaveBeenCalled();
     expect(scrollIntoView).toHaveBeenCalled();
   });
+
+  // Closing it would unmount an open editor and lose its changes unasked.
+  it("can't be closed while something in it is being edited", async () => {
+    const { rerender } = render(<CollapsibleSection title="Personal information">body</CollapsibleSection>);
+    const header = screen.getByRole("button", { name: "Personal information" });
+    fireEvent.click(header);
+
+    rerender(
+      <CollapsibleSection title="Personal information" holdOpen>
+        body
+      </CollapsibleSection>,
+    );
+    fireEvent.click(header);
+    expect(screen.getByText("body")).toBeInTheDocument();
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(header).toHaveAttribute("aria-disabled", "true");
+    fireEvent.mouseOver(header);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Save or discard your changes first");
+
+    // Editing over: it closes again.
+    rerender(<CollapsibleSection title="Personal information">body</CollapsibleSection>);
+    fireEvent.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    expect(header).not.toHaveAttribute("aria-disabled");
+  });
+
+  // Holding applies to an open section only; a closed one still opens.
+  it("still opens when asked to hold while closed", () => {
+    render(
+      <CollapsibleSection title="Personal information" holdOpen>
+        body
+      </CollapsibleSection>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Personal information" }));
+    expect(screen.getByText("body")).toBeInTheDocument();
+  });
 });

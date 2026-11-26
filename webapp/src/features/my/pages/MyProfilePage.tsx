@@ -48,6 +48,11 @@ export default function MyProfilePage() {
   const personal = useMePersonalInfo(undefined, wantsPersonal);
   const personalInfo = personal.data;
 
+  // A section can't be closed while its card is being edited: closing it would
+  // unmount the editor and lose the changes without asking.
+  const [editingPersonal, setEditingPersonal] = useState(false);
+  const [editingContacts, setEditingContacts] = useState(false);
+
   // people-app's "Profile Not Found". The backend answers 404 when it has no
   // employee record for the signed-in person — typically a new joiner whose
   // record isn't set up yet. That is not a fault to retry, so they are told
@@ -93,6 +98,7 @@ export default function MyProfilePage() {
         title="Personal information"
         rememberAs="me-personal"
         onOpen={() => setWantsPersonal(true)}
+        holdOpen={editingPersonal}
       >
         {/* The personal request is its own query, so its failure needs its own
             notice — the profile's ErrorNotice above knows nothing about it, and
@@ -110,6 +116,7 @@ export default function MyProfilePage() {
             personalInfo={personalInfo}
             employeeId={userInfo?.employeeId ?? employee?.employeeId}
             isLoading={personal.isPending}
+            onEditingChange={setEditingPersonal}
           />
         )}
       </CollapsibleSection>
@@ -118,6 +125,7 @@ export default function MyProfilePage() {
         title="Emergency contacts"
         rememberAs="me-emergency"
         onOpen={() => setWantsPersonal(true)}
+        holdOpen={editingContacts}
       >
         {personal.isError ? (
           <ErrorNotice
@@ -132,6 +140,7 @@ export default function MyProfilePage() {
             contacts={personalInfo?.emergencyContacts ?? undefined}
             employeeId={userInfo?.employeeId ?? employee?.employeeId}
             isLoading={personal.isPending}
+            onEditingChange={setEditingContacts}
           />
         )}
       </CollapsibleSection>

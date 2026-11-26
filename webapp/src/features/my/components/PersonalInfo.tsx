@@ -28,6 +28,7 @@ import {
 } from "@wso2/oxygen-ui";
 import ConfirmChangesDialog from "@features/people-ops/employees/ConfirmChangesDialog";
 import { NO_VALUE, type ChangeRow } from "@features/people-ops/employees/changeRows";
+import { useEditingState } from "@features/people-ops/employees/sectionLock";
 import { GENDER_OPTIONS } from "../api/orgTypes";
 import { COUNTRIES } from "../util/countries";
 import { TITLES } from "../util/titles";
@@ -104,11 +105,7 @@ export default function PersonalInfo({
 }) {
   const initial = useMemo<FormState>(() => toFormState(personalInfo), [personalInfo]);
   const [form, setForm] = useState<FormState>(initial);
-  const [editing, setEditingState] = useState(false);
-  const setEditing = (value: boolean) => {
-    setEditingState(value);
-    onEditingChange?.(value);
-  };
+  const [editing, setEditing] = useEditingState(onEditingChange);
   const [confirmingChanges, setConfirmingChanges] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationContent | null>(null);
