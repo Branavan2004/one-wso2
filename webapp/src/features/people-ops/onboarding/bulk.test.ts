@@ -43,9 +43,22 @@ describe("a chosen file", () => {
     expect(fileProblem({ name: "People.CSV", size: 10 })).toBeNull();
   });
 
+  // As ballerina/data.csv 0.8.2 numbers them (run against it): an empty or
+  // spaces-only line isn't a row; a line of only commas is, though it's then
+  // skipped as empty \u2014 so it doesn't count, but the rows after it move down one.
   it("counts its rows and names each, by the row number the backend uses", () => {
-    const csv = "\uFEFFfirstName,lastName,workEmail\nJane,Perera,jane@wso2.com\n\n,,\nSam,,sam@wso2.com\n";
-    expect(summarizeCsv(csv)).toEqual({ rowCount: 2, names: { 2: "Jane Perera", 3: "Sam" } });
+    const csv = "\uFEFFfirstName,lastName,workEmail\nJane,Perera,jane@wso2.com\n\n,,\n   \nSam,,sam@wso2.com\nAli,Khan,ali@wso2.com\n\n";
+    expect(summarizeCsv(csv)).toEqual({ rowCount: 3, names: { 2: "Jane Perera", 4: "Sam", 5: "Ali Khan" } });
+  });
+
+  it("numbers rows the same with Windows line endings", () => {
+    const csv = "firstName,lastName\r\nJane,Perera\r\n\r\n , \r\nSam,Silva\r\n";
+    expect(summarizeCsv(csv)).toEqual({ rowCount: 2, names: { 2: "Jane Perera", 4: "Sam Silva" } });
+  });
+
+  it("has no rows when there's only a header, or nothing", () => {
+    expect(summarizeCsv("firstName,lastName\n,\n")).toEqual({ rowCount: 0, names: {} });
+    expect(summarizeCsv("")).toEqual({ rowCount: 0, names: {} });
   });
 });
 

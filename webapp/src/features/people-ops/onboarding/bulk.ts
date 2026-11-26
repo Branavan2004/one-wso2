@@ -44,25 +44,38 @@ export function readText(file: Blob): Promise<string> {
 }
 
 export interface CsvSummary {
-  /** Rows of data, the header not counted and blank lines skipped. */
+  /** Rows with something in them, the header not counted. */
   rowCount: number;
   /** Each row's employee, by the row number the backend reports (the header is row 1). */
   names: Record<number, string>;
 }
 
+/** A line with no comma and nothing but spaces: no row at all to the backend. */
+const isBlankLine = (row: string[]) => row.length === 1 && row[0].trim() === "";
+
 export function summarizeCsv(text: string): CsvSummary {
   // Excel saves CSVs with a byte-order mark, which would stick to the first header.
-  const rows = Papa.parse<string[]>(text.replace(/^\uFEFF/, ""), { skipEmptyLines: "greedy" }).data;
+  //
+  // Rows are numbered as the backend's CSV reader (ballerina/data.csv 0.8.2)
+  // numbers them, or a refused row would be named after someone else: an
+  // empty or spaces-only line isn't a row, but a line of only commas \u2014 what
+  // Excel leaves of a cleared row \u2014 is one. The backend then skips it as
+  // empty, yet it has taken a number.
+  const rows = Papa.parse<string[]>(text.replace(/^\uFEFF/, ""), { skipEmptyLines: false }).data.filter(
+    (row) => !isBlankLine(row),
+  );
   if (rows.length === 0) return { rowCount: 0, names: {} };
   const headers = rows[0].map((h) => h.toLowerCase().replace(/[^a-z]/g, ""));
   const first = headers.indexOf("firstname");
   const last = headers.indexOf("lastname");
   const names: Record<number, string> = {};
+  let rowCount = 0;
   rows.slice(1).forEach((row, i) => {
+    if (row.some((cell) => cell.trim() !== "")) rowCount += 1;
     const name = [first >= 0 ? row[first] : "", last >= 0 ? row[last] : ""].map((s) => (s ?? "").trim()).filter(Boolean).join(" ");
     if (name) names[i + 2] = name;
   });
-  return { rowCount: rows.length - 1, names };
+  return { rowCount, names };
 }
 
 /**
