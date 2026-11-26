@@ -66,6 +66,18 @@ export interface ServiceRecord {
   employeeStatus: string;
   firstName?: string | null;
   lastName?: string | null;
+  // What it was, for checking it's the right one before linking it — the
+  // People App's "Continuous Service Record" panel.
+  designation?: string | null;
+  company?: string | null;
+  workLocation?: string | null;
+  managerEmail?: string | null;
+  /** Comma-separated; "" when there are none. */
+  additionalManagerEmails?: string | null;
+  businessUnit?: string | null;
+  team?: string | null;
+  subTeam?: string | null;
+  unit?: string | null;
 }
 
 export interface EditorLists {

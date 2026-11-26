@@ -32,6 +32,8 @@ import type { OrgOption } from "@features/my/api/orgTypes";
 import { formatProfileDate } from "@features/my/api/derive";
 import ResignationFields from "./ResignationFields";
 import FieldGroup from "./FieldGroup";
+import PriorEmploymentDetails from "./PriorEmploymentDetails";
+import { priorEmploymentName } from "./priorEmployment";
 import {
   EMPLOYEE_STATUSES,
   INTERNSHIP_MONTHS,
@@ -478,14 +480,19 @@ export default function GeneralInfoFields({
           >
             {data.priorEmployments.map((r) => (
               <MenuItem key={r.id} value={r.id}>
-                {`${r.employeeId} · started ${formatProfileDate(r.startDate)}`}
+                {[r.employeeId, priorEmploymentName(r), `started ${formatProfileDate(r.startDate)}`]
+                  .filter(Boolean)
+                  .join(" · ")}
               </MenuItem>
             ))}
           </TextField>
         )}
         {offered && (
-          <Box sx={{ gridColumn: "1 / -1" }}>
+          // The details button sits outside the label: a click inside a
+          // label would tick the box as well.
+          <Box sx={{ gridColumn: "1 / -1", display: "flex", alignItems: "center" }}>
             <FormControlLabel
+              sx={{ mr: 0.5 }}
               control={
                 <Checkbox
                   size="small"
@@ -512,7 +519,16 @@ export default function GeneralInfoFields({
                 </Typography>
               }
             />
+            <PriorEmploymentDetails record={offered} />
           </Box>
+        )}
+        {/* The lookup answered for this work email and found nothing to
+            carry over — said, so it doesn't read as not having looked.
+            Nothing is said before a whole address has been looked up. */}
+        {!offered && data.priorEmploymentsSettled && (
+          <Typography sx={{ gridColumn: "1 / -1", fontSize: 13, color: "text.secondary" }}>
+            No earlier employment to carry service over from.
+          </Typography>
         )}
       </FieldGroup>
 

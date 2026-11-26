@@ -22,6 +22,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Employee } from "@features/my/api/types";
+import type { ServiceRecord } from "../api/useEditorLists";
 
 const option = (id: number, label: string) => ({ id, label });
 
@@ -51,6 +52,8 @@ const network = vi.hoisted(() => ({
   jobInfo: vi.fn(),
   schedule: vi.fn(),
   epfTaken: vi.fn(),
+  /** The employments the relocation lookup finds under a work email. */
+  records: [] as ServiceRecord[],
 }));
 vi.mock("../api/useEditorLists", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/useEditorLists")>()),
@@ -69,7 +72,11 @@ vi.mock("../api/useEditorLists", async (importOriginal) => ({
     isLoading: false,
     isError: false,
   }),
-  useServiceRecords: () => ({ data: [], isSuccess: true }),
+  // As the real lookup: asked only for a whole address, and nothing until then.
+  useServiceRecords: (email: string) =>
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
+      ? { data: network.records, isSuccess: true }
+      : { data: undefined, isSuccess: false },
   useEpfCheck: () => network.epfTaken,
 }));
 vi.mock("../api/useOrgChartEntities", () => ({
@@ -160,7 +167,29 @@ beforeEach(() => {
   network.jobInfo.mockReset().mockResolvedValue(undefined);
   network.schedule.mockReset().mockResolvedValue(undefined);
   network.epfTaken.mockReset().mockResolvedValue(false);
+  network.records = [];
 });
+
+// An employment that has ended under the same work email, before this one.
+const earlier = (overrides: Partial<ServiceRecord> = {}): ServiceRecord => ({
+  id: 7,
+  employeeId: "LK100001",
+  startDate: "2018-01-02",
+  employeeStatus: "Left",
+  firstName: "Jane",
+  lastName: "Perera",
+  designation: "Engineer",
+  company: "WSO2 - Sri Lanka",
+  workLocation: "Sri Lanka",
+  managerEmail: "old-lead@wso2.com",
+  additionalManagerEmails: "a@wso2.com,b@wso2.com",
+  businessUnit: "Engineering",
+  team: "Platform",
+  subTeam: null,
+  unit: "",
+  ...overrides,
+});
+const NO_EARLIER = "No earlier employment to carry service over from.";
 
 describe("EditableGeneralInfo", () => {
   it("isn't editable for anyone but admin", () => {
@@ -319,5 +348,72 @@ describe("EditableGeneralInfo", () => {
     expect(screen.getByText("Last day in office is required")).toBeInTheDocument();
     expect(screen.getByText("Resignation reason is required")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  describe("relocation", () => {
+    it("shows the earlier employment's details beside the option, without ticking it", async () => {
+      network.records = [earlier()];
+      show();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.queryByText(NO_EARLIER)).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "Details of earlier employment LK100001" }));
+      const panel = screen.getByRole("dialog", { name: "Details of earlier employment LK100001" });
+      const rows = Array.from(panel.querySelectorAll("dt")).map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+      // No sub team, no unit and no additional leads' blank row.
+      expect(rows).toEqual([
+        ["Employee ID", "LK100001"],
+        ["Name", "Jane Perera"],
+        ["Designation", "Engineer"],
+        ["Company", "WSO2 - Sri Lanka"],
+        ["Work location", "Sri Lanka"],
+        ["Start date", "2 Jan 2018"],
+        ["Lead", "old-lead@wso2.com"],
+        ["Additional leads", "a@wso2.com, b@wso2.com"],
+        ["Business unit", "Engineering"],
+        ["Team", "Platform"],
+      ]);
+
+      await user.keyboard("{Escape}");
+      await dialogGone();
+      expect(screen.getByRole("checkbox", { name: /Relocation/ })).not.toBeChecked();
+    });
+
+    it("names each earlier employment in the picker, newest first", async () => {
+      network.records = [
+        earlier(),
+        earlier({ id: 8, employeeId: "LK100002", startDate: "2019-05-05", firstName: null, lastName: " " }),
+      ];
+      show();
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      fireEvent.mouseDown(screen.getByRole("combobox", { name: "Employee ID (previous)" }));
+      const options = within(screen.getByRole("listbox")).getAllByRole("option");
+      expect(options.map((o) => o.textContent)).toEqual([
+        "LK100002 · started 5 May 2019",
+        "LK100001 · Jane Perera · started 2 Jan 2018",
+      ]);
+    });
+
+    it("says there's none to carry over only once the lookup has answered for the work email", async () => {
+      show();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.getByText(NO_EARLIER)).toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: /Relocation/ })).toBeNull();
+
+      // A new address isn't looked up until it's left, and an incomplete one never.
+      const email = screen.getByRole("textbox", { name: "Work email" });
+      await user.clear(email);
+      await user.type(email, "jane.p@wso2.com");
+      expect(screen.queryByText(NO_EARLIER)).toBeNull();
+      await user.tab();
+      expect(screen.getByText(NO_EARLIER)).toBeInTheDocument();
+
+      await user.clear(email);
+      await user.type(email, "jane.p");
+      await user.tab();
+      expect(screen.queryByText(NO_EARLIER)).toBeNull();
+    });
   });
 });
