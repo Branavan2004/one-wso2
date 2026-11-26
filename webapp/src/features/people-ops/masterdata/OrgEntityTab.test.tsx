@@ -15,7 +15,7 @@
 // under the License.
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrgChartEntity } from "../api/peopleOpsTypes";
 
 const teams: OrgChartEntity[] = Array.from({ length: 12 }, (_, i) => ({
@@ -26,9 +26,12 @@ const teams: OrgChartEntity[] = Array.from({ length: 12 }, (_, i) => ({
   activeEmployeeCount: i,
 }));
 
+// What the backend currently returns; a test can change it to act out a save.
+const backend = vi.hoisted(() => ({ teams: [] as OrgChartEntity[] }));
+
 vi.mock("../api/useOrgChartEntities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/useOrgChartEntities")>()),
-  useOrgChartEntities: () => ({ data: teams, isPending: false, isError: false, refetch: vi.fn() }),
+  useOrgChartEntities: () => ({ data: backend.teams, isPending: false, isError: false, refetch: vi.fn() }),
   useCreateOrgChartEntity: () => ({ mutateAsync: vi.fn() }),
   useUpdateOrgChartEntity: () => ({ mutateAsync: vi.fn() }),
   useEmployeesBasicInfo: () => ({ data: [], isPending: false, isLoading: false, isError: false }),
@@ -37,12 +40,16 @@ vi.mock("../api/useOrgChartEntities", async (importOriginal) => ({
 const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
 const { default: OrgEntityTab } = await import("./OrgEntityTab");
 
-const show = () =>
-  render(
-    <NotificationsProvider>
-      <OrgEntityTab kind="team" />
-    </NotificationsProvider>,
-  );
+const tab = () => (
+  <NotificationsProvider>
+    <OrgEntityTab kind="team" />
+  </NotificationsProvider>
+);
+const show = () => render(tab());
+
+beforeEach(() => {
+  backend.teams = teams;
+});
 
 const names = () =>
   screen
@@ -68,6 +75,20 @@ describe("OrgEntityTab paging", () => {
     fireEvent.click(screen.getByRole("button", { name: /next page/i }));
     fireEvent.change(screen.getByLabelText("Search teams"), { target: { value: "Team" } });
     expect(screen.getByText("1–10 of 12")).toBeInTheDocument();
+  });
+
+  // Deactivating the last page's teams while filtered to Active: the page
+  // would otherwise sit empty under a pager reading "11–10 of 10".
+  it("goes back to the last page with rows when a save shrinks the list", () => {
+    const { rerender } = show();
+    fireEvent.click(screen.getByRole("button", { name: /next page/i }));
+    expect(names()).toEqual(["Team 11", "Team 12"]);
+
+    backend.teams = teams.map((t) => (t.id > 10 ? { ...t, isActive: false } : t));
+    rerender(tab());
+    expect(names()).toHaveLength(10);
+    expect(names()[0]).toBe("Team 01");
+    expect(screen.getByText("1–10 of 10")).toBeInTheDocument();
   });
 });
 

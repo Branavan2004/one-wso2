@@ -17,7 +17,8 @@
 // Master Data's Career Functions and Leadership Attributes, as the People App
 // has them. The rules are the real ones; only the network is faked.
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,9 +39,27 @@ const data = vi.hoisted(() => ({
   saveAttribute: vi.fn(),
 }));
 const list = <T,>(rows: T[]) => ({ data: rows, isPending: false, isSuccess: true, isError: false, refetch: vi.fn() });
+// Designations a test replaces mid-way re-render whoever reads them, as React
+// Query does after a save. A re-render from the top wouldn't reach them: the
+// React Compiler keeps the page's inner element.
+const designationReaders = new Set<() => void>();
+const replaceDesignations = (next: Designation[]) =>
+  act(() => {
+    data.designations = next;
+    designationReaders.forEach((notify) => notify());
+  });
 vi.mock("../api/useMasterDataLists", () => ({
   useAllCareerFunctions: () => list(data.careerFunctions),
-  useAllDesignations: () => list(data.designations),
+  useAllDesignations: () =>
+    list(
+      useSyncExternalStore(
+        (notify) => {
+          designationReaders.add(notify);
+          return () => designationReaders.delete(notify);
+        },
+        () => data.designations,
+      ),
+    ),
   useAllLeadershipAttributes: () => list(data.attributes),
   useSaveCareerFunction: () => ({ mutateAsync: data.saveCareerFunction }),
   useSaveDesignation: () => ({ mutateAsync: data.saveDesignation }),
@@ -85,6 +104,28 @@ describe("Career Functions", () => {
     expect(screen.getByText("5–7")).toBeInTheDocument();
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Engineer", "Senior Engineer"]);
+  });
+
+  // An edit that moves the last page's designations to another career
+  // function: the table would otherwise sit empty under a pager on page 1.
+  it("goes back to the last page with rows when an edit shrinks the list", async () => {
+    data.designations = Array.from({ length: 27 }, (_, i) => ({
+      id: 100 + i,
+      designation: `Title ${String(i + 1).padStart(2, "0")}`,
+      jobBand: i + 1,
+      careerFunctionId: 1,
+      isActive: true,
+      activeEmployeeCount: 0,
+    }));
+    const titles = () => screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent);
+    show(<CareerFunctionsPage />);
+    await userEvent.click(screen.getByRole("button", { name: /next page/i }));
+    expect(titles()).toEqual(["Title 26", "Title 27"]);
+
+    replaceDesignations(data.designations.map((d) => (d.id >= 125 ? { ...d, careerFunctionId: null } : d)));
+    expect(titles()).toHaveLength(25);
+    expect(titles()[0]).toBe("Title 01");
+    expect(screen.getByText("1–25 of 25")).toBeInTheDocument();
   });
 
   // Designations from before every one needed a career function.

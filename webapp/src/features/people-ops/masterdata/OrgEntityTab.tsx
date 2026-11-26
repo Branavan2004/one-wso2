@@ -50,6 +50,7 @@ import {
   useUpdateOrgChartEntity,
 } from "../api/useOrgChartEntities";
 import OrgEntityDialog from "./OrgEntityDialog";
+import { lastRealPage } from "../components/paging";
 import {
   filterOrgEntities,
   sortOrgEntities,
@@ -113,10 +114,12 @@ export default function OrgEntityTab({ kind }: { kind: OrgEntityKind }) {
 
   // The page is derived from what's being looked at: change the search, the
   // status, the sort or the page size and it falls back to the first page,
-  // rather than leaving the reader on a page that no longer exists.
+  // rather than leaving the reader on a page that no longer exists. A save
+  // that shrinks the list (deactivating the last row of the last page while
+  // filtered to Active) pulls it back to the last page that has rows.
   const viewKey = JSON.stringify([search, status, sort, pageSize]);
   const [paging, setPaging] = useState({ key: viewKey, page: 0 });
-  const page = paging.key === viewKey ? paging.page : 0;
+  const page = lastRealPage(paging.key === viewKey ? paging.page : 0, rows.length, pageSize);
   const pageRows = rows.slice(page * pageSize, page * pageSize + pageSize);
 
   // A first click sorts ascending; clicking the same column again reverses it.

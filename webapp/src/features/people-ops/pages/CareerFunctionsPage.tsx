@@ -56,6 +56,7 @@ import {
 } from "../api/useMasterDataLists";
 import NameStatusDialog from "../masterdata/NameStatusDialog";
 import DesignationDialog from "../masterdata/DesignationDialog";
+import { lastRealPage } from "../components/paging";
 import {
   NAME_MAX_LENGTH,
   careerFunctionDeactivationBlocked,
@@ -411,10 +412,12 @@ function DesignationPanel({
 }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
-  const [page, setPage] = useState(0);
+  const [askedPage, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const rows = visibleDesignations(designations, search, status);
   const employees = rows.reduce((sum, d) => sum + d.activeEmployeeCount, 0);
+  // An edit that moves a designation away can shrink the list past this page.
+  const page = lastRealPage(askedPage, rows.length, pageSize);
   const pageRows = rows.slice(page * pageSize, page * pageSize + pageSize);
   // Held back while loading, so stale counts never sit above a skeleton.
   const figure = (value: string | number) => (isLoading ? "—" : value);
@@ -542,7 +545,7 @@ function DesignationPanel({
         <TablePagination
           component="div"
           count={rows.length}
-          page={Math.min(page, Math.max(0, Math.ceil(rows.length / pageSize) - 1))}
+          page={page}
           onPageChange={(_, next) => setPage(next)}
           rowsPerPage={pageSize}
           onRowsPerPageChange={(e) => {
