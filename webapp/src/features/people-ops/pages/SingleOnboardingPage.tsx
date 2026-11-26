@@ -186,6 +186,21 @@ function Wizard() {
               {notice.message}
             </Alert>
           )}
+          {/* Failed, it would read as a new joiner: no notice, and their
+              earlier work email not filled in. */}
+          {returning.isError && (
+            <Alert
+              severity="warning"
+              sx={{ mb: 2 }}
+              action={
+                <Button size="small" color="inherit" onClick={() => void returning.refetch()} disabled={returning.isFetching}>
+                  Try again
+                </Button>
+              }
+            >
+              Couldn&apos;t check whether this NIC/passport belongs to a former employee.
+            </Alert>
+          )}
           {data.isError && (
             <Alert severity="warning" sx={{ mb: 2 }}>
               Some of the lists to choose from couldn&apos;t be loaded, so a few fields may be missing options.

@@ -48,6 +48,9 @@ vi.mock("@features/my/api/useOrgReference", () => ({
 
 const net = vi.hoisted(() => ({
   returning: null as unknown,
+  /** The returning-employee check fails; `retryReturning` is its Try again. */
+  returningFails: false,
+  retryReturning: vi.fn(),
   create: vi.fn(),
   bulk: vi.fn(),
   epfTaken: vi.fn(),
@@ -74,7 +77,11 @@ vi.mock("../api/useOrgChartEntities", () => ({
 }));
 vi.mock("../api/useOnboarding", () => ({
   useReturningEmployee: (_nic: string, enabled: boolean) =>
-    enabled ? { data: net.returning, isSuccess: true } : { data: undefined, isSuccess: false },
+    !enabled
+      ? { data: undefined, isSuccess: false }
+      : net.returningFails
+        ? { data: undefined, isSuccess: false, isError: true, isFetching: false, refetch: net.retryReturning }
+        : { data: net.returning, isSuccess: true },
   useCreateEmployee: () => ({ mutateAsync: net.create, isPending: false }),
   useBulkOnboard: () => ({ mutateAsync: net.bulk, isPending: false }),
 }));
@@ -110,6 +117,8 @@ async function fillPersonal() {
 
 beforeEach(() => {
   net.returning = { latestEmployment: null, isCurrentEmployee: false, formerWorkEmail: null };
+  net.returningFails = false;
+  net.retryReturning.mockReset();
   net.create.mockReset().mockResolvedValue(undefined);
   net.bulk.mockReset();
   net.epfTaken.mockReset().mockResolvedValue(false);
@@ -204,6 +213,17 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText(/Returning employee: Jane Perera \(LK100001\)/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Work email" })).toHaveValue("jane@wso2.com");
+  });
+
+  // Failed, it would read as a new joiner: no notice, no former email filled in.
+  it("says when it couldn't check for a returning employee, and asks again", async () => {
+    net.returningFails = true;
+    show(<SingleOnboardingPage />);
+    await fillPersonal();
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Couldn't check whether this NIC/passport belongs to a former employee.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(net.retryReturning).toHaveBeenCalledTimes(1);
   });
 
   it("won't onboard someone employed now", async () => {

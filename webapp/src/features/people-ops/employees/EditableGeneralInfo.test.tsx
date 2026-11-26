@@ -54,6 +54,11 @@ const network = vi.hoisted(() => ({
   epfTaken: vi.fn(),
   /** The employments the relocation lookup finds under a work email. */
   records: [] as ServiceRecord[],
+  /** That lookup fails; `retryRecords` is its Try again. */
+  recordsFail: false,
+  retryRecords: vi.fn(),
+  /** The lead list fails to load. */
+  leadsFail: false,
 }));
 vi.mock("../api/useEditorLists", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/useEditorLists")>()),
@@ -74,13 +79,18 @@ vi.mock("../api/useEditorLists", async (importOriginal) => ({
   }),
   // As the real lookup: asked only for a whole address, and nothing until then.
   useServiceRecords: (email: string) =>
-    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
-      ? { data: network.records, isSuccess: true }
-      : { data: undefined, isSuccess: false },
+    !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
+      ? { data: undefined, isSuccess: false }
+      : network.recordsFail
+        ? { data: undefined, isSuccess: false, isError: true, isFetching: false, refetch: network.retryRecords }
+        : { data: network.records, isSuccess: true },
   useEpfCheck: () => network.epfTaken,
 }));
 vi.mock("../api/useOrgChartEntities", () => ({
-  useEmployeesBasicInfo: () => ({ data: [{ workEmail: "lead@wso2.com" }, { workEmail: "other@wso2.com" }] }),
+  useEmployeesBasicInfo: () =>
+    network.leadsFail
+      ? { data: undefined, isError: true }
+      : { data: [{ workEmail: "lead@wso2.com" }, { workEmail: "other@wso2.com" }] },
 }));
 vi.mock("../api/useScheduledChanges", () => ({
   useScheduledChanges: () => ({ data: [{ changes: { job_role: "QA" } }] }),
@@ -168,6 +178,9 @@ beforeEach(() => {
   network.schedule.mockReset().mockResolvedValue(undefined);
   network.epfTaken.mockReset().mockResolvedValue(false);
   network.records = [];
+  network.recordsFail = false;
+  network.retryRecords.mockReset();
+  network.leadsFail = false;
 });
 
 // An employment that has ended under the same work email, before this one.
@@ -415,5 +428,27 @@ describe("EditableGeneralInfo", () => {
       await user.tab();
       expect(screen.queryByText(NO_EARLIER)).toBeNull();
     });
+
+    // A failure isn't "none".
+    it("says when it couldn't check, and asks again", async () => {
+      network.recordsFail = true;
+      show();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.getByText("Couldn't check for an earlier employment under this work email.")).toBeInTheDocument();
+      expect(screen.queryByText(NO_EARLIER)).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Try again" }));
+      expect(network.retryRecords).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // Failed, the Lead and Additional leads lists would just be empty.
+  it("says when the lead list couldn't be loaded", async () => {
+    network.leadsFail = true;
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(
+      screen.getByText("Some of the lists to choose from couldn't be loaded, so a few fields may be missing options."),
+    ).toBeInTheDocument();
   });
 });

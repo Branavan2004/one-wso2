@@ -22,7 +22,7 @@
 // record in between would be working from a value about to change.
 
 import { useState } from "react";
-import { Box, Button, Typography } from "@wso2/oxygen-ui";
+import { Alert, Box, Button, Typography } from "@wso2/oxygen-ui";
 import { ClockIcon } from "@wso2/oxygen-ui-icons-react";
 import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
 import { describeError } from "@api/errors";
@@ -76,8 +76,24 @@ export default function PendingChangesBanner({
   const { showSuccess, showError } = useNotifications();
   const [confirming, setConfirming] = useState<ConfirmationContent | null>(null);
 
-  // A failed lookup leaves the record on its own rather than in an error box:
-  // the banner is extra, and its absence is the same as before it existed.
+  // A failed lookup is said, not left looking like nothing is scheduled: a
+  // change already queued would otherwise surprise whoever reads the record.
+  // The People App said so too ("Error while fetching scheduled changes").
+  if (scheduled.isError && !scheduled.data) {
+    return (
+      <Alert
+        severity="warning"
+        sx={{ mb: 2 }}
+        action={
+          <Button size="small" color="inherit" onClick={() => void scheduled.refetch()} disabled={scheduled.isFetching}>
+            Try again
+          </Button>
+        }
+      >
+        Couldn&apos;t check for scheduled changes to this record.
+      </Alert>
+    );
+  }
   const changes = scheduled.data ?? [];
   if (changes.length === 0) return null;
 

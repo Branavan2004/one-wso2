@@ -20,8 +20,10 @@
 
 import { useState } from "react";
 import {
+  Alert,
   Autocomplete,
   Box,
+  Button,
   Checkbox,
   FormControlLabel,
   MenuItem,
@@ -529,6 +531,26 @@ export default function GeneralInfoFields({
           <Typography sx={{ gridColumn: "1 / -1", fontSize: 13, color: "text.secondary" }}>
             No earlier employment to carry service over from.
           </Typography>
+        )}
+        {/* A failed lookup isn't "none": Relocation and the notices about
+            who held the address can't be offered until it answers. */}
+        {!offered && data.priorEmploymentsFailed && (
+          <Alert
+            severity="warning"
+            sx={{ gridColumn: "1 / -1", py: 0, fontSize: 13 }}
+            action={
+              <Button
+                size="small"
+                color="inherit"
+                onClick={data.retryPriorEmployments}
+                disabled={data.priorEmploymentsChecking}
+              >
+                Try again
+              </Button>
+            }
+          >
+            Couldn&apos;t check for an earlier employment under this work email.
+          </Alert>
         )}
       </FieldGroup>
 

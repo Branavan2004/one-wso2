@@ -19,9 +19,12 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScheduledChange } from "../api/peopleOpsTypes";
 
-const pending = vi.hoisted(() => ({ changes: [] as ScheduledChange[], cancel: vi.fn() }));
+const pending = vi.hoisted(() => ({ changes: [] as ScheduledChange[], cancel: vi.fn(), fails: false, refetch: vi.fn() }));
 vi.mock("../api/useScheduledChanges", () => ({
-  useScheduledChanges: () => ({ data: pending.changes, isError: false }),
+  useScheduledChanges: () =>
+    pending.fails
+      ? { data: undefined, isError: true, isFetching: false, refetch: pending.refetch }
+      : { data: pending.changes, isError: false },
   useCancelScheduledChange: () => ({ mutateAsync: pending.cancel, isPending: false }),
 }));
 
@@ -54,6 +57,8 @@ beforeEach(() => {
   pending.changes = [change()];
   pending.cancel.mockReset();
   pending.cancel.mockResolvedValue(undefined);
+  pending.fails = false;
+  pending.refetch.mockReset();
 });
 
 // Without it the record reads as settled when a change is already queued —
@@ -63,6 +68,15 @@ describe("PendingChangesBanner", () => {
     show(false);
     expect(screen.getByText("Team, Lead changes on 1 Dec 2026")).toBeInTheDocument();
     expect(screen.getByText("Scheduled by admin@wso2.com")).toBeInTheDocument();
+  });
+
+  // Not left looking like nothing is scheduled.
+  it("says when it couldn't check, and asks again", async () => {
+    pending.fails = true;
+    show(false);
+    expect(screen.getByText("Couldn't check for scheduled changes to this record.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(pending.refetch).toHaveBeenCalledTimes(1);
   });
 
   it("shows nothing when nothing is scheduled", () => {

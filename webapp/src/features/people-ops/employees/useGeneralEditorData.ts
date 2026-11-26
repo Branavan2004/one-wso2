@@ -59,6 +59,14 @@ export interface GeneralEditorData {
   priorEmployments: ServiceRecord[];
   /** Whether priorEmployments is the answer for the draft's work email. */
   priorEmploymentsSettled: boolean;
+  /**
+   * The lookup for the draft's work email failed, so nothing can be said
+   * about earlier employments — not even that there are none.
+   */
+  priorEmploymentsFailed: boolean;
+  /** Asks again after a failure; `priorEmploymentsChecking` while it does. */
+  retryPriorEmployments: () => void;
+  priorEmploymentsChecking: boolean;
   /** Every employment under the work email, eligible or not — onboarding names who holds it. */
   serviceRecords: ServiceRecord[];
 }
@@ -164,11 +172,14 @@ export function useGeneralEditorData(
   const priorEmployments = (records.data ?? [])
     .filter((r) => isEligiblePriorEmployment(r, draft.startDate, employee.employeeId))
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
+  const lookedUpThisEmail = lookupEmail.trim().toLowerCase() === draft.workEmail.trim().toLowerCase();
 
   return {
     options,
     isLoading: org.isLoading || extra.isLoading,
-    isError: org.isError || extra.isError,
+    // The lead list counts: failed, the Lead and Additional leads lists are
+    // just empty — the People App said so ("Error fetching manager emails").
+    isError: org.isError || extra.isError || Boolean(staff.isError),
     names: {
       // A designation reads without its band in the confirmation.
       of: (field, id) =>
@@ -190,7 +201,10 @@ export function useGeneralEditorData(
     probationMonths: probationMonthsAt(draft.companyId, draft.workLocation),
     probationMonthsAt,
     priorEmployments,
-    priorEmploymentsSettled: records.isSuccess && lookupEmail.trim().toLowerCase() === draft.workEmail.trim().toLowerCase(),
+    priorEmploymentsSettled: records.isSuccess && lookedUpThisEmail,
+    priorEmploymentsFailed: Boolean(records.isError) && lookedUpThisEmail,
+    retryPriorEmployments: () => void records.refetch(),
+    priorEmploymentsChecking: Boolean(records.isFetching),
     serviceRecords: records.data ?? [],
   };
 }
