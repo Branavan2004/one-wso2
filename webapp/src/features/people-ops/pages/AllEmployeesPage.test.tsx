@@ -15,7 +15,7 @@
 // under the License.
 
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Employee, EmployeeSearchPayload } from "../api/peopleOpsTypes";
 
@@ -66,6 +66,20 @@ function Where() {
   return <output aria-label="where">{search}</output>;
 }
 
+// A record page with Back, so a click that pushed two history entries shows:
+// Back would land on the record again instead of the list.
+function RecordPage() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>record page</p>
+      <button type="button" onClick={() => navigate(-1)}>
+        Back
+      </button>
+    </>
+  );
+}
+
 const show = (url = "/people-ops/employees") =>
   render(
     <MemoryRouter initialEntries={[url]}>
@@ -79,7 +93,7 @@ const show = (url = "/people-ops/employees") =>
             </>
           }
         />
-        <Route path="/people-ops/employees/:employeeId" element={<p>record page</p>} />
+        <Route path="/people-ops/employees/:employeeId" element={<RecordPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -133,10 +147,33 @@ describe("All Employees", () => {
     ]);
   });
 
-  it("opens an employee's record from their row", () => {
+  // Once: the row leaves the link's own click alone, so Back is one step.
+  it("opens an employee's record from their name, and Back returns to the list", () => {
     show();
     fireEvent.click(screen.getByRole("link", { name: "Asha Perera" }));
     expect(screen.getByText("record page")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("link", { name: "Asha Perera" })).toBeInTheDocument();
+  });
+
+  // As in the People App and the report tables.
+  const ashaRow = () => screen.getByRole("link", { name: "Asha Perera" }).closest("tr") as HTMLElement;
+
+  it("opens an employee's record from anywhere on their row", () => {
+    show();
+    fireEvent.click(within(ashaRow()).getByText("Engineer"));
+    expect(screen.getByText("record page")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("link", { name: "Asha Perera" })).toBeInTheDocument();
+  });
+
+  // A modified or middle click is meant for a new tab or window.
+  it("leaves a modified or middle click on a row alone", () => {
+    show();
+    fireEvent.click(within(ashaRow()).getByText("Engineer"), { metaKey: true });
+    fireEvent.click(within(ashaRow()).getByText("Engineer"), { ctrlKey: true });
+    fireEvent.click(within(ashaRow()).getByText("Engineer"), { button: 1 });
+    expect(screen.queryByText("record page")).toBeNull();
   });
 
   it("reads a list from its address, so Back from a record returns to it", () => {

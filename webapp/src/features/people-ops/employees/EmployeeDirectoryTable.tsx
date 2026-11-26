@@ -35,7 +35,7 @@ import {
   Tooltip,
   Typography,
 } from "@wso2/oxygen-ui";
-import { Link as RouterLink } from "react-router";
+import { Link as RouterLink, useNavigate } from "react-router";
 import { formatProfileDate, fullName } from "@features/my/api/derive";
 import EmployeeAvatar from "@features/my/my-team/components/EmployeeAvatar";
 import { employeeStatusMeta } from "@features/my/my-team/util/employeeStatus";
@@ -135,6 +135,8 @@ export default function EmployeeDirectoryTable({
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: DirectoryPageSize) => void;
 }) {
+  const navigate = useNavigate();
+
   return (
     <Box>
       <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1 }}>
@@ -186,7 +188,24 @@ export default function EmployeeDirectoryTable({
               </TableRow>
             ) : (
               rows.map((row) => (
-                <TableRow key={row.employeeId} hover>
+                <TableRow
+                  key={row.employeeId}
+                  hover
+                  // The whole row opens the record, as in the People App and
+                  // the report tables. The name stays a real link, for the
+                  // keyboard and for opening in a new tab, so the row leaves
+                  // alone a click on a link (it navigates already: handling it
+                  // too would push two history entries) and a middle or
+                  // modified click (meant for a new tab or window).
+                  onClick={(event) => {
+                    if (event.defaultPrevented) return;
+                    if (event.button !== 0) return;
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    if ((event.target as HTMLElement).closest("a")) return;
+                    navigate(employeeDetailPath(row.employeeId));
+                  }}
+                  sx={{ cursor: "pointer" }}
+                >
                   {COLUMNS.map((col) => (
                     <TableCell key={col.label} sx={{ overflow: "hidden" }}>
                       {col.cell(row)}
