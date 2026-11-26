@@ -103,6 +103,35 @@ export function visibleDesignations(designations: Designation[], query: string, 
     });
 }
 
+export type DesignationSortKey = "designation" | "jobBand" | "employees" | "status";
+export type DesignationSort = { key: DesignationSortKey; direction: "asc" | "desc" } | null;
+
+/**
+ * Designations ordered by the column heading last clicked, or left in the
+ * order visibleDesignations gives (`null`), as the People App's grid did.
+ *
+ * A designation with no job band sorts last whichever way the band runs, so
+ * a descending list doesn't open on blanks. The sort is stable: rows that
+ * tie keep the starting order (active first, then job band, then name).
+ */
+export function sortDesignations(rows: Designation[], sort: DesignationSort): Designation[] {
+  if (!sort) return rows;
+  const sign = sort.direction === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    switch (sort.key) {
+      case "designation":
+        return sign * a.designation.localeCompare(b.designation, undefined, { sensitivity: "base" });
+      case "jobBand":
+        if (a.jobBand === null || b.jobBand === null) return Number(a.jobBand === null) - Number(b.jobBand === null);
+        return sign * (a.jobBand - b.jobBand);
+      case "employees":
+        return sign * (a.activeEmployeeCount - b.activeEmployeeCount);
+      case "status":
+        return sign * (Number(b.isActive) - Number(a.isActive));
+    }
+  });
+}
+
 /** The job bands a list spans — "5", "3–7", or "—" when none has one. */
 export function jobBandRange(designations: Designation[]): string {
   const bands = designations.map((d) => d.jobBand).filter((b): b is number => b !== null);

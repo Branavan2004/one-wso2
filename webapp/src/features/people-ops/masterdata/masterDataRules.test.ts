@@ -27,6 +27,7 @@ import {
   jobBandRange,
   selectableCareerFunctions,
   showsUnassigned,
+  sortDesignations,
   unassignedEmployeeCount,
   visibleCareerFunctions,
   visibleDesignations,
@@ -100,6 +101,31 @@ describe("designations", () => {
   it("lists active first, then by job band with none last, then by name", () => {
     const list = [des(1, "B", { jobBand: 5 }), des(2, "A", { jobBand: null }), des(3, "C", { jobBand: 2 }), des(4, "D", { isActive: false, jobBand: 1 })];
     expect(visibleDesignations(list, "", "all").map((d) => d.id)).toEqual([3, 1, 2, 4]);
+  });
+
+  it("sorts by a column either way, with no job band last both ways and ties in the starting order", () => {
+    const start = visibleDesignations(
+      [
+        des(1, "beta", { jobBand: 5, activeEmployeeCount: 3 }),
+        des(2, "Alpha", { jobBand: null, activeEmployeeCount: 9 }),
+        des(3, "gamma", { jobBand: 2, activeEmployeeCount: 3 }),
+        des(4, "Delta", { isActive: false, jobBand: 1, activeEmployeeCount: 0 }),
+      ],
+      "",
+      "all",
+    );
+    const ids = (sort: Parameters<typeof sortDesignations>[1]) => sortDesignations(start, sort).map((d) => d.id);
+
+    expect(ids(null)).toEqual([3, 1, 2, 4]);
+    expect(ids({ key: "designation", direction: "asc" })).toEqual([2, 1, 4, 3]);
+    expect(ids({ key: "designation", direction: "desc" })).toEqual([3, 4, 1, 2]);
+    expect(ids({ key: "jobBand", direction: "asc" })).toEqual([4, 3, 1, 2]);
+    expect(ids({ key: "jobBand", direction: "desc" })).toEqual([1, 3, 4, 2]);
+    // 3 and 1 tie on employees, so they keep the starting order both ways.
+    expect(ids({ key: "employees", direction: "asc" })).toEqual([4, 3, 1, 2]);
+    expect(ids({ key: "employees", direction: "desc" })).toEqual([2, 3, 1, 4]);
+    expect(ids({ key: "status", direction: "asc" })).toEqual([3, 1, 2, 4]);
+    expect(ids({ key: "status", direction: "desc" })).toEqual([4, 3, 1, 2]);
   });
 
   it("sums up the job bands a list spans", () => {

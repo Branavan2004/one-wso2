@@ -39,6 +39,7 @@ import {
   TableHead,
   TablePagination,
   TableRow,
+  TableSortLabel,
   TextField,
   Tooltip,
   Typography,
@@ -66,11 +67,14 @@ import {
   firstSelection,
   jobBandRange,
   showsUnassigned,
+  sortDesignations,
   unassignedEmployeeCount,
   visibleCareerFunctions,
   visibleDesignations,
   type CareerFunction,
   type Designation,
+  type DesignationSort,
+  type DesignationSortKey,
   type StatusFilter,
 } from "../masterdata/careerFunctions";
 
@@ -412,15 +416,42 @@ function DesignationPanel({
 }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [sort, setSort] = useState<DesignationSort>(null);
   const [askedPage, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const rows = visibleDesignations(designations, search, status);
+  const rows = sortDesignations(visibleDesignations(designations, search, status), sort);
   const employees = rows.reduce((sum, d) => sum + d.activeEmployeeCount, 0);
   // An edit that moves a designation away can shrink the list past this page.
   const page = lastRealPage(askedPage, rows.length, pageSize);
   const pageRows = rows.slice(page * pageSize, page * pageSize + pageSize);
   // Held back while loading, so stale counts never sit above a skeleton.
   const figure = (value: string | number) => (isLoading ? "—" : value);
+
+  // As on the Org Structure tabs: a first click sorts ascending, clicking the
+  // same heading again reverses it, and either goes back to the first page.
+  // Picking another career function remounts this panel, so the sort resets
+  // with the search.
+  const sortBy = (key: DesignationSortKey) => {
+    setSort((prev) =>
+      prev?.key === key ? { key, direction: prev.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" },
+    );
+    setPage(0);
+  };
+  const sortHeading = (key: DesignationSortKey, text: string, align: "left" | "right" | "center", width?: number) => (
+    <TableCell
+      sx={{ fontWeight: 700, width, whiteSpace: "nowrap" }}
+      align={align}
+      sortDirection={sort?.key === key ? sort.direction : false}
+    >
+      <TableSortLabel
+        active={sort?.key === key}
+        direction={sort?.key === key ? sort.direction : "asc"}
+        onClick={() => sortBy(key)}
+      >
+        {text}
+      </TableSortLabel>
+    </TableCell>
+  );
 
   return (
     <Card variant="outlined" sx={{ overflow: "hidden" }}>
@@ -478,16 +509,10 @@ function DesignationPanel({
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700 }}>Designation</TableCell>
-              <TableCell sx={{ fontWeight: 700, width: 100 }} align="right">
-                Job band
-              </TableCell>
-              <TableCell sx={{ fontWeight: 700, width: 150 }} align="right">
-                Active employees
-              </TableCell>
-              <TableCell sx={{ fontWeight: 700, width: 110 }} align="center">
-                Status
-              </TableCell>
+              {sortHeading("designation", "Designation", "left")}
+              {sortHeading("jobBand", "Job band", "right", 110)}
+              {sortHeading("employees", "Active employees", "right", 170)}
+              {sortHeading("status", "Status", "center", 110)}
               <TableCell sx={{ width: 60 }} />
             </TableRow>
           </TableHead>

@@ -106,6 +106,37 @@ describe("Career Functions", () => {
     expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Engineer", "Senior Engineer"]);
   });
 
+  it("sorts designations from a column heading, reversing on a second click and going back to page 1", async () => {
+    data.designations = Array.from({ length: 27 }, (_, i) => ({
+      id: 100 + i,
+      designation: `Title ${String(i + 1).padStart(2, "0")}`,
+      jobBand: i + 1,
+      careerFunctionId: 1,
+      isActive: true,
+      activeEmployeeCount: 27 - i,
+    }));
+    const titles = () => screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent);
+    const heading = (name: string) => screen.getByRole("columnheader", { name });
+    show(<CareerFunctionsPage />);
+    expect(titles()[0]).toBe("Title 01");
+    await userEvent.click(screen.getByRole("button", { name: /next page/i }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Active employees" }));
+    expect(heading("Active employees")).toHaveAttribute("aria-sort", "ascending");
+    expect(titles()[0]).toBe("Title 27");
+    expect(screen.getByText("1–25 of 27")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Active employees" }));
+    expect(heading("Active employees")).toHaveAttribute("aria-sort", "descending");
+    expect(titles()[0]).toBe("Title 01");
+
+    await userEvent.click(screen.getByRole("button", { name: "Designation" }));
+    await userEvent.click(screen.getByRole("button", { name: "Designation" }));
+    expect(heading("Designation")).toHaveAttribute("aria-sort", "descending");
+    expect(heading("Active employees")).not.toHaveAttribute("aria-sort");
+    expect(titles()[0]).toBe("Title 27");
+  });
+
   // An edit that moves the last page's designations to another career
   // function: the table would otherwise sit empty under a pager on page 1.
   it("goes back to the last page with rows when an edit shrinks the list", async () => {
