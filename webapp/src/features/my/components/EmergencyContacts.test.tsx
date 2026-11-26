@@ -16,7 +16,7 @@
  * under the License.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmergencyContact } from "../api/types";
@@ -121,6 +121,59 @@ describe("EmergencyContacts", () => {
       expect(mutate.mock.calls[0][0]).toEqual({
         emergencyContacts: [{ name: "Nimal", relationship: "Sibling", telephone: null, mobile: asha.mobile }],
       });
+    });
+
+    // On someone's record, as the record's other editors confirm: each
+    // contact changed, removed or added, before → after.
+    it("lists each change before → after for an admin, and saves once confirmed", async () => {
+      const asha = { name: "Asha", relationship: "Sister", telephone: null, mobile: "0771111111" };
+      const ravi = { name: "Ravi", relationship: "Brother", telephone: "0112222222", mobile: "0772222222" };
+      const kamal = { name: "Kamal", relationship: "Father", telephone: null, mobile: "0773333333" };
+      const mina = { name: "Mina", relationship: "Mother", telephone: null, mobile: "0775555555" };
+      render(
+        <NotificationsProvider>
+          <EmergencyContacts contacts={[asha, ravi, kamal, mina]} employeeId="E1" listChanges />
+        </NotificationsProvider>,
+      );
+      const user = userEvent.setup();
+      // Pasted rather than typed key by key: quicker under a loaded test run.
+      const enter = async (field: string, row: number, value: string) => {
+        const input = screen.getAllByRole("textbox", { name: field })[row];
+        await user.clear(input);
+        await user.click(input);
+        await user.paste(value);
+      };
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      // Asha: only her mobile. Ravi: renamed. Kamal: removed. Mina: as she was. Sam: added.
+      await enter("Mobile", 0, "0779999999");
+      await enter("Name", 1, "Ravindu");
+      await user.click(screen.getAllByRole("button", { name: "Remove contact" })[2]);
+      await user.click(screen.getByRole("button", { name: "Add contact" }));
+      await enter("Name", 3, "Sam");
+      await enter("Relationship", 3, "Brother");
+      await enter("Mobile", 3, "0774444444");
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+      expect(screen.queryByText("Are you sure you want to save these changes?")).toBeNull();
+      const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+      expect(within(dialog).getByText("Update Emergency contacts?")).toBeInTheDocument();
+      const rows = Array.from(dialog.querySelectorAll("dt")).map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+      expect(rows).toEqual([
+        ["Changed: Asha", "Asha (Sister) · 0771111111  →  Asha (Sister) · 0779999999"],
+        ["Changed: Ravi", "Ravi (Brother) · 0772222222, 0112222222  →  Ravindu (Brother) · 0772222222, 0112222222"],
+        ["Removed", "Kamal (Father) · 0773333333  →  —"],
+        ["Added", "—  →  Sam (Brother) · 0774444444"],
+      ]);
+      expect(mutate).not.toHaveBeenCalled();
+
+      await user.click(within(dialog).getByRole("button", { name: "Update" }));
+      expect(mutate).toHaveBeenCalledTimes(1);
+      expect(mutate.mock.calls[0][0].emergencyContacts.map((c: EmergencyContact) => c.name)).toEqual([
+        "Asha",
+        "Ravindu",
+        "Mina",
+        "Sam",
+      ]);
     });
 
     it("saves nothing when the confirmation is cancelled, and keeps the edit", async () => {

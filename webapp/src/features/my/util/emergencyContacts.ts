@@ -67,3 +67,39 @@ export function contactsProblem(rows: EmergencyContact[]): string | null {
   if (new Set(mobiles).size !== mobiles.length) return "Each emergency contact needs a different mobile number";
   return null;
 }
+
+/** A contact as a confirmation reads it: "Jane Perera (Mother) · 0771234567, 0112345678". */
+export function describeContact(c: EmergencyContact): string {
+  const saved = toSavedContact(c);
+  const phones = [saved.mobile, saved.telephone].filter(Boolean).join(", ");
+  return `${saved.name || "—"} (${saved.relationship || "—"})${phones ? ` · ${phones}` : ""}`;
+}
+
+/** A contact in an edit, known by the row it's in, so a renamed one is one change. */
+export type ContactRow = EmergencyContact & { _id: string };
+
+/**
+ * What an edit does to the contacts, for an admin's "Confirm update": each one
+ * changed, removed or added, before → after, and nothing for one left as it
+ * was. Phone numbers are part of each, so a change to only a number is listed
+ * — the People App named contacts by name and relationship alone, so such a
+ * change confirmed an empty list.
+ */
+export function contactChangeRows(
+  before: ContactRow[],
+  after: ContactRow[],
+): { label: string; from: string; to: string }[] {
+  const same = (a: EmergencyContact, b: EmergencyContact) =>
+    JSON.stringify(toSavedContact(a)) === JSON.stringify(toSavedContact(b));
+  const rows: { label: string; from: string; to: string }[] = [];
+  for (const old of before) {
+    const now = after.find((c) => c._id === old._id);
+    if (!now) rows.push({ label: "Removed", from: describeContact(old), to: "—" });
+    else if (!same(old, now))
+      rows.push({ label: `Changed: ${old.name.trim() || "—"}`, from: describeContact(old), to: describeContact(now) });
+  }
+  for (const added of after.filter((c) => !before.some((old) => old._id === c._id))) {
+    rows.push({ label: "Added", from: "—", to: describeContact(added) });
+  }
+  return rows;
+}

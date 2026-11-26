@@ -56,8 +56,9 @@ export default function ConfirmChangesDialog({
       <DialogContent>
         <Typography sx={{ fontSize: 14, mb: 1.5 }}>{`Update ${section}?`}</Typography>
         <Box component="dl" sx={{ m: 0 }}>
-          {rows.map((row) => (
-            <Box key={row.label} sx={{ mb: 1.25 }}>
+          {/* Labels can repeat — two contacts added — so the position keys them too. */}
+          {rows.map((row, i) => (
+            <Box key={`${i}-${row.label}`} sx={{ mb: 1.25 }}>
               <Typography component="dt" sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
                 {row.label}
               </Typography>

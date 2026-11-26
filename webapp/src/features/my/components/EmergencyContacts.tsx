@@ -34,10 +34,12 @@ import {
   MAX_CONTACTS,
   NAME_MAX,
   RELATIONSHIP_MAX,
+  contactChangeRows,
   contactsProblem,
   hasBadTelephone,
   toSavedContact,
 } from "../util/emergencyContacts";
+import ConfirmChangesDialog from "@features/people-ops/employees/ConfirmChangesDialog";
 import { CONFIRM_DISCARD, CONFIRM_SAVE } from "./confirmations";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import type { EmergencyContact } from "../api/types";
@@ -86,12 +88,19 @@ export default function EmergencyContacts({
   isLoading,
   viewOnly = false,
   locked = false,
+  listChanges = false,
   onEditingChange,
 }: {
   contacts?: EmergencyContact[];
   employeeId?: string;
   isLoading?: boolean;
   viewOnly?: boolean;
+  /**
+   * An admin editing someone's record: the confirmation lists each contact
+   * changed, added or removed, before → after, as the record's other editors
+   * do. Someone editing their own keeps the plain question.
+   */
+  listChanges?: boolean;
   /** Another section of the record is being edited — one at a time. */
   locked?: boolean;
   onEditingChange?: (editing: boolean) => void;
@@ -102,6 +111,7 @@ export default function EmergencyContacts({
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationContent | null>(null);
+  const [confirmingChanges, setConfirmingChanges] = useState(false);
   const mutation = useUpdatePersonalInfo(employeeId);
   const { showSuccess, showError } = useNotifications();
 
@@ -310,7 +320,9 @@ export default function EmergencyContacts({
               variant="contained"
               size="small"
               // Asked first, as people-app asks — see CONFIRM_SAVE.
-              onClick={() => setConfirmation({ ...CONFIRM_SAVE, confirmAction: submit })}
+              onClick={() =>
+                listChanges ? setConfirmingChanges(true) : setConfirmation({ ...CONFIRM_SAVE, confirmAction: submit })
+              }
               disabled={!canSave}
             >
               {mutation.isPending ? "Saving…" : "Save changes"}
@@ -319,6 +331,18 @@ export default function EmergencyContacts({
         </>
       )}
       <ConfirmationDialog content={confirmation} onClose={() => setConfirmation(null)} />
+      {listChanges && (
+        <ConfirmChangesDialog
+          open={confirmingChanges}
+          section="Emergency contacts"
+          rows={contactChangeRows(initial, form)}
+          onConfirm={() => {
+            setConfirmingChanges(false);
+            submit();
+          }}
+          onClose={() => setConfirmingChanges(false)}
+        />
+      )}
     </Card>
   );
 }

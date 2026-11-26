@@ -254,6 +254,7 @@ export default function EmployeeDetailPage() {
                 employeeId={employeeId}
                 isLoading={personal.isPending}
                 viewOnly={!canEditPersonal}
+                listChanges
                 {...sectionLock("contacts")}
               />
             )}
