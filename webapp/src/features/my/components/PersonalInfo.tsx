@@ -488,9 +488,9 @@ function EditableGrid({
         gap: "14px 22px",
       }}
     >
-      <LabelledInput disabled={disabled} label="Personal email" value={form.personalEmail} onChange={onScalarChange("personalEmail")} error={validation.personalEmail} />
-      <LabelledInput disabled={disabled} label="Personal phone" value={form.personalPhone} onChange={onScalarChange("personalPhone")} error={validation.personalPhone} />
-      <LabelledInput disabled={disabled} label="Resident number" value={form.residentNumber} onChange={onScalarChange("residentNumber")} error={validation.residentNumber} />
+      <LabelledInput disabled={disabled} label="Personal email" value={form.personalEmail} onChange={onScalarChange("personalEmail")} error={validation.personalEmail} inputMode="email" />
+      <LabelledInput disabled={disabled} label="Personal phone" value={form.personalPhone} onChange={onScalarChange("personalPhone")} error={validation.personalPhone} inputMode="tel" />
+      <LabelledInput disabled={disabled} label="Resident number" value={form.residentNumber} onChange={onScalarChange("residentNumber")} error={validation.residentNumber} inputMode="tel" />
       {/* people-app's order: the address top to bottom, postal code last. */}
       <LabelledInput disabled={disabled} label="Address line 1" value={form.addressLine1} onChange={onScalarChange("addressLine1")} span={2} error={validation.addressLine1} />
       <LabelledInput disabled={disabled} label="Address line 2" value={form.addressLine2} onChange={onScalarChange("addressLine2")} span={2} error={validation.addressLine2} />
@@ -578,6 +578,7 @@ function LabelledInput({
   error,
   options,
   type,
+  inputMode,
   disabled,
 }: {
   label: string;
@@ -588,6 +589,12 @@ function LabelledInput({
   /** A pick list instead of free text. */
   options?: string[];
   type?: "date";
+  /**
+   * The keyboard a phone shows — as the People App's Me page had it. A hint
+   * only: `type="email"` would also have the browser trim and check the
+   * value, against the card's own rules.
+   */
+  inputMode?: "email" | "tel";
   disabled: boolean;
 }) {
   return (
@@ -618,7 +625,7 @@ function LabelledInput({
         // input is named here — otherwise a screen reader announces it bare.
         // A date is capped, or Chrome takes a six-digit year when typed.
         slotProps={{
-          htmlInput: { "aria-label": label, ...(type === "date" && { max: "9999-12-31" }) },
+          htmlInput: { "aria-label": label, inputMode, ...(type === "date" && { max: "9999-12-31" }) },
           // A pick list's visible box is what's announced, so it's named too.
           ...(options && { select: { SelectDisplayProps: { "aria-label": label } as HTMLAttributes<HTMLDivElement> } }),
         }}

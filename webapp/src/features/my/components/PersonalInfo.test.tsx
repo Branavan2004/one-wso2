@@ -128,6 +128,17 @@ describe("PersonalInfo", () => {
     expect(names).toEqual(PEOPLE_APP_ORDER);
   });
 
+  // A phone shows an email keyboard or a number pad, as the People App's Me page did.
+  it("asks a phone for the email keyboard or number pad where they fit", async () => {
+    render(card(info("Colombo")));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const modeOf = (name: string) => screen.getByRole("textbox", { name }).getAttribute("inputmode");
+    expect(modeOf("Personal email")).toBe("email");
+    expect(modeOf("Personal phone")).toBe("tel");
+    expect(modeOf("Resident number")).toBe("tel");
+    expect(modeOf("City")).toBeNull();
+  });
+
   it("shows them in the same order when not editing", () => {
     render(card(info("Colombo")));
 

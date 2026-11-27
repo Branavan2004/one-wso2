@@ -153,6 +153,19 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     expect(screen.getByText("Employment")).toBeInTheDocument();
   });
 
+  // As on the Me page: an email keyboard or a number pad on a phone.
+  it("asks a phone for the email keyboard or number pad where they fit", async () => {
+    show(<SingleOnboardingPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Add contact" }));
+    const modeOf = (name: RegExp) => screen.getByRole("textbox", { name }).getAttribute("inputmode");
+    expect(modeOf(/Personal email/)).toBe("email");
+    expect(modeOf(/Personal phone/)).toBe("tel");
+    expect(modeOf(/Resident number/)).toBe("tel");
+    expect(modeOf(/Mobile/)).toBe("tel");
+    expect(modeOf(/Telephone/)).toBe("tel");
+    expect(modeOf(/City/)).toBeNull();
+  });
+
   it("creates the employee once the job details are in and it's confirmed", async () => {
     show(<SingleOnboardingPage />);
     const user = userEvent.setup();

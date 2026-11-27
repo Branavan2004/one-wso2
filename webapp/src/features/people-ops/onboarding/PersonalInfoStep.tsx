@@ -45,7 +45,15 @@ export default function PersonalInfoStep({
   const field = (
     key: TextKey,
     label: string,
-    opts: { required?: boolean; options?: readonly string[]; type?: "date"; span?: boolean; onBlur?: () => void } = {},
+    opts: {
+      required?: boolean;
+      options?: readonly string[];
+      type?: "date";
+      /** The keyboard a phone shows; a hint only, the value isn't checked by the browser. */
+      inputMode?: "email" | "tel";
+      span?: boolean;
+      onBlur?: () => void;
+    } = {},
   ) => (
     <TextField
       size="small"
@@ -61,7 +69,11 @@ export default function PersonalInfoStep({
       type={opts.type}
       sx={opts.span ? { gridColumn: { md: "span 2" } } : undefined}
       slotProps={
-        opts.type === "date" ? { inputLabel: { shrink: true }, htmlInput: { max: "9999-12-31" } } : undefined
+        opts.type === "date"
+          ? { inputLabel: { shrink: true }, htmlInput: { max: "9999-12-31" } }
+          : opts.inputMode
+            ? { htmlInput: { inputMode: opts.inputMode } }
+            : undefined
       }
     >
       {opts.options?.map((o) => (
@@ -95,10 +107,11 @@ export default function PersonalInfoStep({
       <FieldGroup title="Contact">
         {/* Stored lower-case, so one address is never kept in two casings. */}
         {field("personalEmail", "Personal email", {
+          inputMode: "email",
           onBlur: () => set({ personalEmail: draft.personalEmail.trim().toLowerCase() }),
         })}
-        {field("personalPhone", "Personal phone")}
-        {field("residentNumber", "Resident number")}
+        {field("personalPhone", "Personal phone", { inputMode: "tel" })}
+        {field("residentNumber", "Resident number", { inputMode: "tel" })}
       </FieldGroup>
 
       <FieldGroup title="Address">
@@ -126,12 +139,20 @@ export default function PersonalInfoStep({
                 value={contact.relationship}
                 onChange={(e) => setContact(index, { relationship: e.target.value })}
               />
-              <TextField size="small" required label="Mobile" value={contact.mobile} onChange={(e) => setContact(index, { mobile: e.target.value })} />
+              <TextField
+                size="small"
+                required
+                label="Mobile"
+                value={contact.mobile}
+                onChange={(e) => setContact(index, { mobile: e.target.value })}
+                slotProps={{ htmlInput: { inputMode: "tel" } }}
+              />
               <TextField
                 size="small"
                 label="Telephone"
                 value={contact.telephone ?? ""}
                 onChange={(e) => setContact(index, { telephone: e.target.value })}
+                slotProps={{ htmlInput: { inputMode: "tel" } }}
               />
               <Tooltip title="Remove contact">
                 <IconButton

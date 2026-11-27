@@ -489,7 +489,8 @@ function EditRow({
         disabled={disabled}
         placeholder="Optional"
         error={telephoneError}
-        slotProps={{ htmlInput: { "aria-label": "Telephone" } }}
+        // A phone's number pad, as the People App's Me page had it.
+        slotProps={{ htmlInput: { "aria-label": "Telephone", inputMode: "tel" } }}
       />
       <TextField
         size="small"
@@ -497,7 +498,7 @@ function EditRow({
         onChange={(e) => onChange({ ...contact, mobile: e.target.value })}
         disabled={disabled}
         error={mobileError}
-        slotProps={{ htmlInput: { "aria-label": "Mobile" } }}
+        slotProps={{ htmlInput: { "aria-label": "Mobile", inputMode: "tel" } }}
       />
       <Tooltip title={canRemove ? "Remove contact" : "At least one emergency contact is required"}>
         {/* A disabled button takes no pointer events, so the tooltip hangs

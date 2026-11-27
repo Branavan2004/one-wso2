@@ -176,6 +176,15 @@ describe("EmergencyContacts", () => {
       ]);
     });
 
+    // A phone shows a number pad for the numbers, as the People App's Me page did.
+    it("asks a phone for the number pad on the numbers", async () => {
+      render(card([contact("Asha")]));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.getByRole("textbox", { name: "Telephone" })).toHaveAttribute("inputmode", "tel");
+      expect(screen.getByRole("textbox", { name: "Mobile" })).toHaveAttribute("inputmode", "tel");
+      expect(screen.getByRole("textbox", { name: "Name" })).not.toHaveAttribute("inputmode");
+    });
+
     it("saves nothing when the confirmation is cancelled, and keeps the edit", async () => {
       await renameFirst([contact("Asha")], "Nimal");
       await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
