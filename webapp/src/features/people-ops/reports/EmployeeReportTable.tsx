@@ -430,7 +430,7 @@ export default function EmployeeReportTable({
                       minWidth: COLUMN_WIDTHS[key] ?? 120,
                     }}
                   >
-                    {col?.label ?? key}
+                    {col?.previewLabel ?? col?.label ?? key}
                   </TableCell>
                 );
               })}

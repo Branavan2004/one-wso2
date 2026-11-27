@@ -129,6 +129,19 @@ describe("the Columns button", () => {
     await userEvent.setup().hover(screen.getByRole("button", { name: /columns/i }));
     expect(await screen.findByText("Choose which columns to export")).toBeInTheDocument();
   });
+
+  // The preview lists emails where the CSV has names; the People App's
+  // heading said so (decided 2026-11-27).
+  it("heads the preview's Additional Manager column as emails, the picker as the CSV has it", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("button", { name: /columns/i }));
+    await user.click(screen.getByRole("button", { name: "Deselect all" }));
+    await user.click(screen.getByRole("checkbox", { name: "Additional Manager" }));
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(screen.getByRole("columnheader", { name: "Additional Manager (Emails)" })).toBeInTheDocument();
+  });
 });
 
 // The backend refuses search text outside its pattern with a 400, which read

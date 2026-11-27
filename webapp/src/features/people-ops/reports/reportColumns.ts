@@ -31,6 +31,11 @@ export interface ColumnDef {
   key: string;
   /** Human-readable label, shown in the column selector and as the table header. */
   label: string;
+  /**
+   * The preview's header instead, where the preview shows something other
+   * than the CSV does — as the People App's headings said.
+   */
+  previewLabel?: string;
   /** Display group — mirrors the People App Onboard page's section names. */
   group: string;
   /**
@@ -75,7 +80,14 @@ export const EMPLOYEE_COLUMNS: ColumnDef[] = [
   // Management
   { key: "reportsTo", label: "Reports To", group: "Management" },
   { key: "leadEmail", label: "Lead Email", group: "Management" },
-  { key: "additionalManager", label: "Additional Manager", group: "Management" },
+  // The preview lists emails, the CSV names: the People App's heading said so
+  // (decided 2026-11-27), and someone comparing the two then knows why.
+  {
+    key: "additionalManager",
+    label: "Additional Manager",
+    previewLabel: "Additional Manager (Emails)",
+    group: "Management",
+  },
 ];
 
 /** Personal details — offered on both reports, never selected by default (as in People App). */
