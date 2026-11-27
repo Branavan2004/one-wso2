@@ -105,6 +105,10 @@ export default function PersonalInfo({
 }) {
   const initial = useMemo<FormState>(() => toFormState(personalInfo), [personalInfo]);
   const [form, setForm] = useState<FormState>(initial);
+  // What the edit opened with — the record, plus a full name offered for one
+  // that has none (see withFullName) — so closing asks first only when the
+  // admin has changed something themselves.
+  const [opened, setOpened] = useState<FormState>(initial);
   const [editing, setEditing] = useEditingState(onEditingChange);
   const [confirmingChanges, setConfirmingChanges] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -149,7 +153,9 @@ export default function PersonalInfo({
   const canSave = editing && isDirty && !hasValidationError && !mutation.isPending && Boolean(employeeId);
 
   const enterEdit = () => {
-    setForm(initial);
+    const start = canEditIdentity ? withFullName(initial) : initial;
+    setForm(start);
+    setOpened(start);
     setError(null);
     setEditing(true);
   };
@@ -161,7 +167,8 @@ export default function PersonalInfo({
   // Both ways out of an edit — Discard changes and the corner ✕ — throw it
   // away, so both ask first when there is something to lose.
   const askDiscard = () => {
-    if (!isDirty) discardEdit();
+    const changedSinceOpening = Object.keys(buildPatch(opened, form, canEditIdentity)).length > 0;
+    if (!isDirty || !changedSinceOpening) discardEdit();
     else setConfirmation({ ...CONFIRM_DISCARD, confirmAction: discardEdit });
   };
   const submit = () => {
@@ -457,6 +464,18 @@ function personalChangeRows(initial: FormState, current: FormState): ChangeRow[]
   }));
 }
 
+/**
+ * A record with no full name is offered first + last for it when an admin
+ * edits it, as the People App's editor did (decided 2026-11-27). It's a
+ * change like any other: listed in the confirmation, and the admin's to
+ * change or clear. A full name already on the record is never touched.
+ */
+function withFullName(f: FormState): FormState {
+  if (f.fullName.trim()) return f;
+  const offered = `${f.firstName.trim()} ${f.lastName.trim()}`.trim();
+  return offered ? { ...f, fullName: offered } : f;
+}
+
 /** A list of choices that still offers the value already saved, if it isn't one of them. */
 function withValue(options: readonly string[], value: string): string[] {
   const v = value.trim();
@@ -551,13 +570,15 @@ function IdentityEditGrid({
 }) {
   return (
     <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" }, gap: "14px 22px" }}>
-      <LabelledInput disabled={disabled} label="Title" value={form.title} onChange={onChange("title")} error={validation.title} options={withValue(TITLES, form.title)} />
-      <LabelledInput disabled={disabled} label="First name" value={form.firstName} onChange={onChange("firstName")} error={validation.firstName} />
-      <LabelledInput disabled={disabled} label="Last name" value={form.lastName} onChange={onChange("lastName")} error={validation.lastName} />
-      <LabelledInput disabled={disabled} label="NIC/Passport" value={form.nicOrPassport} onChange={onChange("nicOrPassport")} error={validation.nicOrPassport} />
-      <LabelledInput disabled={disabled} label="Full name" value={form.fullName} onChange={onChange("fullName")} span={2} error={validation.fullName} />
-      <LabelledInput disabled={disabled} label="Date of birth" value={form.dob} onChange={onChange("dob")} error={validation.dob} type="date" />
+      {/* Each marked required, as the People App and onboarding mark them. */}
+      <LabelledInput required disabled={disabled} label="Title" value={form.title} onChange={onChange("title")} error={validation.title} options={withValue(TITLES, form.title)} />
+      <LabelledInput required disabled={disabled} label="First name" value={form.firstName} onChange={onChange("firstName")} error={validation.firstName} />
+      <LabelledInput required disabled={disabled} label="Last name" value={form.lastName} onChange={onChange("lastName")} error={validation.lastName} />
+      <LabelledInput required disabled={disabled} label="NIC/Passport" value={form.nicOrPassport} onChange={onChange("nicOrPassport")} error={validation.nicOrPassport} />
+      <LabelledInput required disabled={disabled} label="Full name" value={form.fullName} onChange={onChange("fullName")} span={2} error={validation.fullName} />
+      <LabelledInput required disabled={disabled} label="Date of birth" value={form.dob} onChange={onChange("dob")} error={validation.dob} type="date" />
       <LabelledInput
+        required
         disabled={disabled}
         label="Gender"
         value={form.gender}
@@ -565,7 +586,7 @@ function IdentityEditGrid({
         error={validation.gender}
         options={withValue(GENDER_OPTIONS, form.gender)}
       />
-      <LabelledInput disabled={disabled} label="Nationality" value={form.nationality} onChange={onChange("nationality")} error={validation.nationality} />
+      <LabelledInput required disabled={disabled} label="Nationality" value={form.nationality} onChange={onChange("nationality")} error={validation.nationality} />
     </Box>
   );
 }
@@ -579,6 +600,7 @@ function LabelledInput({
   options,
   type,
   inputMode,
+  required,
   disabled,
 }: {
   label: string;
@@ -595,6 +617,8 @@ function LabelledInput({
    * value, against the card's own rules.
    */
   inputMode?: "email" | "tel";
+  /** Marked with a red `*` beside the label, and announced as required. */
+  required?: boolean;
   disabled: boolean;
 }) {
   return (
@@ -610,6 +634,11 @@ function LabelledInput({
         }}
       >
         {label}
+        {required && (
+          <Box component="span" aria-hidden sx={{ color: "error.main", fontWeight: 700, ml: 0.25 }}>
+            *
+          </Box>
+        )}
       </Typography>
       <TextField
         size="small"
@@ -625,7 +654,12 @@ function LabelledInput({
         // input is named here — otherwise a screen reader announces it bare.
         // A date is capped, or Chrome takes a six-digit year when typed.
         slotProps={{
-          htmlInput: { "aria-label": label, inputMode, ...(type === "date" && { max: "9999-12-31" }) },
+          htmlInput: {
+            "aria-label": label,
+            "aria-required": required || undefined,
+            inputMode,
+            ...(type === "date" && { max: "9999-12-31" }),
+          },
           // A pick list's visible box is what's announced, so it's named too.
           ...(options && { select: { SelectDisplayProps: { "aria-label": label } as HTMLAttributes<HTMLDivElement> } }),
         }}

@@ -471,6 +471,49 @@ describe("PersonalInfo for People Ops", () => {
     expect(mutate).toHaveBeenCalledWith({ lastName: "Perera" }, expect.anything());
   });
 
+  // As the People App's editor did (decided 2026-11-27).
+  it("offers first + last for a record with no full name, listed like any change", async () => {
+    render(adminCard({ ...info("Colombo"), fullName: "" }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue("Jane Doe");
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+    expect(dialog).toHaveTextContent("Full name");
+    expect(dialog).toHaveTextContent("Jane Doe");
+    await user.click(screen.getByRole("button", { name: "Update" }));
+    expect(mutate).toHaveBeenCalledWith({ fullName: "Jane Doe" }, expect.anything());
+  });
+
+  it("leaves a full name already on the record alone", async () => {
+    render(adminCard({ ...info("Colombo"), fullName: "Jane Amara Doe" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue("Jane Amara Doe");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  // The offered name isn't the admin's change, so there's nothing of theirs to lose.
+  it("closes without asking when only the offered full name differs", async () => {
+    render(adminCard({ ...info("Colombo"), fullName: "" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.queryByText(/discard all unsaved changes/)).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Full name" })).toBeNull();
+  });
+
+  // As the People App and onboarding mark them.
+  it("marks each required identity field", async () => {
+    render(adminCard(info("Colombo")));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    for (const name of ["First name", "Last name", "NIC/Passport", "Full name", "Nationality"]) {
+      expect(screen.getByRole("textbox", { name })).toHaveAttribute("aria-required", "true");
+    }
+    expect(screen.getByRole("textbox", { name: "City" })).not.toHaveAttribute("aria-required");
+    expect(screen.getByText("Title").textContent).toBe("Title*");
+    expect(screen.getByText("City").textContent).toBe("City");
+  });
+
   it("holds the identity fields to the People App's rules", async () => {
     render(adminCard(info("Colombo")));
     const user = userEvent.setup();
