@@ -22,6 +22,7 @@
 
 import type { Employee } from "@features/my/api/types";
 import { useOrgReference } from "@features/my/api/useOrgReference";
+import { isEmailAddress } from "@features/my/util/emailAddress";
 import type { OrgOption } from "@features/my/api/orgTypes";
 import { useEmployeesBasicInfo } from "../api/useOrgChartEntities";
 import { isEligiblePriorEmployment, useEditorLists, useServiceRecords, type ServiceRecord } from "../api/useEditorLists";
@@ -67,6 +68,13 @@ export interface GeneralEditorData {
   /** Asks again after a failure; `priorEmploymentsChecking` while it does. */
   retryPriorEmployments: () => void;
   priorEmploymentsChecking: boolean;
+  /**
+   * The draft's relocation link can't be sent, so it's dropped rather than
+   * refused: there's no whole work email to check it against (the backend
+   * refuses a link without one), or the earlier employments under the email
+   * don't include it (the start date moved before it, or the email changed).
+   */
+  staleLink: boolean;
   /** Every employment under the work email, eligible or not — onboarding names who holds it. */
   serviceRecords: ServiceRecord[];
 }
@@ -173,6 +181,13 @@ export function useGeneralEditorData(
     .filter((r) => isEligiblePriorEmployment(r, draft.startDate, employee.employeeId))
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
   const lookedUpThisEmail = lookupEmail.trim().toLowerCase() === draft.workEmail.trim().toLowerCase();
+  const priorEmploymentsSettled = records.isSuccess && lookedUpThisEmail;
+  // Without the email, the Relocation option isn't shown — a link kept then
+  // would be sent unseen, and refused at create.
+  const staleLink =
+    draft.continuousServiceRecord != null &&
+    (!isEmailAddress(draft.workEmail.trim()) ||
+      (priorEmploymentsSettled && !priorEmployments.some((r) => r.id === draft.continuousServiceRecord)));
 
   return {
     options,
@@ -201,7 +216,8 @@ export function useGeneralEditorData(
     probationMonths: probationMonthsAt(draft.companyId, draft.workLocation),
     probationMonthsAt,
     priorEmployments,
-    priorEmploymentsSettled: records.isSuccess && lookedUpThisEmail,
+    priorEmploymentsSettled,
+    staleLink,
     priorEmploymentsFailed: Boolean(records.isError) && lookedUpThisEmail,
     retryPriorEmployments: () => void records.refetch(),
     priorEmploymentsChecking: Boolean(records.isFetching),

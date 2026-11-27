@@ -103,12 +103,11 @@ function Wizard() {
     }
   }
 
-  // A relocation link the earlier employments no longer allow is dropped.
-  const staleLink =
-    data.priorEmploymentsSettled &&
-    job.continuousServiceRecord != null &&
-    !data.priorEmployments.some((r) => r.id === job.continuousServiceRecord);
-  const current = staleLink ? { ...job, continuousServiceRecord: null } : job;
+  // A relocation link that can't be sent — the work email cleared, or the
+  // earlier employments no longer allow it — is dropped. The next edit keeps
+  // it dropped, so an email typed back offers Relocation again, unticked:
+  // nothing is linked that wasn't ticked where it could be seen.
+  const current = data.staleLink ? { ...job, continuousServiceRecord: null } : job;
 
   const epf = current.epf.trim();
   const checked = epfCheck && epfCheck.epf === epf ? epfCheck : null;

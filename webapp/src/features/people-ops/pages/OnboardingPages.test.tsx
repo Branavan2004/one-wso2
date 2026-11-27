@@ -22,6 +22,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@api/http";
+import type { ServiceRecord } from "../api/useEditorLists";
 
 vi.mock("@api/useUserInfo", () => ({
   useUserInfo: () => ({ data: { privileges: [987, 999] }, isPending: false, isError: false, refetch: () => {} }),
@@ -51,6 +52,8 @@ const net = vi.hoisted(() => ({
   /** The returning-employee check fails; `retryReturning` is its Try again. */
   returningFails: false,
   retryReturning: vi.fn(),
+  /** The employments the relocation lookup finds under a work email. */
+  records: [] as ServiceRecord[],
   create: vi.fn(),
   bulk: vi.fn(),
   epfTaken: vi.fn(),
@@ -69,7 +72,11 @@ vi.mock("../api/useEditorLists", async (importOriginal) => ({
     isLoading: false,
     isError: false,
   }),
-  useServiceRecords: () => ({ data: [], isSuccess: true }),
+  // As the real lookup: asked only for a whole address, and nothing until then.
+  useServiceRecords: (email: string) =>
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
+      ? { data: net.records, isSuccess: true }
+      : { data: undefined, isSuccess: false },
   useEpfCheck: () => net.epfTaken,
 }));
 vi.mock("../api/useOrgChartEntities", () => ({
@@ -133,6 +140,7 @@ async function fillJob(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   net.returning = { latestEmployment: null, isCurrentEmployee: false, formerWorkEmail: null };
   net.returningFails = false;
+  net.records = [];
   net.retryReturning.mockReset();
   net.create.mockReset().mockResolvedValue(undefined);
   net.bulk.mockReset();
@@ -242,6 +250,39 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     expect(screen.getByText("Couldn't check whether this NIC/passport belongs to a former employee.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(net.retryReturning).toHaveBeenCalledTimes(1);
+  });
+
+  // Kept with the email gone, the link would be sent unseen and refused:
+  // "A continuous service record can only be linked when a work email is given".
+  it("drops the relocation link when the work email is cleared", async () => {
+    net.records = [
+      { id: 7, employeeId: "LK100001", startDate: "2018-01-02", employeeStatus: "Left", firstName: "Jane", lastName: "Perera" },
+    ];
+    show(<SingleOnboardingPage />);
+    const user = userEvent.setup();
+    await fillPersonal();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await fillJob(user);
+    const email = screen.getByRole("textbox", { name: "Work email" });
+    await user.type(email, "jane@wso2.com");
+    await user.tab();
+    await user.click(screen.getByRole("checkbox", { name: /Relocation/ }));
+
+    await user.clear(email);
+    await user.tab();
+    expect(screen.queryByRole("checkbox", { name: /Relocation/ })).toBeNull();
+    // The same email back offers it again, unticked: nothing is linked unseen.
+    await user.type(email, "jane@wso2.com");
+    await user.tab();
+    expect(screen.getByRole("checkbox", { name: /Relocation/ })).not.toBeChecked();
+
+    await user.clear(email);
+    await user.tab();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Create employee" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(net.create).toHaveBeenCalledTimes(1));
+    expect(net.create.mock.calls[0][0].continuousServiceRecord).toBeUndefined();
   });
 
   it("won't onboard someone employed now", async () => {

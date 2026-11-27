@@ -116,13 +116,9 @@ function Editor({
   const epfTaken = useEpfCheck();
   const { showSuccess } = useNotifications();
 
-  // A relocation link the earlier employments no longer allow — the start
-  // date moved before it — is dropped rather than sent and refused.
-  const staleLink =
-    data.priorEmploymentsSettled &&
-    draft.continuousServiceRecord != null &&
-    !data.priorEmployments.some((r) => r.id === draft.continuousServiceRecord);
-  const current = staleLink ? { ...draft, continuousServiceRecord: null } : draft;
+  // A relocation link that can't be sent — the start date moved before it,
+  // or the work email changed — is dropped rather than sent and refused.
+  const current = data.staleLink ? { ...draft, continuousServiceRecord: null } : draft;
 
   const edits = generalChanges(before, current);
   const isDirty = Object.keys(edits).length > 0;
