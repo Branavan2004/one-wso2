@@ -174,6 +174,30 @@ describe("employment types", () => {
     expect(keptDates(d, draft, nameOf).map((k) => k.field)).toEqual(["agreementEndDate"]);
   });
 
+  // Decided 2026-11-27: onboarding clears it, as the People App did; an edited
+  // record keeps every date, its own and this edit's alike.
+  describe("from Internship to Fixed term", () => {
+    const withFixedTerm = (id: number) => (id === 6 ? "Fixed Term Contract" : types[id]);
+    const permanent = draftFromEmployee(record());
+
+    it("clears a joiner's worked-out end date, so the contract's own is typed", () => {
+      const intern = setEmploymentType(permanent, 3, withFixedTerm).draft;
+      expect(intern.agreementEndDate).toBe("2021-09-07");
+      expect(setEmploymentType(intern, 6, withFixedTerm).draft.agreementEndDate).toBe("");
+    });
+
+    it("keeps it on an edited record, whether this edit worked it out or it was saved", () => {
+      const intern = setEmploymentType(permanent, 3, withFixedTerm, { saved: permanent }).draft;
+      expect(setEmploymentType(intern, 6, withFixedTerm, { saved: permanent }).draft.agreementEndDate).toBe(
+        "2021-09-07",
+      );
+      const savedIntern = draftFromEmployee(record({ employmentTypeId: 3, agreementEndDate: "2026-06-30" }));
+      expect(setEmploymentType(savedIntern, 6, withFixedTerm, { saved: savedIntern }).draft.agreementEndDate).toBe(
+        "2026-06-30",
+      );
+    });
+  });
+
   // An internship's date is this edit's, not the record's: back to Permanent drops it.
   it("keeps only the record's own dates, not one this edit made", () => {
     const permanent = draftFromEmployee(record());

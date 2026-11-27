@@ -224,6 +224,11 @@ export function setEmploymentType(
   if ((!hasProbationByType(next) || !hasProbationByType(was)) && !keeps("probationEndDate")) {
     draft = { ...draft, probationEndDate: "" };
   }
+  // A joiner moved off Internship loses the end date it worked out, as the
+  // People App's onboarding did: a fixed-term contract's end is its own date,
+  // to be typed, not start + internship length (decided 2026-11-27). An
+  // edited record (`saved`) keeps it, as it keeps its other dates.
+  if (was.isInternship && !saved) draft = { ...draft, agreementEndDate: "" };
   if (next.isInternship) {
     const end = addMonths(draft.startDate, DEFAULT_INTERNSHIP_MONTHS);
     return {
