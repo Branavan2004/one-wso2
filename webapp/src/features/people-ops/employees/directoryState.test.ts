@@ -96,6 +96,17 @@ describe("the All Employees list in the address", () => {
     expect(state.filters.employmentTypeIds).toEqual([1]);
     expect(state.filters.employeeStatuses).toEqual(DEFAULT_DIRECTORY_STATE.filters.employeeStatuses);
   });
+
+  // Sent, the backend would refuse it and the whole list would fail to load.
+  it("drops a search the search box wouldn't send", () => {
+    const q = (term: string) => read(`q=${encodeURIComponent(term)}`);
+    expect(q("<jane>").search).toBe("");
+    expect(q("a".repeat(101)).search).toBe("");
+    expect("searchString" in directorySearchPayload(q("<jane>"))).toBe(false);
+    // Everything the box allows still comes through.
+    expect(q("o'neil+1@wso2.com").search).toBe("o'neil+1@wso2.com");
+    expect(q("a".repeat(100)).search).toBe("a".repeat(100));
+  });
 });
 
 describe("counting the filters in force", () => {

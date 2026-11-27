@@ -28,7 +28,7 @@
 // dropped rather than sent: a bad id, page size or sort field would otherwise
 // become a request the backend refuses.
 
-import { isSortableField, type SortableField } from "@features/my/my-team/util/teamSearch";
+import { isSortableField, validateSearchInput, type SortableField } from "@features/my/my-team/util/teamSearch";
 import { EmployeeStatus, type EmployeeSearchPayload, type Filters } from "../api/peopleOpsTypes";
 
 export const DIRECTORY_PAGE_SIZES = [10, 25, 50] as const;
@@ -128,8 +128,13 @@ export function readDirectoryState(params: URLSearchParams): DirectoryState {
   const sortField = params.get("sort");
   const dir = params.get("dir");
 
+  // A term the search box wouldn't send — a disallowed character, or too
+  // long — is dropped too: sent, the backend refuses it and the whole list
+  // fails to load. Only a hand-edited link can hold one.
+  const search = params.get("q") ?? "";
+
   return {
-    search: params.get("q") ?? "",
+    search: validateSearchInput(search) === null ? search : "",
     filters,
     page: page ? page - 1 : 0,
     pageSize: (DIRECTORY_PAGE_SIZES as readonly number[]).includes(size)

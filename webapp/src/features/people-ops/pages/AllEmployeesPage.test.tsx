@@ -197,6 +197,14 @@ describe("All Employees", () => {
     expect(lastPayload().searchString).toBe("asha");
   });
 
+  // Only a hand-edited link holds one; the list opens as usual rather than failing.
+  it("opens the usual list from a link whose search the backend would refuse", () => {
+    show("/people-ops/employees?q=%3Cjane%3E");
+    expect(screen.getByLabelText("Search employees")).toHaveValue("");
+    expect(backend.payloads.some((p) => "searchString" in p)).toBe(false);
+    expect(screen.getByText("Asha Perera")).toBeInTheDocument();
+  });
+
   it("explains search text the backend would refuse, and doesn't send it", () => {
     vi.useFakeTimers();
     show();
