@@ -74,6 +74,7 @@ import { isEngagementAppBackendConfigured } from "@config/apiConfig";
 import { isPreviewEnabled } from "@config/previewFeatures";
 import AppLayout from "@layouts/AppLayout";
 import ActiveEmployeesReportPage from "@features/people-ops/pages/ActiveEmployeesReportPage";
+import GroupRedirect from "@features/people-ops/components/GroupRedirect";
 import ResignationsReportPage from "@features/people-ops/pages/ResignationsReportPage";
 import OrgStructurePage from "@features/people-ops/pages/OrgStructurePage";
 import CareerFunctionsPage from "@features/people-ops/pages/CareerFunctionsPage";
@@ -968,6 +969,20 @@ export default function App() {
               by PeopleOpsShell — there is no route-level guard, so anyone
               else reaching this URL gets the shell's "no access" message
               rather than a blank page. */}
+          {/* A group's own address opens its first page, as the People App's
+              did — so an old People App link maps straight across. */}
+          <Route
+            path="people-ops/reports"
+            element={<GroupRedirect to="/people-ops/reports/active-employees" />}
+          />
+          <Route
+            path="people-ops/master-data"
+            element={<GroupRedirect to="/people-ops/master-data/org-structure" />}
+          />
+          <Route
+            path="people-ops/onboarding"
+            element={<GroupRedirect to="/people-ops/onboarding/single" />}
+          />
           <Route
             path="people-ops/reports/active-employees"
             element={<ActiveEmployeesReportPage />}
