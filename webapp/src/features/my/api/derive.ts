@@ -14,6 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { differenceInMonths } from "date-fns";
 import type {
   AccountType,
   Employee,
@@ -114,16 +115,18 @@ export function serviceLength(
     }
   }
 
-  let years = asOf.getFullYear() - start.y;
-  let months = asOf.getMonth() - start.m;
-  if (asOf.getDate() < start.d) months -= 1;
-  if (months < 0) {
-    years -= 1;
-    months += 12;
-  }
-  // Also covers a final day earlier than the start date — bad data reads as
-  // the placeholder rather than a negative tenure.
-  if (years < 0) return DASH;
+  // Whole months by date-fns' differenceInMonths, the People App's own count,
+  // so the figure is the one People Ops knows on every date (decided
+  // 2026-11-27) — month-ends included: someone who started on 31 January has
+  // a month on 28 February, where counting calendar days said not until 1 March.
+  //
+  // A start after the date counted to — a future joiner, or a final day before
+  // the start date in bad data — reads as the placeholder, not a tenure.
+  const startDay = new Date(start.y, start.m, start.d);
+  if (startDay > asOf) return DASH;
+  const totalMonths = differenceInMonths(asOf, startDay);
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
 
   // A zero unit is dropped: "3 years", not "3 years 0 months".
   if (years === 0 && months === 0) return "Less than 1 month";

@@ -75,6 +75,16 @@ describe("serviceLength", () => {
     expect(serviceLength("2020-01-20", new Date(2020, 1, 20))).toBe("1 month");
   });
 
+  // The People App's count (date-fns differenceInMonths, decided 2026-11-27):
+  // a start on the 29th–31st has its first month on the last day of a shorter one.
+  it("counts the first month at a shorter month's end, as the People App does", () => {
+    expect(serviceLength("2026-01-31", new Date(2026, 1, 27))).toBe("Less than 1 month");
+    expect(serviceLength("2026-01-31", new Date(2026, 1, 28))).toBe("1 month");
+    expect(serviceLength("2024-01-31", new Date(2024, 1, 29))).toBe("1 month");
+    expect(serviceLength("2026-01-30", new Date(2026, 1, 28))).toBe("1 month");
+    expect(serviceLength("2026-03-31", new Date(2026, 3, 30))).toBe("1 month");
+  });
+
   it("borrows a year when the month goes negative", () => {
     // Nov 2019 → Feb 2020 is three months, not "-9".
     expect(serviceLength("2019-11-10", new Date(2020, 1, 10))).toBe("3 months");

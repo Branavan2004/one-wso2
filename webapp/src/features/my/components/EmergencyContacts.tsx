@@ -46,13 +46,11 @@ import type { EmergencyContact } from "../api/types";
 import { display } from "../api/derive";
 import { useUpdatePersonalInfo } from "../api/useUpdatePersonalInfo";
 import EditToggle from "./EditToggle";
-import Pager from "@features/people-ops/components/Pager";
 import { useEditingState } from "@features/people-ops/employees/sectionLock";
 
-// Read mode paginates 2 rows per page; edit mode shows all rows so the
-// user can work across their whole list without being interrupted by
-// paging.
-const READ_PAGE_SIZE = 2;
+// Every contact is shown, read or edited, as in the People App (decided
+// 2026-11-27): there are at most four, one short line each, so paging them
+// only added clicks.
 
 // people-app's rules — shared with onboarding, see util/emergencyContacts.
 const MAX_CONTACTS_NOTE = `Maximum ${MAX_CONTACTS} emergency contacts reached.`;
@@ -108,7 +106,6 @@ export default function EmergencyContacts({
   const initial = useMemo<EmergencyContactRow[]>(() => normalize(contacts), [contacts]);
   const [form, setForm] = useState<EmergencyContactRow[]>(initial);
   const [editing, setEditing] = useEditingState(onEditingChange);
-  const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationContent | null>(null);
   const [confirmingChanges, setConfirmingChanges] = useState(false);
@@ -186,12 +183,6 @@ export default function EmergencyContacts({
     );
   };
 
-  const pageCount = Math.max(1, Math.ceil(form.length / READ_PAGE_SIZE));
-  const clampedPage = Math.min(page, pageCount - 1);
-  const visible = editing
-    ? form
-    : form.slice(clampedPage * READ_PAGE_SIZE, (clampedPage + 1) * READ_PAGE_SIZE);
-
   const addContact = () =>
     setForm((f) => [
       ...f,
@@ -207,9 +198,8 @@ export default function EmergencyContacts({
 
   return (
     <Card variant="outlined" sx={{ p: 2, position: "relative" }}>
-      {/* Floating top-right cluster: pager (read mode only) + pencil/close.
-          Sits in line with the first row of content instead of a full-width
-          header row. */}
+      {/* Floating top-right: the pencil / close. Sits in line with the first
+          row of content instead of a full-width header row. */}
       <Box
         sx={{
           position: "absolute",
@@ -221,15 +211,6 @@ export default function EmergencyContacts({
           zIndex: 1,
         }}
       >
-        {!editing && form.length > READ_PAGE_SIZE && (
-          <Pager
-            total={form.length}
-            page={clampedPage}
-            pageCount={pageCount}
-            onPrev={() => setPage((p) => Math.max(0, p - 1))}
-            onNext={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-          />
-        )}
         {!viewOnly && (
           <EditToggle
             editing={editing}
@@ -255,26 +236,26 @@ export default function EmergencyContacts({
           No emergency contacts added yet.
         </Typography>
       ) : editing ? (
-        visible.map((c, idx) => (
+        form.map((c, idx) => (
           <EditRow
             key={c._id}
             contact={c}
-            // Editing shows every row, so its place in the form is its place here.
+            // Every row is shown, so its place in the form is its place here.
             problems={showRowErrors ? (fieldProblems[idx] ?? {}) : {}}
             onChange={(updated) =>
               setForm((f) => f.map((x) => (x._id === c._id ? { ...updated, _id: c._id } : x)))
             }
             onRemove={() => setForm((f) => f.filter((x) => x._id !== c._id))}
             canRemove={form.length > 1}
-            last={idx === visible.length - 1}
+            last={idx === form.length - 1}
             // Locked while saving, as in the People App: a change made now
             // wouldn't be sent, and would vanish when the card closes.
             disabled={mutation.isPending}
           />
         ))
       ) : (
-        visible.map((c, idx) => (
-          <ReadRow key={c._id} contact={c} last={idx === visible.length - 1} />
+        form.map((c, idx) => (
+          <ReadRow key={c._id} contact={c} last={idx === form.length - 1} />
         ))
       )}
 

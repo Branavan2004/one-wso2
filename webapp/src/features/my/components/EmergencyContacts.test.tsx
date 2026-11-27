@@ -57,6 +57,13 @@ describe("EmergencyContacts", () => {
     expect(screen.getByText("Ravi")).toBeInTheDocument();
   });
 
+  // As the People App: at most four, so all on show rather than two a page.
+  it("shows every contact while not editing, with nothing to page through", () => {
+    render(card([contact("Asha"), contact("Ravi"), contact("Nimal"), contact("Kumari")]));
+    for (const name of ["Asha", "Ravi", "Nimal", "Kumari"]) expect(screen.getByText(name)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+  });
+
   it("keeps an edit in progress when the contacts refresh", async () => {
     const { rerender } = render(card([contact("Asha")]));
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
