@@ -23,8 +23,12 @@ import type { EmergencyContact } from "../api/types";
 import { isPhoneNumber } from "./phoneNumber";
 
 export const MAX_CONTACTS = 4;
-export const NAME_MAX = 100;
-export const RELATIONSHIP_MAX = 50;
+// The database's columns (name VARCHAR(150), relationship VARCHAR(100)),
+// decided 2026-11-27. The People App's Me page allowed 100 and 50 and its
+// admin and onboarding forms 255 and 100 — so stored contacts can be longer
+// than the first, and the second let through what the database refused.
+export const NAME_MAX = 150;
+export const RELATIONSHIP_MAX = 100;
 /** The mobile and telephone columns hold 20 characters. */
 export const PHONE_MAX = 20;
 

@@ -195,29 +195,37 @@ describe("EmergencyContacts", () => {
       expect(screen.getByDisplayValue("Nimal")).toBeInTheDocument();
     });
 
-    it("accepts a name of 100 characters and refuses 101", async () => {
-      await renameFirst([contact("Asha")], "a".repeat(100));
+    // The database's limits (decided 2026-11-27).
+    it("accepts a name of 150 characters and refuses 151", async () => {
+      await renameFirst([contact("Asha")], "a".repeat(150));
       expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
 
       await userEvent.type(screen.getAllByRole("textbox", { name: "Name" })[0], "a");
 
-      expect(screen.getByText("Name must be at most 100 characters")).toBeInTheDocument();
+      expect(screen.getByText("Name must be at most 150 characters")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
     });
 
-    it("accepts a relationship of 50 characters and refuses 51", async () => {
+    it("accepts a relationship of 100 characters and refuses 101", async () => {
       render(card([contact("Asha")]));
       await userEvent.click(screen.getByRole("button", { name: "Edit" }));
       const field = screen.getByRole("textbox", { name: "Relationship" });
       await userEvent.clear(field);
       await userEvent.click(field);
-      await userEvent.paste("a".repeat(50));
+      await userEvent.paste("a".repeat(100));
       expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
 
       await userEvent.type(field, "a");
 
-      expect(screen.getByText("Relationship must be at most 50 characters")).toBeInTheDocument();
+      expect(screen.getByText("Relationship must be at most 100 characters")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+
+    // Stored through the People App's admin form, longer than its Me page allowed.
+    it("saves a list holding a contact named as long as the database allows", async () => {
+      const long = { ...contact("Asha"), name: "a".repeat(140), relationship: "r".repeat(90) };
+      await renameFirst([contact("Ravi"), long], "Ravindu");
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
     });
   });
 

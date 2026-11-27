@@ -99,6 +99,15 @@ describe("emergency contacts", () => {
   it("keeps phone numbers to 20 characters", () => {
     expect(contactsProblem([{ ...contact, mobile: "0".repeat(21) }])).toBe("Mobile must be at most 20 characters");
   });
+
+  // The same as on the profile cards: the database's columns.
+  it("keeps a name to 150 characters and a relationship to 100", () => {
+    expect(contactsProblem([{ ...contact, name: "a".repeat(150), relationship: "r".repeat(100) }])).toBeNull();
+    expect(contactsProblem([{ ...contact, name: "a".repeat(151) }])).toBe("Name must be at most 150 characters");
+    expect(contactsProblem([{ ...contact, relationship: "r".repeat(101) }])).toBe(
+      "Relationship must be at most 100 characters",
+    );
+  });
 });
 
 describe("job details", () => {
