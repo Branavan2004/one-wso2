@@ -78,8 +78,13 @@ export const DEFAULT_FILTERS: AppliedFilters = {
 
 export const DEFAULT_SORT: EmployeeSort = { sortField: "employeeId", sortOrder: "ASC" };
 
-/** Fixed, as every table in this app is. */
-export const PAGE_SIZE = 25;
+/**
+ * Rows a page, chosen below the table: the same choice as All Employees, so
+ * the two employee lists page alike (decided 2026-11-27). The People App
+ * offered 5–25, starting at 10.
+ */
+export const TEAM_PAGE_SIZES = [10, 25, 50] as const;
+export const PAGE_SIZE = 10;
 
 /** Server limits, from the backend's Pagination record. */
 const MIN_LIMIT = 1;

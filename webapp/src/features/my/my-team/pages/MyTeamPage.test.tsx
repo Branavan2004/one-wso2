@@ -47,13 +47,18 @@ vi.mock("@api/useUserInfo", () => ({
   }),
 }));
 
+// Every search asked for — the list's, and the one-row count behind "Total".
+const searchSpy = vi.fn();
 vi.mock("../api/useTeamSearch", () => ({
-  useTeamSearch: () => ({
-    data: { employees: [], totalCount: 0 },
-    isLoading: false,
-    isError: false,
-    error: null,
-  }),
+  useTeamSearch: (payload: unknown) => {
+    searchSpy(payload);
+    return {
+      data: { employees: [], totalCount: 0 },
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+  },
 }));
 
 const reference: OrgReference = {
@@ -107,6 +112,33 @@ function renderPage() {
 beforeEach(() => {
   useOrgReferenceSpy.mockClear();
   tableSpy.mockClear();
+  searchSpy.mockClear();
+});
+
+// As All Employees pages (decided 2026-11-27).
+it("starts at 10 a page, and goes back to page 1 at a new size", () => {
+  renderPage();
+  type TableProps = {
+    page: number;
+    pageSize: number;
+    onPageChange: (page: number) => void;
+    onPageSizeChange: (size: number) => void;
+  };
+  const table = () => tableSpy.mock.calls.at(-1)![0] as TableProps;
+  const listPayload = () =>
+    (searchSpy.mock.calls.map(([p]) => p) as { pagination: { limit: number; offset: number } }[])
+      .filter((p) => p.pagination.limit !== 1)
+      .at(-1)!;
+
+  expect(table().pageSize).toBe(10);
+  expect(listPayload().pagination).toEqual({ limit: 10, offset: 0 });
+
+  act(() => table().onPageChange(3));
+  expect(listPayload().pagination).toEqual({ limit: 10, offset: 20 });
+
+  act(() => table().onPageSizeChange(25));
+  expect(table()).toMatchObject({ page: 1, pageSize: 25 });
+  expect(listPayload().pagination).toEqual({ limit: 25, offset: 0 });
 });
 
 // The table marks additional reports by comparing each row with the viewer, so

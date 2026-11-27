@@ -40,6 +40,7 @@ function employee(over: Partial<Employee> = {}): Employee {
 function renderTable(over: Partial<Parameters<typeof MyTeamTable>[0]> = {}) {
   const onSort = vi.fn();
   const onPageChange = vi.fn();
+  const onPageSizeChange = vi.fn();
   const onClearFilters = vi.fn();
   const onClearSearch = vi.fn();
   render(
@@ -58,6 +59,7 @@ function renderTable(over: Partial<Parameters<typeof MyTeamTable>[0]> = {}) {
               hasFilters={false}
               onSort={onSort}
               onPageChange={onPageChange}
+              onPageSizeChange={onPageSizeChange}
               onClearFilters={onClearFilters}
               searchOnly={false}
               onClearSearch={onClearSearch}
@@ -69,7 +71,7 @@ function renderTable(over: Partial<Parameters<typeof MyTeamTable>[0]> = {}) {
       </Routes>
     </MemoryRouter>,
   );
-  return { onSort, onPageChange, onClearFilters, onClearSearch };
+  return { onSort, onPageChange, onPageSizeChange, onClearFilters, onClearSearch };
 }
 
 const header = (name: string) => screen.getByRole("columnheader", { name });
@@ -275,5 +277,23 @@ describe("MyTeamTable empty states", () => {
     ).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Go to the last page" }));
     expect(onPageChange).toHaveBeenCalledWith(4); // ceil(90/25) = 4
+  });
+
+  // As All Employees pages (decided 2026-11-27): 10 / 25 / 50 a page, from 10.
+  it("pages as All Employees does, with a choice of 10, 25 or 50 rows", async () => {
+    const user = userEvent.setup();
+    const { onPageChange, onPageSizeChange } = renderTable({ total: 42, page: 2, pageSize: 10 });
+    expect(screen.getByText("11–20 of 42")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /next page/i }));
+    expect(onPageChange).toHaveBeenCalledWith(3);
+    await user.click(screen.getByRole("button", { name: /previous page/i }));
+    expect(onPageChange).toHaveBeenCalledWith(1);
+
+    await user.click(screen.getByRole("combobox", { name: /rows per page/i }));
+    const sizes = within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
+    expect(sizes).toEqual(["10", "25", "50"]);
+    await user.click(screen.getByRole("option", { name: "25" }));
+    expect(onPageSizeChange).toHaveBeenCalledWith(25);
   });
 });

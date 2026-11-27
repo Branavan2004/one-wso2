@@ -99,15 +99,17 @@ function TeamRoster({ viewerEmail }: { viewerEmail: string | undefined }) {
     return () => clearTimeout(id);
   }, [searchInput, searchProblem]);
 
-  // The page is derived, not reset. Changing anything in the key drops to 1.
-  const filterKey = filterKeyOf({ filters: applied, searchQuery, sort, pageSize: PAGE_SIZE });
+  // The page is derived, not reset. Changing anything in the key — the page
+  // size included — drops to 1.
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZE);
+  const filterKey = filterKeyOf({ filters: applied, searchQuery, sort, pageSize });
   const [paging, setPaging] = useState({ key: filterKey, page: 1 });
   const page = paging.key === filterKey ? paging.page : 1;
   const setPage = (next: number) => setPaging({ key: filterKey, page: next });
 
   const reference = useOrgReference(selection, referenceWanted);
 
-  const payload = buildSearchPayload({ filters: applied, searchQuery, sort, page });
+  const payload = buildSearchPayload({ filters: applied, searchQuery, sort, page, pageSize });
   const list = useTeamSearch(payload);
 
   // A second, unfiltered count so "Total" means the size of the team rather
@@ -208,13 +210,14 @@ function TeamRoster({ viewerEmail }: { viewerEmail: string | undefined }) {
           viewerEmail={viewerEmail}
           total={list.data?.totalCount ?? 0}
           page={page}
-          pageSize={PAGE_SIZE}
+          pageSize={pageSize}
           sort={sort}
           isFetching={list.isFetching}
           hasFilters={filtering}
           searchOnly={searchOnly}
           onSort={onSort}
           onPageChange={setPage}
+          onPageSizeChange={setPageSize}
           onClearFilters={clearFilters}
           onClearSearch={clearSearch}
         />
