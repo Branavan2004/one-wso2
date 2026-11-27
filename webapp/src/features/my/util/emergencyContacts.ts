@@ -72,6 +72,45 @@ export function contactsProblem(rows: EmergencyContact[]): string | null {
   return null;
 }
 
+export type ContactField = "name" | "relationship" | "telephone" | "mobile";
+export type ContactFieldProblems = Partial<Record<ContactField, string>>;
+
+/**
+ * Each contact's problems by field, in the People App's words, for showing
+ * under the field — as One WSO2's forms do (decided 2026-11-27). Together
+ * with contactListProblem they're exactly what contactsProblem stops a save
+ * for, so nothing blocks a save unseen. A mobile a contact above already has
+ * is the later one's to change.
+ */
+export function contactFieldProblems(rows: EmergencyContact[]): ContactFieldProblems[] {
+  const mobilesAbove = new Set<string>();
+  return rows.map((c) => {
+    const p: ContactFieldProblems = {};
+    const name = c.name.trim();
+    const relationship = c.relationship.trim();
+    const telephone = (c.telephone ?? "").trim();
+    const mobile = c.mobile.trim();
+    if (!name) p.name = "Name is required";
+    else if (name.length > NAME_MAX) p.name = `Name must be at most ${NAME_MAX} characters`;
+    if (!relationship) p.relationship = "Relationship is required";
+    else if (relationship.length > RELATIONSHIP_MAX)
+      p.relationship = `Relationship must be at most ${RELATIONSHIP_MAX} characters`;
+    if (telephone && !isPhoneNumber(telephone)) p.telephone = "Invalid telephone number format";
+    else if (telephone.length > PHONE_MAX) p.telephone = `Telephone must be at most ${PHONE_MAX} characters`;
+    if (!mobile) p.mobile = "Mobile is required";
+    else if (!isPhoneNumber(mobile)) p.mobile = "Invalid mobile number format";
+    else if (mobile.length > PHONE_MAX) p.mobile = `Mobile must be at most ${PHONE_MAX} characters`;
+    else if (mobilesAbove.has(mobile)) p.mobile = "Another contact already has this mobile number";
+    if (mobile) mobilesAbove.add(mobile);
+    return p;
+  });
+}
+
+/** What's wrong with the list as a whole, rather than any one field: too many contacts. */
+export function contactListProblem(rows: EmergencyContact[]): string | null {
+  return rows.length > MAX_CONTACTS ? `Remove contacts until there are ${MAX_CONTACTS} or fewer to save.` : null;
+}
+
 /** A contact as a confirmation reads it: "Jane Perera (Mother) · 0771234567, 0112345678". */
 export function describeContact(c: EmergencyContact): string {
   const saved = toSavedContact(c);

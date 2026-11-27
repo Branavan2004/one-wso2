@@ -15,7 +15,7 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { contactsProblem } from "@features/my/util/emergencyContacts";
+import { contactFieldProblems, contactListProblem, contactsProblem } from "@features/my/util/emergencyContacts";
 import {
   EMPTY_JOB,
   EMPTY_PERSONAL,
@@ -98,6 +98,31 @@ describe("emergency contacts", () => {
 
   it("keeps phone numbers to 20 characters", () => {
     expect(contactsProblem([{ ...contact, mobile: "0".repeat(21) }])).toBe("Mobile must be at most 20 characters");
+  });
+
+  // Said under each field, in the People App's words; together with the
+  // list's own problem, exactly what stops a save.
+  it("names each field's problem, a shared mobile on the later contact", () => {
+    const rows = [
+      { name: "", relationship: "r".repeat(101), telephone: "abc", mobile: "" },
+      { ...contact },
+      { ...contact, name: "Alex", telephone: "0".repeat(21) },
+    ];
+    expect(contactFieldProblems(rows)).toEqual([
+      {
+        name: "Name is required",
+        relationship: "Relationship must be at most 100 characters",
+        telephone: "Invalid telephone number format",
+        mobile: "Mobile is required",
+      },
+      {},
+      { telephone: "Telephone must be at most 20 characters", mobile: "Another contact already has this mobile number" },
+    ]);
+    expect(contactFieldProblems([{ ...contact, mobile: "07x" }])).toEqual([{ mobile: "Invalid mobile number format" }]);
+    expect(contactListProblem([contact, contact, contact, contact])).toBeNull();
+    expect(contactListProblem([contact, contact, contact, contact, contact])).toBe(
+      "Remove contacts until there are 4 or fewer to save.",
+    );
   });
 
   // The same as on the profile cards: the database's columns.

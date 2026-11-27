@@ -29,15 +29,15 @@ import {
 } from "@wso2/oxygen-ui";
 import { humanizeHttpError } from "@api/http";
 import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
-import { isPhoneNumber } from "../util/phoneNumber";
 import {
   MAX_CONTACTS,
-  NAME_MAX,
-  RELATIONSHIP_MAX,
   contactChangeRows,
+  contactFieldProblems,
+  contactListProblem,
   contactsProblem,
-  hasBadTelephone,
   toSavedContact,
+  type ContactField,
+  type ContactFieldProblems,
 } from "../util/emergencyContacts";
 import ConfirmChangesDialog from "@features/people-ops/employees/ConfirmChangesDialog";
 import { CONFIRM_DISCARD, CONFIRM_SAVE } from "./confirmations";
@@ -198,10 +198,12 @@ export default function EmergencyContacts({
       { _id: nextRowId(), name: "", relationship: "", telephone: null, mobile: "" },
     ]);
 
-  // Show per-field red border on required-and-empty fields as soon as the
-  // form is dirty — so when Save disables, the user can see *which*
-  // fields need attention (previously they only saw a greyed-out button).
+  // Problems are shown as soon as the form is changed (the cards check as
+  // you type — decided 2026-11-27), so when Save is disabled the reason is
+  // on screen: under each field, or below the list for the list as a whole.
   const showRowErrors = isDirty;
+  const fieldProblems = contactFieldProblems(form);
+  const listProblem = isDirty ? contactListProblem(form) : null;
 
   return (
     <Card variant="outlined" sx={{ p: 2, position: "relative" }}>
@@ -257,7 +259,8 @@ export default function EmergencyContacts({
           <EditRow
             key={c._id}
             contact={c}
-            showErrors={showRowErrors}
+            // Editing shows every row, so its place in the form is its place here.
+            problems={showRowErrors ? (fieldProblems[idx] ?? {}) : {}}
             onChange={(updated) =>
               setForm((f) => f.map((x) => (x._id === c._id ? { ...updated, _id: c._id } : x)))
             }
@@ -302,9 +305,11 @@ export default function EmergencyContacts({
 
       {editing && (
         <>
-          {(error || problem) && (
+          {/* A failed save, or what's wrong with the list as a whole; a field's
+              own problem is said under it. */}
+          {(error || listProblem) && (
             <Alert severity={error ? "error" : "warning"} sx={{ mt: 2, fontSize: 12.5 }}>
-              {error ?? problem}
+              {error ?? listProblem}
             </Alert>
           )}
           <Stack
@@ -430,7 +435,7 @@ function EditRow({
   onRemove,
   canRemove,
   last,
-  showErrors,
+  problems,
   disabled,
 }: {
   contact: EmergencyContactRow;
@@ -439,18 +444,18 @@ function EditRow({
   /** False on the only row: people-app keeps at least one contact. */
   canRemove: boolean;
   last: boolean;
-  showErrors: boolean;
+  /** This row's problems by field — none until the list has been changed. */
+  problems: ContactFieldProblems;
   disabled: boolean;
 }) {
-  // Only render the red-error state once the user has made changes AND the
-  // field is empty when required, too long, or not a phone number. Suppresses
-  // noise on rows that are brand-new-and-untouched, but still calls out
-  // required-and-cleared.
-  const nameError = showErrors && (!contact.name.trim() || contact.name.trim().length > NAME_MAX);
-  const relError =
-    showErrors && (!contact.relationship.trim() || contact.relationship.trim().length > RELATIONSHIP_MAX);
-  const mobileError = showErrors && !isPhoneNumber(contact.mobile.trim());
-  const telephoneError = showErrors && hasBadTelephone(contact);
+  // Each problem is said under its field, as One WSO2's forms do. A row with
+  // nothing in it yet — just added — is only outlined in red, so a new row
+  // doesn't open on three "… is required" lines; they come as it's filled in.
+  const blank = ![contact.name, contact.relationship, contact.telephone ?? "", contact.mobile].some((v) => v.trim());
+  const shown = (field: ContactField) => ({
+    error: Boolean(problems[field]),
+    helperText: blank ? undefined : problems[field],
+  });
 
   return (
     <Box
@@ -459,7 +464,8 @@ function EditRow({
         gridTemplateColumns: "1.4fr 1fr 1fr 1fr 28px",
         gap: 1,
         py: 1,
-        alignItems: "center",
+        // Top-aligned: a message under one field makes it taller than the rest.
+        alignItems: "start",
         borderBottom: last ? 0 : 1,
         borderColor: "divider",
       }}
@@ -470,7 +476,7 @@ function EditRow({
         onChange={(e) => onChange({ ...contact, name: e.target.value })}
         disabled={disabled}
         placeholder="Full name"
-        error={nameError}
+        {...shown("name")}
         slotProps={{ htmlInput: { "aria-label": "Name" } }}
       />
       <TextField
@@ -479,7 +485,7 @@ function EditRow({
         onChange={(e) => onChange({ ...contact, relationship: e.target.value })}
         disabled={disabled}
         placeholder="e.g. Spouse"
-        error={relError}
+        {...shown("relationship")}
         slotProps={{ htmlInput: { "aria-label": "Relationship" } }}
       />
       <TextField
@@ -488,7 +494,7 @@ function EditRow({
         onChange={(e) => onChange({ ...contact, telephone: e.target.value })}
         disabled={disabled}
         placeholder="Optional"
-        error={telephoneError}
+        {...shown("telephone")}
         // A phone's number pad, as the People App's Me page had it.
         slotProps={{ htmlInput: { "aria-label": "Telephone", inputMode: "tel" } }}
       />
@@ -497,13 +503,13 @@ function EditRow({
         value={contact.mobile}
         onChange={(e) => onChange({ ...contact, mobile: e.target.value })}
         disabled={disabled}
-        error={mobileError}
+        {...shown("mobile")}
         slotProps={{ htmlInput: { "aria-label": "Mobile", inputMode: "tel" } }}
       />
       <Tooltip title={canRemove ? "Remove contact" : "At least one emergency contact is required"}>
         {/* A disabled button takes no pointer events, so the tooltip hangs
-            off this wrapper instead. */}
-        <span>
+            off this wrapper instead. Nudged down to sit level with the fields. */}
+        <span style={{ marginTop: 7 }}>
           <IconButton
             size="small"
             aria-label="Remove contact"

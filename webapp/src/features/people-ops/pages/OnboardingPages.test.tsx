@@ -161,6 +161,22 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     expect(screen.getByText("Employment")).toBeInTheDocument();
   });
 
+  // As on the profile cards and across One WSO2: each problem under its field.
+  it("says a contact's problems under its fields once Next is pressed", async () => {
+    show(<SingleOnboardingPage />);
+    await fillPersonal();
+    await userEvent.click(screen.getByRole("button", { name: "Add contact" }));
+    type(/^Name/, "Sam");
+    type(/^Mobile/, "07x");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByRole("textbox", { name: /^Relationship/ })).toHaveAccessibleDescription("Relationship is required");
+    expect(screen.getByRole("textbox", { name: /^Mobile/ })).toHaveAccessibleDescription("Invalid mobile number format");
+    expect(screen.getByRole("textbox", { name: /^Name/ })).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(/Fill in every required field/)).toBeNull();
+    expect(screen.queryByText("Employment")).toBeNull();
+  });
+
   // As on the Me page: an email keyboard or a number pad on a phone.
   it("asks a phone for the email keyboard or number pad where they fit", async () => {
     show(<SingleOnboardingPage />);

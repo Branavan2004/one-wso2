@@ -229,6 +229,51 @@ describe("EmergencyContacts", () => {
     });
   });
 
+  // As across One WSO2: each problem under its own field, in the People App's words.
+  describe("what's wrong, field by field", () => {
+    const edit = async (contacts: EmergencyContact[]) => {
+      render(card(contacts));
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    };
+    const field = (name: string, row = 0) => screen.getAllByRole("textbox", { name })[row];
+
+    it("says each problem under the field it's about", async () => {
+      await edit([contact("Asha"), contact("Ravi")]);
+      await userEvent.clear(field("Name", 0));
+      await userEvent.clear(field("Mobile", 1));
+      await userEvent.type(field("Mobile", 1), "07x");
+
+      expect(field("Name", 0)).toHaveAccessibleDescription("Name is required");
+      expect(field("Mobile", 1)).toHaveAccessibleDescription("Invalid mobile number format");
+      expect(field("Name", 1)).not.toHaveAccessibleDescription();
+      expect(screen.queryByText(/Fill in every required field/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+
+    it("says a shared mobile under the later contact's", async () => {
+      const asha = contact("Asha");
+      await edit([asha, contact("Ravi")]);
+      await userEvent.clear(field("Mobile", 1));
+      await userEvent.type(field("Mobile", 1), asha.mobile);
+
+      expect(field("Mobile", 1)).toHaveAccessibleDescription("Another contact already has this mobile number");
+      expect(field("Mobile", 0)).not.toHaveAccessibleDescription();
+    });
+
+    // A row just added would otherwise open on three "… is required" lines.
+    it("only outlines a new, empty row, and names its problems as it's filled in", async () => {
+      await edit([contact("Asha")]);
+      await userEvent.click(screen.getByRole("button", { name: "Add contact" }));
+      expect(field("Name", 1)).toHaveAttribute("aria-invalid", "true");
+      expect(field("Name", 1)).not.toHaveAccessibleDescription();
+
+      await userEvent.type(field("Name", 1), "Sam");
+      expect(field("Relationship", 1)).toHaveAccessibleDescription("Relationship is required");
+      expect(field("Mobile", 1)).toHaveAccessibleDescription("Mobile is required");
+      expect(field("Telephone", 1)).not.toHaveAccessibleDescription();
+    });
+  });
+
   describe("discarding", () => {
     const renameAsha = async () => {
       render(card([contact("Asha")]));

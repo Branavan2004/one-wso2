@@ -23,7 +23,12 @@ import type { EmergencyContact } from "@features/my/api/types";
 import { GENDER_OPTIONS } from "@features/my/api/orgTypes";
 import { COUNTRIES } from "@features/my/util/countries";
 import { TITLES } from "@features/my/util/titles";
-import { MAX_CONTACTS } from "@features/my/util/emergencyContacts";
+import {
+  MAX_CONTACTS,
+  contactFieldProblems,
+  contactListProblem,
+  type ContactField,
+} from "@features/my/util/emergencyContacts";
 import FieldGroup from "../employees/FieldGroup";
 import { updatePersonal, type PersonalDraft, type PersonalProblems } from "./onboarding";
 
@@ -87,6 +92,13 @@ export default function PersonalInfoStep({
   const contacts = draft.emergencyContacts;
   const setContact = (index: number, patch: Partial<EmergencyContact>) =>
     set({ emergencyContacts: contacts.map((c, i) => (i === index ? { ...c, ...patch } : c)) });
+  // Each contact's problems under its own fields, as on the profile cards and
+  // across One WSO2 — once the wizard says the contacts' problems are due.
+  const contactProblems = errors.emergencyContacts ? contactFieldProblems(contacts) : [];
+  const shown = (index: number, field: ContactField) => ({
+    error: Boolean(contactProblems[index]?.[field]),
+    helperText: contactProblems[index]?.[field],
+  });
 
   return (
     <Box>
@@ -131,13 +143,21 @@ export default function PersonalInfoStep({
               key={index}
               sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "repeat(4, 1fr) auto" }, alignItems: "start", mb: 1.5 }}
             >
-              <TextField size="small" required label="Name" value={contact.name} onChange={(e) => setContact(index, { name: e.target.value })} />
+              <TextField
+                size="small"
+                required
+                label="Name"
+                value={contact.name}
+                onChange={(e) => setContact(index, { name: e.target.value })}
+                {...shown(index, "name")}
+              />
               <TextField
                 size="small"
                 required
                 label="Relationship"
                 value={contact.relationship}
                 onChange={(e) => setContact(index, { relationship: e.target.value })}
+                {...shown(index, "relationship")}
               />
               <TextField
                 size="small"
@@ -145,6 +165,7 @@ export default function PersonalInfoStep({
                 label="Mobile"
                 value={contact.mobile}
                 onChange={(e) => setContact(index, { mobile: e.target.value })}
+                {...shown(index, "mobile")}
                 slotProps={{ htmlInput: { inputMode: "tel" } }}
               />
               <TextField
@@ -152,6 +173,7 @@ export default function PersonalInfoStep({
                 label="Telephone"
                 value={contact.telephone ?? ""}
                 onChange={(e) => setContact(index, { telephone: e.target.value })}
+                {...shown(index, "telephone")}
                 slotProps={{ htmlInput: { inputMode: "tel" } }}
               />
               <Tooltip title="Remove contact">
@@ -166,8 +188,8 @@ export default function PersonalInfoStep({
               </Tooltip>
             </Box>
           ))}
-          {errors.emergencyContacts && (
-            <Typography sx={{ fontSize: 12.5, color: "error.main", mb: 1 }}>{errors.emergencyContacts}</Typography>
+          {errors.emergencyContacts && contactListProblem(contacts) && (
+            <Typography sx={{ fontSize: 12.5, color: "error.main", mb: 1 }}>{contactListProblem(contacts)}</Typography>
           )}
           <Button
             size="small"
