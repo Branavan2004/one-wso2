@@ -15,7 +15,7 @@
 // under the License.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Employee } from "../api/types";
 
@@ -150,6 +150,18 @@ describe("GeneralInfo", () => {
 
     expect(screen.getByText("Agreement end date (earlier contract)")).toBeInTheDocument();
     expect(screen.getByText("31 Mar 2027")).toBeInTheDocument();
+  });
+
+  // As the People App had it (decided 2026-11-27): most people are in no unit.
+  it("says N/A for someone in no unit, and names the unit otherwise", () => {
+    renderInfo(employee({ unit: null }));
+    expect(screen.getByText("Unit")).toBeInTheDocument();
+    expect(screen.getByText("N/A")).toBeInTheDocument();
+    cleanup();
+
+    renderInfo(employee({ unit: "Core" }));
+    expect(screen.getByText("Core")).toBeInTheDocument();
+    expect(screen.queryByText("N/A")).toBeNull();
   });
 
   it("leaves out the agreement end date for someone without one", () => {
