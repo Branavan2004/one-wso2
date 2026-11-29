@@ -1578,11 +1578,13 @@ const ABSOLUTE_HTTP_URL = /^https?:\/\//i;
  * Addresses of the WSO2 tools One WSO2 links to but does not host, keyed by the
  * app ids in `@constants/otherApps`. Only http(s) addresses are kept; an app with
  * no usable address is left out of the rail. The CSM portal keeps its own
- * setting, `ONE_WSO2_CSM_URL`, which is the "csm" app's address in Customer Success.
+ * setting, `ONE_WSO2_CSM_URL`, which is the "csm" app's address in Customer Success;
+ * a `csm` key in `ONE_WSO2_OTHER_APP_URLS` is ignored, so the rail and Ask Novera's
+ * CSM entry always use the same address.
  */
 export const otherAppUrls: Readonly<Record<string, string>> = readOtherAppUrls({
   ...(typeof window.config?.ONE_WSO2_OTHER_APP_URLS === "object" ? window.config.ONE_WSO2_OTHER_APP_URLS : {}),
-  ...(csmUrl ? { csm: csmUrl } : {}),
+  csm: csmUrl,
 });
 
 /**
