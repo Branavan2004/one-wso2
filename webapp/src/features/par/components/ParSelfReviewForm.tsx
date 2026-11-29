@@ -26,7 +26,6 @@ import {
   DialogContent,
   DialogTitle,
   Stack,
-  TextField,
   Typography,
 } from "@wso2/oxygen-ui";
 import { CircleCheckIcon, PlayCircleIcon } from "@wso2/oxygen-ui-icons-react";
@@ -37,7 +36,19 @@ import type { SelfReview, SelfReviewAnswers } from "../api/selfReviewTypes";
 import { useSaveParRating } from "../api/useParMutations";
 import { useSaveSelfReview, useShareSelfReview } from "../api/useSelfReview";
 import { isDeadlinePassed } from "../util/parDeadline";
-import { answersToSave, isSectionAnswered, shareBlockers } from "../util/selfReviewForm";
+import { employeeDeadlineFor } from "../util/parDepartments";
+import {
+  answerHtml,
+  answerViewHtml,
+  answerOverLimit,
+  answersToSave,
+  anyAnswerOverLimit,
+  isQuestionAnswered,
+  isSectionAnswered,
+  shareBlockers,
+} from "../util/selfReviewForm";
+import { ParCommentView } from "./ParContent";
+import ParRichTextField from "./ParRichTextField";
 
 const AUTOSAVE_DELAY_MS = 1200;
 
@@ -74,20 +85,23 @@ export default function ParSelfReviewForm({
 
   const status = rating.parEmployeeStatus;
   const shared = status === "SHARED" || status === "SHARED_BLOCKED";
-  const deadlinePassed = isDeadlinePassed(cycle.parEmployeeDeadline);
+  // Their department's own self-review deadline, or the cycle's.
+  const deadlinePassed = isDeadlinePassed(employeeDeadlineFor(cycle, rating.parDepartment));
   const editable = !shared && !deadlinePassed && (started || status === "DRAFT");
   // Same rule as the single comment: unshare until the lead shares their side.
   const canUnshare = status === "SHARED" && rating.parLeadStatus !== "SHARED" && !deadlinePassed;
 
   const toSave = answersToSave(definition, answers);
   const dirty = JSON.stringify(toSave) !== lastSaved.current;
+  // An answer over its limit would be refused, so nothing saves until it's shortened.
+  const overLimit = anyAnswerOverLimit(definition, answers);
 
   // The autosave in flight, if any: the answers it sends, and when it's done.
   const pendingSave = useRef<{ snapshot: string; done: Promise<void> } | null>(null);
 
   // Autosave a moment after the employee stops typing.
   useEffect(() => {
-    if (!editable || !dirty || save.isPending) return;
+    if (!editable || !dirty || save.isPending || overLimit) return;
     const timer = window.setTimeout(() => {
       const snapshot = JSON.stringify(toSave);
       const done: Promise<void> = save
@@ -113,7 +127,7 @@ export default function ParSelfReviewForm({
   // changed and changed back, or failed), so the last answers are the ones kept.
   const leaving = useRef({ answers: toSave, editable: false });
   useEffect(() => {
-    leaving.current = { answers: toSave, editable: editable && !share.isPending };
+    leaving.current = { answers: toSave, editable: editable && !share.isPending && !overLimit };
   });
   useEffect(
     () => () => {
@@ -181,31 +195,34 @@ export default function ParSelfReviewForm({
   if (!shared && deadlinePassed) return null;
   if (shared) {
     return (
-      <Stack spacing={1.5} sx={{ maxWidth: 1100 }}>
-        {/* Each section in a box of its own, with its answer. */}
+      <Stack spacing={1.5}>
+        {/* Each section in a box of its own, with its hint and its answer. */}
         {definition.sections.map((section) => (
           <Box key={section.id} sx={{ border: 1, borderColor: "divider", borderRadius: "10px", px: 2, py: 1.75 }}>
-            <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600, mb: section.hint ? 0.25 : 0.5 }}>
               {section.title}
             </Typography>
-            {section.questions.map((q) => {
-              const text = (selfReview.answers[q.id] ?? "").trim();
-              return (
-                <Box key={q.id}>
-                  {section.questions.length > 1 && (
-                    <Typography variant="caption" color="text.secondary" component="div">
-                      {q.text}
-                    </Typography>
-                  )}
-                  <Typography
-                    variant="body2"
-                    sx={{ whiteSpace: "pre-wrap", ...(!text && { color: "text.disabled", fontStyle: "italic" }) }}
-                  >
-                    {text || "Not answered"}
+            {section.hint && (
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
+                {section.hint}
+              </Typography>
+            )}
+            {section.questions.map((q) => (
+              <Box key={q.id}>
+                {section.questions.length > 1 && (
+                  <Typography variant="caption" color="text.secondary" component="div">
+                    {q.text}
                   </Typography>
-                </Box>
-              );
-            })}
+                )}
+                {isQuestionAnswered(q, selfReview.answers) ? (
+                  <ParCommentView html={answerViewHtml(selfReview.answers[q.id])} />
+                ) : (
+                  <Typography variant="body2" sx={{ color: "text.disabled", fontStyle: "italic" }}>
+                    Not answered
+                  </Typography>
+                )}
+              </Box>
+            ))}
           </Box>
         ))}
         {canUnshare && (
@@ -255,7 +272,7 @@ export default function ParSelfReviewForm({
 
   if (!editable && status === "PENDING") {
     return (
-      <Card variant="outlined" sx={{ p: 4, textAlign: "center", maxWidth: 1100 }}>
+      <Card variant="outlined" sx={{ p: 4, textAlign: "center" }}>
         <Box
           sx={{
             color: "primary.main",
@@ -281,7 +298,7 @@ export default function ParSelfReviewForm({
   }
 
   return (
-    <Stack spacing={2} sx={{ maxWidth: 1100 }}>
+    <Stack spacing={2}>
       <Box
         sx={{
           display: "flex",
@@ -327,24 +344,26 @@ export default function ParSelfReviewForm({
                 {section.hint}
               </Typography>
             )}
-            {section.questions.map((q) => (
-              <TextField
-                key={q.id}
-                fullWidth
-                multiline
-                minRows={4}
-                placeholder={q.placeholder}
-                value={answers[q.id] ?? ""}
-                onChange={(e) => setAnswer(q.id, e.target.value)}
-                disabled={sharing}
-                slotProps={{
-                  htmlInput: {
-                    maxLength: q.maxLength,
-                    "aria-label": q.text,
-                  },
-                }}
-              />
-            ))}
+            {section.questions.map((q) => {
+              const over = answerOverLimit(q, answers);
+              return (
+                <Box key={q.id}>
+                  <ParRichTextField
+                    value={answerHtml(answers[q.id])}
+                    onChange={(html) => setAnswer(q.id, html)}
+                    placeholder={q.placeholder}
+                    ariaLabel={q.text}
+                    disabled={sharing}
+                    minHeight="8rem"
+                  />
+                  {over > 0 && (
+                    <Typography variant="caption" color="error" component="div" sx={{ mt: 0.5 }}>
+                      Too long by {over.toLocaleString()} characters (formatting counts too). Shorten it to save.
+                    </Typography>
+                  )}
+                </Box>
+              );
+            })}
           </Box>
         ))}
       </Stack>
@@ -353,7 +372,8 @@ export default function ParSelfReviewForm({
         <DialogTitle>Share your self-review?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            <b>{leadEmail ?? "Your lead"}</b> will be able to read it. You can unshare it until they start their review.
+            If you share this review, your feedback will be made available to <b>{leadEmail || "your lead"}</b>. Do you
+            wish to continue?
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>

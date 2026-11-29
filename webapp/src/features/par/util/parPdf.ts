@@ -19,6 +19,7 @@ import autoTable from "jspdf-autotable";
 import type { Par360Review, ParLegacyHistory, ParLegacyQuestionAnswer, ParRating } from "../api/types";
 import type { FormDefinition, Leadership360Summary } from "../api/leadership360Types";
 import type { SelfReviewAnswers } from "../api/selfReviewTypes";
+import { answerViewHtml, isQuestionAnswered } from "./selfReviewForm";
 import { decodeParComment, isEmptyHtml, sanitizeParHtml } from "./parComment";
 import { formatShortDate } from "./parDate";
 import { pdfRatingText } from "./parLabels";
@@ -43,7 +44,14 @@ type PdfRow = (string | { content: string; colSpan?: number; styles: Record<stri
 // shared it, optionally followed by a "360° Reviews" section — one row per
 // reviewer, unfiltered by review status (the on-screen 360 list filters to
 // SHARED-only; the PDF export never did).
-export function downloadParPdf(rating: ParRating, selfComment: string, leadComment: string, reviews?: Par360Review[]): void {
+export function downloadParPdf(
+  rating: ParRating,
+  selfComment: string,
+  leadComment: string,
+  reviews?: Par360Review[],
+  // A PAR admin's download only.
+  adminComment?: string,
+): void {
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
 
   const rows: PdfRow[] = [];
@@ -67,6 +75,14 @@ export function downloadParPdf(rating: ParRating, selfComment: string, leadComme
       "360° Summary",
       "",
       { content: htmlToPdfText(lead360Summary), styles: { textColor: [50, 50, 50], cellPadding: 6 } },
+    ]);
+  }
+
+  if (adminComment && !isEmptyHtml(adminComment)) {
+    rows.push([
+      "Admin Comment",
+      "",
+      { content: htmlToPdfText(adminComment), styles: { textColor: [50, 50, 50], cellPadding: 6 } },
     ]);
   }
 
@@ -151,9 +167,15 @@ export function downloadPar2Pdf({
   section("Self-review");
   for (const s of selfReview.definition.sections) {
     for (const q of s.questions) {
-      const text = selfReview.answers[q.id] ?? "";
-      // A section of one question is named by its title; with more, each answer by its question.
-      rows.push([s.questions.length > 1 ? q.text : s.title, { content: text || "-", styles: TEXT_CELL }]);
+      // Rich text, or plain text from before the editor (one paragraph per line).
+      const answered = isQuestionAnswered(q, selfReview.answers);
+      // A section of one question is named by its title, with its hint under it as on screen; with more,
+      // each answer by its question.
+      const label = s.questions.length > 1 ? q.text : s.hint ? `${s.title}\n${s.hint}` : s.title;
+      rows.push([
+        label,
+        { content: answered ? htmlToPdfText(answerViewHtml(selfReview.answers[q.id])) : "-", styles: TEXT_CELL },
+      ]);
     }
   }
 

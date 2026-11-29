@@ -61,6 +61,12 @@ describe("TotalCostCardView", () => {
     expect(line.textContent).not.toContain(";");
   });
 
+  it("leaves the split out when the viewer gets none, even if the data has one", () => {
+    const { getByText, queryByText } = render(<TotalCostCardView state={{ kind: "ready", data: summary }} split={false} />);
+    expect(getByText("USD 1,234.50")).toBeTruthy();
+    expect(queryByText(/Per Diems/)).toBeNull();
+  });
+
   it("shows a partial split, only the sources the viewer may open", () => {
     const data = { ...summary, bySource: [{ source: "invoice" as const, usd: 1000, lines: 2 }] };
     const { getByText, queryByText } = render(<TotalCostCardView state={{ kind: "ready", data }} />);
@@ -80,9 +86,18 @@ describe("TotalCostCardView", () => {
     expect(getByText("Credit Card Expenses could not be read, so this total may be too low.")).toBeTruthy();
   });
 
-  it("shows a skeleton while loading", () => {
-    const { getByTestId } = render(<TotalCostCardView state={{ kind: "loading" }} />);
-    expect(getByTestId("total-cost-loading")).toBeTruthy();
+  it("keeps the title and the rate hint while loading, with placeholders only where the figures will be", () => {
+    const { getByTestId, getByText, getByRole, queryByText } = render(<TotalCostCardView state={{ kind: "loading" }} />);
+    const card = getByTestId("total-cost-loading");
+    expect(getByText("Total Cost So Far")).toBeTruthy();
+    expect(getByRole("button", { name: "How USD is calculated" })).toBeTruthy();
+    expect(card.querySelectorAll(".MuiSkeleton-root")).toHaveLength(3);
+    expect(queryByText(/USD \d/)).toBeNull();
+  });
+
+  it("holds no place for the split line while loading for a viewer who gets none", () => {
+    const { getByTestId } = render(<TotalCostCardView state={{ kind: "loading" }} split={false} />);
+    expect(getByTestId("total-cost-loading").querySelectorAll(".MuiSkeleton-root")).toHaveLength(2);
   });
 
   it("renders nothing when hidden", () => {

@@ -27,6 +27,7 @@ import SalesMeetingsPage from "@features/sales/pages/SalesMeetingsPage";
 import MeetingDetailPage from "@features/sales/pages/MeetingDetailPage";
 import SalesDealsPage from "@features/sales/pages/SalesDealsPage";
 import DealPage from "@features/sales/pages/DealPage";
+import EchoStatsPage from "@features/sales/pages/EchoStatsPage";
 import PromotionHistoryPage from "@features/promotion/pages/PromotionHistoryPage";
 import PromotionRequiresEmployeeRoute from "@features/promotion/components/PromotionRequiresEmployeeRoute";
 import PromotionRequiresLeadRoute from "@features/promotion/components/PromotionRequiresLeadRoute";
@@ -89,6 +90,7 @@ import MyProfilePage from "@features/my/pages/MyProfilePage";
 import ParGroupPage, {
   ParGroupIndex,
   ParRequiresActiveCycleRoute,
+  ParOpensPar2PageRoute,
   ParRequiresLeadRoute,
   ParRequiresPar2CycleRoute,
   ParRequiresSomethingToShowRoute,
@@ -225,6 +227,7 @@ import SubsidiariesPage from "@features/finance/masterdata/pages/SubsidiariesPag
 import DepartmentsPage from "@features/finance/masterdata/pages/DepartmentsPage";
 import ExpenseTypesPage from "@features/finance/masterdata/pages/ExpenseTypesPage";
 import CreditCardsPage from "@features/finance/masterdata/pages/CreditCardsPage";
+import InvoiceAccountMappingsPage from "@features/finance/masterdata/pages/InvoiceAccountMappingsPage";
 import ExpenseNewClaimPage from "@features/finance/expense/pages/ExpenseNewClaimPage";
 import MisArrBuildPage from "@features/finance/mis/pages/MisArrBuildPage";
 import MisSession from "@features/finance/mis/components/MisSession";
@@ -271,6 +274,7 @@ import UmtUpdatesPage from "@features/umt/pages/UmtUpdatesPage";
 import { engineeringRoutes } from "@features/engineering/routes";
 import InfraHomePage from "@features/infra/pages/InfraHomePage";
 import InfraPerspectiveLanding from "@features/infra/pages/InfraPerspectiveLanding";
+import LinkedAppsLanding from "@components/perspective-landing/LinkedAppsLanding";
 import InfraNewRepositoryPage from "@features/infra/pages/InfraNewRepositoryPage";
 import InfraGitHubCallbackPage from "@features/infra/pages/InfraGitHubCallbackPage";
 import InfraRepositoryAccessPage from "@features/infra/pages/InfraRepositoryAccessPage";
@@ -307,6 +311,9 @@ export default function App() {
           <Route path="engineering/umt/release-chunks/new" element={<UmtCreateReleaseChunkPage />} />
           <Route path="engineering/umt/statistics" element={<UmtStatisticsPage />} />
           <Route path="infra" element={<InfraPerspectiveLanding />} />
+          {/* Customer Success: links to apps outside One WSO2, so its landing
+              lists them (see LinkedAppsLanding). */}
+          <Route path="customer-success" element={<LinkedAppsLanding perspective="customer-success" />} />
           <Route path="infra/github/connection" element={<InfraHomePage />} />
           <Route
             path="infra/github/repository-requests"
@@ -515,8 +522,11 @@ export default function App() {
           <Route path="finance/cc/settings" element={<Navigate to={ccPaths.admin} replace />} />
           <Route path="finance/opd/dashboard" element={<OpdDashboardScreen />} />
           <Route path="finance/expense/dashboard" element={<ExpenseDashboardScreen />} />
-          {/* Finance → Master Data: the four reference tables the other
-              finance apps are keyed against, each its own route.
+          {/* Finance → Master Data: the reference tables the other finance
+              apps are keyed against, each its own route. Invoice Account
+              Mappings is served by ONE_WSO2_FINANCE_MASTER_DATA_BACKEND_URL
+              like the rest, though its rows are not held in the master-data
+              database itself.
               MasterDataRoute-guarded: this backend has no role scheme of its
               own, so the frontend's admin + preview-flag check is the only
               access control in front of it — it has to hold at the route,
@@ -536,6 +546,10 @@ export default function App() {
           <Route
             path="finance/master-data/credit-cards"
             element={<MasterDataRoute><CreditCardsPage /></MasterDataRoute>}
+          />
+          <Route
+            path="finance/master-data/invoice-account-mappings"
+            element={<MasterDataRoute><InvoiceAccountMappingsPage /></MasterDataRoute>}
           />
           {/* Finance MIS. Nested under /finance/ rather than /finance-mis/,
               because findPerspectiveByPath matches with a bare
@@ -658,39 +672,46 @@ export default function App() {
                 route, the same way the tab bar itself is filtered.
                 ParRequiresActiveCycleRoute wraps every tab but History and
                 Give feedback: none of them has anything to act on once the
-                cycle closes. */}
+                cycle closes. In a PAR 2.0 cycle (par2 on) these four PAR 1.0
+                addresses open their PAR 2.0 pages (ParOpensPar2PageRoute). */}
             <Route
               path="employee-feedback"
               element={
-                <ParRequiresActiveCycleRoute>
-                  <ParRequiresLeadRoute>
-                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                      <ParEmployeeFeedbackTab />
-                    </Suspense>
-                  </ParRequiresLeadRoute>
-                </ParRequiresActiveCycleRoute>
+                <ParOpensPar2PageRoute to="/me/performance/cycle/self-review">
+                  <ParRequiresActiveCycleRoute>
+                    <ParRequiresLeadRoute>
+                      <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                        <ParEmployeeFeedbackTab />
+                      </Suspense>
+                    </ParRequiresLeadRoute>
+                  </ParRequiresActiveCycleRoute>
+                </ParOpensPar2PageRoute>
               }
             />
             <Route
               path="request-360"
               element={
-                <ParRequiresActiveCycleRoute>
-                  <ParRequiresLeadRoute>
-                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                      <ParRequestFeedbackTab />
-                    </Suspense>
-                  </ParRequiresLeadRoute>
-                </ParRequiresActiveCycleRoute>
+                <ParOpensPar2PageRoute to="/me/performance/cycle/360">
+                  <ParRequiresActiveCycleRoute>
+                    <ParRequiresLeadRoute>
+                      <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                        <ParRequestFeedbackTab />
+                      </Suspense>
+                    </ParRequiresLeadRoute>
+                  </ParRequiresActiveCycleRoute>
+                </ParOpensPar2PageRoute>
               }
             />
             <Route
               path="provide-360"
               element={
-                <ParRequiresActiveCycleRoute>
-                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                    <ParProvideFeedbackTab />
-                  </Suspense>
-                </ParRequiresActiveCycleRoute>
+                <ParOpensPar2PageRoute to="/me/performance/give-feedback">
+                  <ParRequiresActiveCycleRoute>
+                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                      <ParProvideFeedbackTab />
+                    </Suspense>
+                  </ParRequiresActiveCycleRoute>
+                </ParOpensPar2PageRoute>
               }
             />
             {/* F2F is leadless-gated too — OngoingCycleView.tsx's leadless
@@ -699,13 +720,15 @@ export default function App() {
             <Route
               path="f2f"
               element={
-                <ParRequiresActiveCycleRoute>
-                  <ParRequiresLeadRoute>
-                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                      <ParF2fTab />
-                    </Suspense>
-                  </ParRequiresLeadRoute>
-                </ParRequiresActiveCycleRoute>
+                <ParOpensPar2PageRoute to="/me/performance/cycle/f2f">
+                  <ParRequiresActiveCycleRoute>
+                    <ParRequiresLeadRoute>
+                      <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                        <ParF2fTab />
+                      </Suspense>
+                    </ParRequiresLeadRoute>
+                  </ParRequiresActiveCycleRoute>
+                </ParOpensPar2PageRoute>
               }
             />
             <Route
@@ -1172,6 +1195,12 @@ export default function App() {
           {/* One deal, as a page rather than a drawer: it can be linked, refreshed and
               returned to with Back. ?letter= opens it filtered to one MEDDPICC Letter. */}
           <Route path="sales/deals/:opportunityId" element={<DealPage />} />
+          {/* Echo stats: an Adoption tab (usage, calls, deal progress, quiet deals) and a
+              Quality tab (AM decisions, analysis outcomes, Salesforce completeness), ?tab=.
+              Sales admins only. The rail shows it to Sales admins alone; anyone else who
+              opens the address is told it is for admins, and the ONE_WSO2_ECHO_BACKEND_URL
+              backend refuses them (403) on its own account. */}
+          <Route path="sales/echo-stats" element={<EchoStatsPage />} />
           {/* Sales → Library, Smart Search over Pitstop's content. Loaded lazily, so nothing of it is
               downloaded until the page is opened. */}
           <Route

@@ -34,6 +34,20 @@ vi.mock("../api/useParMutations", () => ({
 vi.mock("@context/notifications/NotificationsContext", () => ({
   useNotifications: () => ({ showSuccess: vi.fn(), showError: vi.fn() }),
 }));
+// A textarea for the rich-text editor, named as the real one is (ParRichTextField.test.tsx covers the editor).
+vi.mock("./ParRichTextField", () => ({
+  default: ({
+    value,
+    onChange,
+    ariaLabel,
+    disabled,
+  }: {
+    value: string;
+    onChange: (v: string) => void;
+    ariaLabel?: string;
+    disabled?: boolean;
+  }) => <textarea aria-label={ariaLabel} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />,
+}));
 
 const { default: ParSelfReviewForm } = await import("./ParSelfReviewForm");
 
@@ -51,7 +65,12 @@ const selfReview: SelfReview = {
       title: "Self-review",
       scales: {},
       sections: [
-        { id: "impact", title: "Impact this cycle", questions: [{ id: "impact", type: "TEXT", text: "Impact this cycle", required: true }] },
+        {
+          id: "impact",
+          title: "Impact this cycle",
+          hint: "What did you contribute, and what changed because of it?",
+          questions: [{ id: "impact", type: "TEXT", text: "Impact this cycle", required: true }],
+        },
         { id: "growth", title: "Growth & learning", questions: [{ id: "growth", type: "TEXT", text: "Growth & learning", required: true }] },
       ],
     },
@@ -145,6 +164,14 @@ describe("ParSelfReviewForm", () => {
     expect(screen.getByText(/^Saved \d{1,2}:\d{2}/)).toBeInTheDocument();
   });
 
+  it("asks to confirm sharing in PAR 1.0's words, naming the lead", async () => {
+    show("DRAFT", { impact: "Shipped it", growth: "Learnt it" });
+    fireEvent.click(screen.getByRole("button", { name: "Share with lead" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "If you share this review, your feedback will be made available to lead@wso2.com. Do you wish to continue?",
+    );
+  });
+
   it("keeps the share confirmation open while sharing, so no answer can change behind it", async () => {
     shareMutateAsync.mockImplementation(() => new Promise(() => {}));
     show("DRAFT", { impact: "Shipped it", growth: "Learnt it" });
@@ -216,6 +243,7 @@ describe("ParSelfReviewForm", () => {
 
   it("shows a shared review read-only, with Unshare until the lead shares", () => {
     show("SHARED", { impact: "Shipped it", growth: "Learned it" });
+    expect(screen.getByText("What did you contribute, and what changed because of it?")).toBeInTheDocument();
     expect(screen.getByText("Shipped it")).toBeInTheDocument();
     expect(screen.getByText("Learned it")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
@@ -227,5 +255,25 @@ describe("ParSelfReviewForm", () => {
     expect(screen.getByText("Shipped it")).toBeInTheDocument();
     expect(screen.queryByText(/lead/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Unshare" })).not.toBeInTheDocument();
+  });
+
+  it("doesn't save an answer over its limit, and says by how much", () => {
+    vi.useFakeTimers();
+    show("DRAFT");
+    fireEvent.change(screen.getByRole("textbox", { name: "Impact this cycle" }), {
+      target: { value: `<p>${"x".repeat(5000)}</p>` },
+    });
+    act(() => vi.advanceTimersByTime(1500));
+    expect(saveMutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText("Too long by 7 characters (formatting counts too). Shorten it to save.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Share with lead" }));
+    expect(screen.getByText(/Impact this cycle is too long/)).toBeInTheDocument();
+  });
+
+  it("shows a shared answer's formatting, and one written before the editor as paragraphs", () => {
+    show("SHARED", { impact: "<p><strong>Shipped</strong> the port</p>", growth: "Learned Ballerina\nMentored two" });
+    expect(screen.getByText("Shipped").tagName).toBe("STRONG");
+    expect(screen.getByText("Learned Ballerina").tagName).toBe("P");
+    expect(screen.getByText("Mentored two").tagName).toBe("P");
   });
 });

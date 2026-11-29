@@ -52,6 +52,7 @@ export function TextInput({
   numeric = false,
   multiline = false,
   disabled = false,
+  helperText,
   onChange,
 }: {
   id: string;
@@ -62,6 +63,8 @@ export function TextInput({
   multiline?: boolean;
   /** Shown but not editable, for a value another field derives. */
   disabled?: boolean;
+  /** A sample value, so the shape expected is readable before it is typed. */
+  helperText?: string;
   onChange: (id: string, value: string | number) => void;
 }) {
   const [touched, setTouched] = useState(false);
@@ -89,6 +92,7 @@ export function TextInput({
       multiline={multiline}
       minRows={multiline ? 2 : undefined}
       disabled={disabled}
+      helperText={helperText}
       // A derived field is driven by its prop, not by the local draft: `text`
       // is seeded once at mount, so a value another field fills in would
       // otherwise never show.
@@ -114,6 +118,7 @@ export function SelectInput({
   options,
   required,
   freeSolo = false,
+  helperText,
   onChange,
 }: {
   id: string;
@@ -122,6 +127,8 @@ export function SelectInput({
   options: readonly string[];
   required: boolean;
   freeSolo?: boolean;
+  /** A sample value, or a note on what the list is. */
+  helperText?: string;
   onChange: (id: string, value: string) => void;
 }) {
   const [touched, setTouched] = useState(false);
@@ -145,6 +152,7 @@ export function SelectInput({
           {...FIELD_PROPS}
           label={label}
           required={required}
+          helperText={helperText}
           error={required && touched && !value}
         />
       )}
@@ -164,6 +172,7 @@ export function IdSelectInput({
   value,
   options,
   required,
+  helperText,
   onChange,
 }: {
   id: string;
@@ -171,6 +180,8 @@ export function IdSelectInput({
   value: number;
   options: readonly LabelledId[];
   required: boolean;
+  /** A sample value, or a note on what the list is. */
+  helperText?: string;
   onChange: (id: string, value: number) => void;
 }) {
   const [touched, setTouched] = useState(false);
@@ -192,6 +203,7 @@ export function IdSelectInput({
           {...FIELD_PROPS}
           label={label}
           required={required}
+          helperText={helperText}
           error={required && touched && !value}
         />
       )}
@@ -200,10 +212,44 @@ export function IdSelectInput({
 }
 
 /**
+ * The helper line every multi-select carries unless it is given another.
+ *
+ * Without it, that these lists accept values not already on them is
+ * something the reader has to guess.
+ */
+const MULTI_SELECT_HELPER = "Pick from the list, or type a new value";
+
+/**
+ * Caps the field's height and scrolls its chips inside it.
+ *
+ * Opt-in, because by default a multi-select grows a row taller per chip,
+ * which is what a form with room below it should do. On a form that has none
+ * the growing field pushes everything under it off the dialog instead.
+ * Scrolled rather than truncated: every chip has to stay reachable, because
+ * reaching it is how you delete it.
+ */
+const SCROLLING_CHIPS_SX = {
+  "& .MuiAutocomplete-inputRoot": { maxHeight: 72, overflowY: "auto" },
+} as const;
+
+/**
  * Pick any number of values, typing new ones as needed.
  *
  * Every multi-select in the source is `freeForm` — engagement codes, their
  * suffixes and lead emails are all lists the form is allowed to extend.
+ *
+ * `autoSelect` is what makes a typed value count. Without it a half-typed
+ * entry is thrown away when the field loses focus, so someone who types a
+ * code the list does not offer and goes straight for Submit loses it: the
+ * list ends up empty, the either-or group it belongs to reads as unfilled
+ * and Submit stays disabled. The field then looks like it accepts only the
+ * codes already on the list, because picking one of those is the only route
+ * that leaves a chip behind.
+ *
+ * `autoHighlight` is off for the same reason. It highlights the first
+ * suggestion as you type, and Enter takes the highlight over what was typed
+ * — so a new code that happens to read as the start of an existing one is
+ * quietly replaced by that existing one.
  */
 export function MultiSelectInput({
   id,
@@ -211,6 +257,9 @@ export function MultiSelectInput({
   values,
   options,
   required,
+  helperText,
+  hideHelper = false,
+  scrollChips = false,
   onChange,
 }: {
   id: string;
@@ -218,6 +267,15 @@ export function MultiSelectInput({
   values: readonly string[];
   options: readonly string[];
   required: boolean;
+  /** Replaces the default "type and press Enter" line — add a sample to it. */
+  helperText?: string;
+  /**
+   * Drops the helper line altogether, for a form that says the same thing
+   * once below a pair of these fields rather than twice beside them.
+   */
+  hideHelper?: boolean;
+  /** Keeps the field one height whatever is selected — see `SCROLLING_CHIPS_SX`. */
+  scrollChips?: boolean;
   onChange: (id: string, values: string[]) => void;
 }) {
   const [touched, setTouched] = useState(false);
@@ -226,9 +284,10 @@ export function MultiSelectInput({
       id={id}
       multiple
       freeSolo
-      autoHighlight
+      autoSelect
       options={options}
       value={[...values]}
+      sx={scrollChips ? SCROLLING_CHIPS_SX : undefined}
       onBlur={() => required && setTouched(true)}
       // Blank entries are dropped on the way in, the way `FormDialog.tsx:96-110`
       // filters them — pressing Enter on an empty box should not add a chip
@@ -246,10 +305,7 @@ export function MultiSelectInput({
           label={label}
           required={required}
           error={required && touched && values.length === 0}
-          // CustomAutoCompleteTextField.tsx:109 — every multi-select says
-          // this. Without it, that these lists accept values not already on
-          // them is something the reader has to guess.
-          helperText="For custom text, type and press Enter"
+          helperText={hideHelper ? undefined : (helperText ?? MULTI_SELECT_HELPER)}
         />
       )}
     />

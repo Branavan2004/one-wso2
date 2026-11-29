@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Accordion,
   AccordionDetails,
@@ -46,6 +46,7 @@ import {
 import {
   ChevronDownIcon,
   CircleAlertIcon,
+  CircleHelpIcon,
   ExternalLinkIcon,
   FileDownIcon,
   Google,
@@ -62,11 +63,12 @@ import { useParEmployeeReviews } from "../api/useLeadHistory";
 import { useGoogleDrivePicker } from "../hooks/useGoogleDrivePicker";
 import { decodeParComment, encodeParComment, isEmptyHtml, paragraphsToHtml } from "../util/parComment";
 import { isPreviewEnabled } from "@config/previewFeatures";
-import { deadlineEndsEverywhereAt, hasEndedEverywhere, isDeadlinePassed } from "../util/parDeadline";
+import { deadlinePassedEverywhereAt, isDeadlinePassed } from "../util/parDeadline";
 import { formatShortDate, formatShortDateTime } from "../util/parDate";
 import { downloadParPdf } from "../util/parPdf";
 import { isOpenableUrl, parseSavedUrls, type DriveFile } from "../util/parDriveFile";
 import { isEvidenceMissing, missedDeadlineRatingFor, ratingOptions, ratingRulesFor } from "../util/parLeadership";
+import { employeeDeadlineFor, needsNoEvidence, shareOpensAfter } from "../util/parDepartments";
 import ParRichTextField, { type ParRichTextFieldHandle } from "./ParRichTextField";
 import { ParCommentView } from "./ParContent";
 import { ParAutoAssignedChip } from "./ParChips";
@@ -81,6 +83,7 @@ import { useParShowsPar2, useReviewResponses } from "../api/useReview360";
 import { useLead360SummarySuggestion, useSaveLead360Summary } from "../api/useLead360Summary";
 import { MIN_360_RESPONSES } from "../api/review360Types";
 import ParLead360Evidence, { ParLead360Guidance } from "./ParLead360Evidence";
+import { useRedrawAt } from "../hooks/useRedrawAt";
 import ParLead360Suggestion from "./ParLead360Suggestion";
 
 type SpecialRatingUi = "NONE" | "TOP5P" | "TOP20P";
@@ -92,6 +95,9 @@ const toSpecialRatingUi = (value: string | undefined): SpecialRatingUi =>
   value === "TOP5P" || value === "TOP20P" ? value : "NONE";
 
 const SPECIAL_RATING_LABELS: Record<SpecialRatingUi, string> = { NONE: "N/A", TOP5P: "Top 5%", TOP20P: "Top 20%" };
+
+/** Beside the 360° summary's heading, while the lead can write it. */
+const SUGGESTION_HINT = "A suggested summary is available after the 360° deadline if 3 or more people respond.";
 
 // Ports LeadReviewPanel.tsx's lead-only path, plus (via `isAdminView`) its
 // isAdminAuditViewOn branch used from the Admin Portal's Employee View/Team
@@ -124,13 +130,13 @@ export default function ParLeadReviewPanel({
   const { top5p20pEnabledRating, evidenceEnabledRating } = ratingRules;
 
   const [leadComment, setLeadComment] = useState("");
-  // The lead's 360° summary (PAR 2.0, not the leadership team): shared with
-  // the comment, saved on its own. While it's empty, an AI suggestion shows in
-  // grey for the lead to insert.
+  // The lead's 360° summary (PAR 2.0, not the leadership team): a draft like
+  // the comment, shared with it and saved on its own, at any number of
+  // responses. Once all 360° feedback is in, an AI suggestion shows in grey
+  // while it's empty, for the lead to insert.
   const [lead360Summary, setLead360Summary] = useState("");
-  // The suggestion written from newer responses, shown under the lead's own
-  // words when they ask for it.
-  const [showingUpdatedSuggestion, setShowingUpdatedSuggestion] = useState(false);
+  // The suggestion, shown under the lead's own words when they ask for it.
+  const [showingSuggestion, setShowingSuggestion] = useState(false);
   const summaryField = useRef<ParRichTextFieldHandle>(null);
   const [summaryAutoSaved, setSummaryAutoSaved] = useState(false);
   const [adminComment, setAdminComment] = useState("");
@@ -141,6 +147,10 @@ export default function ParLeadReviewPanel({
   const [driveFiles, setDriveFiles] = useState<DriveFile[]>([]);
   const [evidenceConfirmed, setEvidenceConfirmed] = useState(false);
   const [seededForId, setSeededForId] = useState<number | undefined>(undefined);
+  // How many edits the PAR admin has made to each since the record loaded or a save took them. Their save sends the
+  // lead's comment and rating only when they did, so a newer value the lead saved meanwhile (seen in a refetch) stays.
+  // A save clears only the edits it carried: one made while it was on its way is still sent next time.
+  const [adminEdited, setAdminEdited] = useState({ leadComment: 0, rating: 0 });
   const [autoSaved, setAutoSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
   // An admin lands on this panel read-only by default — even for a
@@ -151,10 +161,11 @@ export default function ParLeadReviewPanel({
   const autoSaveTokenRef = useRef(0);
 
   const parRatingData = rating.data;
-  // When the self-review has closed everywhere: nobody can still share theirs.
-  const selfReviewClosesAt = deadlineEndsEverywhereAt(cycle.parEmployeeDeadline);
+  // When the employee's self-review deadline has passed everywhere (their department's
+  // own deadline, or the cycle's): from then they can no longer share it.
+  const selfReviewClosesAt = deadlinePassedEverywhereAt(employeeDeadlineFor(cycle, parRatingData?.parDepartment));
   const selfReviewClosesAtMs = selfReviewClosesAt.getTime();
-  const selfReviewClosed = new Date() > selfReviewClosesAt;
+  const selfReviewClosed = new Date() >= selfReviewClosesAt;
   // A PAR the employee didn't share by then gets the cycle's missed-deadline
   // rating (the leadership team's own for them), and the lead has nothing to
   // submit: the backend refuses the lead's saves and shares. People Ops can
@@ -169,10 +180,15 @@ export default function ParLeadReviewPanel({
   // auto-assigned after a missed deadline; an admin can still correct it.
   const ratingLocked = !isAdminView && (parRatingData?.parRatingUpdatedBy === "SYSTEM" || selfReviewMissed);
   const shownRating = selfReviewMissed ? missedDeadlineRating : parRatingValue;
+  // The rating that needs evidence, unless the employee's department shares it without.
+  const evidenceRating = needsNoEvidence(cycle.parCycleConfigurations, parRatingData?.parDepartment)
+    ? undefined
+    : evidenceEnabledRating;
 
   // Seed once per record, so a background refetch doesn't overwrite mid-typing.
   if (parRatingData && parRatingData.parRatingId !== seededForId) {
     setSeededForId(parRatingData.parRatingId);
+    setAdminEdited({ leadComment: 0, rating: 0 });
     setLeadComment(decodeParComment(parRatingData.parLeadComment));
     setLead360Summary(decodeParComment(parRatingData.parLead360Summary));
     setAdminComment(decodeParComment(parRatingData.parAdminComment));
@@ -207,6 +223,10 @@ export default function ParLeadReviewPanel({
     setDriveFiles((prev) => prev.filter((f) => f.id !== fileId));
   };
 
+  // The attached links as they're saved: one per line.
+  const evidenceLinks = driveFiles.map((f) => f.url).join("\n");
+  const savedEvidenceLinks = parRatingData?.parPerformanceNoticeAck ?? "";
+
   // Every value below is derived with parRatingData possibly still
   // undefined (loading/error/not-found are handled further down, but hooks
   // must stay unconditional), so the submit/autosave logic guards on it
@@ -216,10 +236,13 @@ export default function ParLeadReviewPanel({
   const deadlineDate = isAdminView ? cycle.parCycleEndDate : cycle.parLeadDeadline;
   const deadlinePassed = isDeadlinePassed(deadlineDate);
   const shared = parRatingData?.parLeadStatus === "SHARED";
-  // A lead can still save and share after the lead deadline, until the cycle closes; it's shown as late.
-  // People Ops' edits stop at the cycle's end date.
-  const editingClosed = isAdminView ? deadlinePassed : cycle.parCycleStatus === "CLOSED";
-  const leadLate = !isAdminView && !shared && deadlinePassed;
+  // A lead can still save and share after the lead deadline, shown as late, until the hard lead deadline in a
+  // PAR 2.0 cycle (until the cycle closes in a PAR 1.0 one). After it, only PAR admins can. PAR admins' edits stop
+  // at the cycle's end date.
+  const hardDeadline = showsPar2 ? cycle.parLeadHardDeadline : undefined;
+  const hardDeadlinePassed = !isAdminView && hardDeadline !== undefined && isDeadlinePassed(hardDeadline);
+  const editingClosed = cycle.parCycleStatus === "CLOSED" || (isAdminView ? deadlinePassed : hardDeadlinePassed);
+  const leadLate = !isAdminView && !shared && deadlinePassed && !hardDeadlinePassed;
   const specialRatingClosed =
     !isAdminView && Boolean(cycle.parSpecialRatingDeadline) && isDeadlinePassed(cycle.parSpecialRatingDeadline!);
   const readOnly = isAdminView ? !adminForceEdit : shared || editingClosed;
@@ -237,37 +260,45 @@ export default function ParLeadReviewPanel({
   const saveSummaryIfChanged = () =>
     summaryDirty ? saveSummary.mutateAsync(summaryToSave ? encodeParComment(summaryToSave) : "") : Promise.resolve();
 
-  // The suggestion: in grey while the summary is empty, or under the lead's
-  // own words once they ask for the one written from newer responses. The
-  // backend keeps it, so it's written again only when more responses come in.
-  // Not for a shared PAR, whose summary can't change.
+  // The suggestion is written once all the 360° feedback is in: after the 360°
+  // deadline has passed everywhere, as for sharing, from 3 or more responses.
+  // The backend keeps it, so it's written once. It shows in grey while the
+  // summary is empty, or under the lead's own words when they ask for it. Not
+  // for a shared PAR, whose summary can't change. The panel redraws when the
+  // deadline passes.
+  const allFeedbackInAtMs = deadlinePassedEverywhereAt(cycle.parThreeSixtyRatingDeadline).getTime();
+  const allFeedbackIn = Date.now() >= allFeedbackInAtMs;
+  useRedrawAt(allFeedbackInAtMs, summaryShown && !readOnly && !allFeedbackIn);
   const responseCount = responses.data?.responseCount ?? 0;
   const summaryEmpty = isEmptyHtml(lead360Summary);
   const suggestionPossible =
-    summaryShown && !readOnly && !shared && !selfReviewMissed && responseCount >= MIN_360_RESPONSES;
+    summaryShown &&
+    !readOnly &&
+    !shared &&
+    !selfReviewMissed &&
+    allFeedbackIn &&
+    responseCount >= MIN_360_RESPONSES;
+  // Whether the last try at a suggestion failed. Until one succeeds it stays asked for, so it's tried again an hour
+  // later as the panel says, even once the lead has started writing.
+  const [suggestionFailedBefore, setSuggestionFailedBefore] = useState(false);
   const suggestion = useLead360SummarySuggestion(
     cycle.parCycleId,
     employeeEmail,
     responseCount,
-    suggestionPossible && (summaryEmpty || showingUpdatedSuggestion),
+    suggestionPossible && (summaryEmpty || showingSuggestion || suggestionFailedBefore),
   );
+  const suggestionLastFailed = suggestion.isError ? true : suggestion.isSuccess ? false : suggestionFailedBefore;
+  if (suggestionLastFailed !== suggestionFailedBefore) setSuggestionFailedBefore(suggestionLastFailed);
   const suggestionFailed = suggestion.isError;
-  const suggestedFrom = parRatingData?.parLead360SuggestionResponses;
-  // Offered under the lead's own words: more responses have come in since the
-  // last suggestion, or none was written yet. Once seen and dismissed, it's
-  // offered again only when more come in.
-  const updateOffered =
-    suggestionPossible &&
-    !summaryEmpty &&
-    !showingUpdatedSuggestion &&
-    (suggestedFrom === undefined || responseCount > suggestedFrom);
-  const newResponses = responseCount - (suggestedFrom ?? 0);
+  // Offered under the lead's own words whenever it isn't open, so one that was
+  // dismissed can be looked at again: it's kept, so nothing new is written.
+  const suggestionOffered = suggestionPossible && !summaryEmpty && !showingSuggestion;
   // Into the field as one step the field's Undo takes back, so it needs no
   // confirming, even when it replaces the lead's own words.
   const takeSuggestion = () => {
     if (!suggestion.data) return;
     summaryField.current?.replaceContents(paragraphsToHtml(suggestion.data.summary));
-    setShowingUpdatedSuggestion(false);
+    setShowingSuggestion(false);
   };
   const greySuggestionShown = summaryEmpty && Boolean(suggestion.data || suggestion.isLoading);
 
@@ -278,6 +309,11 @@ export default function ParLeadReviewPanel({
     opts?: { silent?: boolean; onSuccess?: () => void; commentOnly?: boolean },
   ) => {
     if (!parRatingData) return;
+    // Past the hard lead deadline nothing is sent, even from a confirmation opened before it: the panel locks.
+    if (!isAdminView && hardDeadline !== undefined && isDeadlinePassed(hardDeadline)) {
+      setConfirming(false);
+      return;
+    }
     saveSummaryIfChanged().then(
       () => sendRatingUpdate(status, opts),
       (err) => {
@@ -291,13 +327,22 @@ export default function ParLeadReviewPanel({
     opts?: { silent?: boolean; onSuccess?: () => void; commentOnly?: boolean },
   ) => {
     if (!parRatingData) return;
+    // A PAR admin's save sends only what they changed, so it never overwrites the lead's newer words or rating, and
+    // their Save draft keeps the lead status as it is: a shared PAR stays shared, and a PAR the lead hasn't started
+    // isn't turned into the lead's draft.
+    const adminChanged = (edits: number) => !isAdminView || edits > 0;
+    const sentEdits = adminEdited;
     ratingUpdate.mutate(
       {
         employeeEmail,
         parRatingId: parRatingData.parRatingId,
         payload: {
-          parLeadStatus: status,
-          parLeadComment: encodeParComment(leadComment),
+          ...(isAdminView && status === "DRAFT" ? {} : { parLeadStatus: status }),
+          // A comment never written is left out: the backend refuses an empty one. (A comment the lead
+          // clears still holds the editor's empty paragraph, so it's sent and saved empty.)
+          ...(leadComment && adminChanged(adminEdited.leadComment)
+            ? { parLeadComment: encodeParComment(leadComment) }
+            : {}),
           // The autosave fires purely off comment typing and must not also
           // commit whatever the rating dropdowns currently hold — sending
           // parSpecialRating with it would clobber a saved Top 5%/20%
@@ -305,7 +350,9 @@ export default function ParLeadReviewPanel({
           ...(opts?.commentOnly
             ? {}
             : {
-                ...(parRatingValue && !ratingLocked ? { parRating: parRatingValue } : {}),
+                ...(parRatingValue && !ratingLocked && adminChanged(adminEdited.rating)
+                  ? { parRating: parRatingValue }
+                  : {}),
                 // The backend's wire vocabulary is TOP5P/TOP20P/NOT_ASSIGNED;
                 // "NONE" is only this component's UI sentinel and 400s if sent.
                 // Sent only when changed: after the Top 5%/20% deadline the backend refuses any
@@ -313,31 +360,45 @@ export default function ParLeadReviewPanel({
                 ...(specialRating !== toSpecialRatingUi(parRatingData.parSpecialRating)
                   ? { parSpecialRating: specialRating === "NONE" ? "NOT_ASSIGNED" : specialRating }
                   : {}),
-                // Omitted entirely rather than sent as "" when there's no
-                // evidence — the backend requires a non-empty string whenever
-                // this field is present, so an empty string 400s.
-                //
-                // One consequence: there is no way to CLEAR a saved attachment
-                // through this endpoint. The backend also ignores an empty
-                // value as an update, so removing every file and saving leaves
-                // the old URLs on the record and they reappear on the next
-                // fetch. Fixing that needs a backend change (a real clear
-                // operation), not a frontend one.
-                ...(driveFiles.length > 0 ? { parPerformanceNoticeAck: driveFiles.map((f) => f.url).join("\n") } : {}),
+                // Sent only when the links changed. With none left it's "",
+                // which takes the saved ones away.
+                ...(evidenceLinks !== savedEvidenceLinks ? { parPerformanceNoticeAck: evidenceLinks } : {}),
               }),
-          // Only an admin caller may set this field — the backend rejects a
-          // non-empty value from anyone else.
-          ...(isAdminView ? { parAdminComment: encodeParComment(adminComment) } : {}),
         },
       },
       {
         onSuccess: () => {
+          if (isAdminView) {
+            setAdminEdited((now) => ({
+              leadComment: now.leadComment === sentEdits.leadComment ? 0 : now.leadComment,
+              rating: now.rating === sentEdits.rating ? 0 : now.rating,
+            }));
+          }
           if (!opts?.silent) showSuccess(status === "SHARED" ? "Successfully shared" : "Draft saved");
           opts?.onSuccess?.();
         },
         onError: (err) => {
           if (!opts?.silent) showError(describeError(err));
         },
+      },
+    );
+  };
+
+  // The admin comment is the PAR admin's own note: it saves on its own, sending nothing else, and an emptied one
+  // clears it. It needs no unlocking, since it doesn't change the lead's review.
+  const adminCommentToSave = isEmptyHtml(adminComment) ? "" : adminComment;
+  const adminCommentDirty = isAdminView && adminCommentToSave.trim() !== savedAdminComment.trim();
+  const saveAdminComment = () => {
+    if (!parRatingData) return;
+    ratingUpdate.mutate(
+      {
+        employeeEmail,
+        parRatingId: parRatingData.parRatingId,
+        payload: { parAdminComment: adminCommentToSave ? encodeParComment(adminCommentToSave) : "" },
+      },
+      {
+        onSuccess: () => showSuccess(adminCommentToSave ? "Admin comment saved" : "Admin comment cleared"),
+        onError: (err) => showError(describeError(err)),
       },
     );
   };
@@ -378,17 +439,22 @@ export default function ParLeadReviewPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead360Summary, readOnly, saveSummary.isPending, parRatingData]);
 
-  // If the self-review closes while the panel is open (even between a render and this effect), the panel
+  // If the self-review closes while the panel is open (even between a render and the timer), the panel
   // redraws, so it shows what the lead can do now without a reload.
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    if (selfReviewClosed) return;
-    const wait = Math.max(selfReviewClosesAtMs - Date.now() + 1, 0);
-    // A browser timer can't wait longer than about 24 days, and no one keeps the panel open that long.
-    if (wait > 2 ** 31 - 1) return;
-    const timer = window.setTimeout(redraw, wait);
-    return () => window.clearTimeout(timer);
-  }, [selfReviewClosesAtMs, selfReviewClosed]);
+  useRedrawAt(selfReviewClosesAtMs, !selfReviewClosed);
+
+  // In a PAR 2.0 cycle a PAR is shared once all its 360° feedback is in, by PAR admins too (the backend's
+  // checkShareOpen): once the 360° deadline (or the employee's later self-review deadline) has passed everywhere,
+  // as the missed-deadline job judges deadlines. The panel redraws then, as for the self-review closing.
+  const shareOpens = shareOpensAfter(cycle, parRatingData?.parDepartment);
+  const shareOpensAtMs = deadlinePassedEverywhereAt(shareOpens.date).getTime();
+  const shareWaits = showsPar2 && Date.now() < shareOpensAtMs;
+  useRedrawAt(shareOpensAtMs, shareWaits);
+
+  // The lead's review closes after the hard lead deadline, by their own day as isDeadlinePassed judges it: the panel
+  // redraws then too.
+  const hardDeadlineEndsAtMs = hardDeadline ? new Date(`${hardDeadline}T23:59:59.999`).getTime() : NaN;
+  useRedrawAt(hardDeadlineEndsAtMs, !isAdminView && !hardDeadlinePassed);
 
   if (rating.isLoading) {
     return <Skeleton variant="rectangular" height={360} sx={{ borderRadius: 1.5 }} />;
@@ -410,12 +476,11 @@ export default function ParLeadReviewPanel({
   const dirty =
     summaryDirty ||
     leadComment.trim() !== savedLeadComment.trim() ||
-    (isAdminView && adminComment.trim() !== savedAdminComment.trim()) ||
     (parRatingValue !== (parRatingData.parRating ?? "") && parRatingValue !== "") ||
     specialRating !== toSpecialRatingUi(parRatingData.parSpecialRating) ||
-    driveFiles.map((f) => f.url).join("\n") !== (parRatingData.parPerformanceNoticeAck ?? "");
+    evidenceLinks !== savedEvidenceLinks;
 
-  const statusAlert = readOnly ? (
+  const statusAlert = readOnly || shared ? (
     <Alert severity={shared ? "success" : "info"}>
       {shared ? "Lead's feedback is shared with the employee" : "Lead's feedback is not shared with the employee"}
     </Alert>
@@ -427,12 +492,15 @@ export default function ParLeadReviewPanel({
     </Alert>
   ) : parRatingData.parLeadStatus === "DRAFT" ? (
     <Alert severity="warning">
-      You have saved your PAR as a draft.{" "}
+      You have saved your PAR as a draft.
+      {/* Once late, the late note below says until when. */}
       {isAdminView
-        ? `Please share before the cycle ends: ${formatShortDate(deadlineDate)}.`
-        : `Please share on or before the deadline: ${formatShortDate(deadlineDate)}.`}
+        ? ` Please share before the cycle ends: ${formatShortDate(deadlineDate)}.`
+        : leadLate
+          ? ""
+          : ` Please share on or before the deadline: ${formatShortDate(deadlineDate)}.`}
     </Alert>
-  ) : (
+  ) : leadLate ? null : (
     <Alert severity="info">
       {isAdminView
         ? `Please share the lead's feedback before the cycle ends: ${formatShortDate(deadlineDate)}.`
@@ -457,11 +525,12 @@ export default function ParLeadReviewPanel({
     !ratingUpdate.isPending &&
     !saveSummary.isPending &&
     employeeReady &&
+    !shareWaits &&
     Boolean(shownRating) &&
     !isEmptyHtml(leadComment) &&
     !isEvidenceMissing({
       rating: shownRating,
-      evidenceEnabledRating,
+      evidenceEnabledRating: evidenceRating,
       ratingLocked,
       evidenceConfirmed,
       fileCount: driveFiles.length,
@@ -499,11 +568,20 @@ export default function ParLeadReviewPanel({
             )}
             {leadLate && (
               <Alert severity="error" sx={{ mt: 1.5 }}>
-                The lead review deadline passed on {formatShortDate(deadlineDate)}. You can still share, but it's late.
+                The lead review deadline passed on {formatShortDate(deadlineDate)}.{" "}
+                {hardDeadline
+                  ? `You can still share until ${formatShortDate(hardDeadline)}, but it's late.`
+                  : "You can still share, but it's late."}
+              </Alert>
+            )}
+            {hardDeadlinePassed && !shared && hardDeadline && (
+              <Alert severity="error" sx={{ mt: 1.5 }}>
+                The hard lead deadline passed on {formatShortDate(hardDeadline)}. Only PAR admins can rate and share
+                this PAR now.
               </Alert>
             )}
           </Box>
-          {isAdminView && readOnly && (
+          {isAdminView && readOnly && !editingClosed && (
             <Tooltip title="Edit PAR details">
               <IconButton aria-label="edit" onClick={() => setAdminEditConfirmOpen(true)}>
                 <PencilIcon size={18} />
@@ -515,7 +593,15 @@ export default function ParLeadReviewPanel({
               <IconButton
                 aria-label="download"
                 disabled={!reviews.isSuccess}
-                onClick={() => downloadParPdf(parRatingData, employeeComment, savedLeadComment, reviews.data)}
+                onClick={() =>
+                  downloadParPdf(
+                    parRatingData,
+                    employeeComment,
+                    savedLeadComment,
+                    reviews.data,
+                    isAdminView ? savedAdminComment : undefined,
+                  )
+                }
               >
                 <FileDownIcon size={18} />
               </IconButton>
@@ -556,7 +642,13 @@ export default function ParLeadReviewPanel({
                 ) : (
                   <ParRichTextField
                     value={leadComment}
-                    onChange={setLeadComment}
+                    onChange={(value) => {
+                      // An editor that only tidies the value it was given hasn't been edited.
+                      if (value.trim() !== leadComment.trim()) {
+                        setAdminEdited((e) => ({ ...e, leadComment: e.leadComment + 1 }));
+                      }
+                      setLeadComment(value);
+                    }}
                     placeholder="Enter your comment here"
                     disabled={selfReviewMissed}
                   />
@@ -579,29 +671,22 @@ export default function ParLeadReviewPanel({
                       <ParCommentView html={savedLead360Summary} />
                     </Box>
                   )
-                ) : responses.isLoading ? null : responses.isError && !responses.data ? (
-                  // Without the count, nothing says whether there's a summary to write.
-                  <ErrorNotice error={responses.error} onRetry={() => responses.refetch()} retrying={responses.isFetching}>
-                    Couldn't load the 360° responses.
-                  </ErrorNotice>
-                ) : responseCount < MIN_360_RESPONSES && !savedLead360Summary ? (
-                  // A summary, like the index, only from enough responses: the employee sees it. Once the
-                  // 360° deadline has passed everywhere no more can come in, so there's no row at all.
-                  hasEndedEverywhere(cycle.parThreeSixtyRatingDeadline) ? null : (
-                    <Box>
-                      <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
-                        360° summary
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        Available after {MIN_360_RESPONSES} or more submissions ({responseCount} so far).
-                      </Typography>
-                    </Box>
-                  )
                 ) : (
                   <Box>
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                      360° summary
-                    </Typography>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 1 }}>
+                      <Typography variant="subtitle2">360° summary</Typography>
+                      <Tooltip title={SUGGESTION_HINT} arrow enterTouchDelay={0}>
+                        <Box
+                          component="span"
+                          role="img"
+                          tabIndex={0}
+                          aria-label={SUGGESTION_HINT}
+                          sx={{ display: "flex", color: "text.secondary", cursor: "help" }}
+                        >
+                          <CircleHelpIcon size={15} />
+                        </Box>
+                      </Tooltip>
+                    </Box>
                     <ParRichTextField
                       ref={summaryField}
                       value={lead360Summary}
@@ -616,25 +701,31 @@ export default function ParLeadReviewPanel({
                       }
                       onAcceptSuggestion={summaryEmpty && suggestion.data ? takeSuggestion : undefined}
                     />
-                    {updateOffered && (
+                    {allFeedbackIn && responses.isError && !responses.data && (
+                      // Without the count, nothing says whether there's a suggestion.
+                      <Box sx={{ mt: 1 }}>
+                        <ErrorNotice error={responses.error} onRetry={() => responses.refetch()} retrying={responses.isFetching}>
+                          Couldn't load the 360° responses.
+                        </ErrorNotice>
+                      </Box>
+                    )}
+                    {suggestionOffered && (
                       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5, flexWrap: "wrap" }}>
                         <Typography variant="caption" color="text.secondary">
-                          {suggestedFrom === undefined
-                            ? "There's a suggested summary from the 360° feedback."
-                            : `${newResponses} new 360° ${newResponses === 1 ? "response" : "responses"} since the last suggestion.`}
+                          There's a suggested summary from the 360° feedback.
                         </Typography>
-                        <Button size="small" onClick={() => setShowingUpdatedSuggestion(true)}>
-                          {suggestedFrom === undefined ? "Show suggestion" : "Show updated suggestion"}
+                        <Button size="small" onClick={() => setShowingSuggestion(true)}>
+                          Show suggestion
                         </Button>
                       </Box>
                     )}
-                    {showingUpdatedSuggestion && !summaryEmpty && (suggestion.data || suggestion.isLoading) && (
+                    {showingSuggestion && !summaryEmpty && (suggestion.data || suggestion.isLoading) && (
                       <Box sx={{ mt: 1, p: 1.5, border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 1 }}>
                         <ParLead360Suggestion
                           suggestion={suggestion.data}
                           actions={
                             <>
-                              <Button size="small" onClick={() => setShowingUpdatedSuggestion(false)}>
+                              <Button size="small" onClick={() => setShowingSuggestion(false)}>
                                 Dismiss
                               </Button>
                               <Button size="small" variant="outlined" onClick={takeSuggestion}>
@@ -649,7 +740,7 @@ export default function ParLeadReviewPanel({
                       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
                         {summaryAutoSaved
                           ? "Draft Saved"
-                          : "Couldn't write a suggestion just now. It's tried again when another response comes in, or after a day."}
+                          : "Couldn't write a suggestion just now. It's tried again after an hour."}
                       </Typography>
                     )}
                   </Box>
@@ -688,7 +779,7 @@ export default function ParLeadReviewPanel({
                     )}
                   </Typography>
                   {readOnly ? (
-                    parRatingData.parRating ? (
+                    parRatingData.parRating && parRatingData.parRating !== "NOT_ASSIGNED" ? (
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                         <Chip size="small" label={parRatingData.parRating} />
                         {parRatingData.parRatingUpdatedBy === "SYSTEM" && <ParAutoAssignedChip />}
@@ -702,7 +793,10 @@ export default function ParLeadReviewPanel({
                     <ComplexSelect
                       fullWidth
                       value={shownRating}
-                      onChange={(e) => setParRatingValue(e.target.value as string)}
+                      onChange={(e) => {
+                        setAdminEdited((edited) => ({ ...edited, rating: edited.rating + 1 }));
+                        setParRatingValue(e.target.value as string);
+                      }}
                       disabled={ratingUpdate.isPending || ratingLocked}
                       // MUI names the combobox from labelId; aria-labelledby alone didn't reach it.
                       labelId="lead-review-rating-label"
@@ -725,7 +819,8 @@ export default function ParLeadReviewPanel({
                   />
                 )}
 
-                {shownRating === top5p20pEnabledRating && (
+                {/* The leadership team can't get Top 5%/20%, so it isn't offered. */}
+                {shownRating === top5p20pEnabledRating && !isLeadership && (
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                     <Typography
                       id="lead-review-special-rating-label"
@@ -776,13 +871,16 @@ export default function ParLeadReviewPanel({
                     )}
                     {!readOnly && specialRatingClosed && (
                       <Typography variant="caption" color="text.secondary">
-                        The Top 5%/20% deadline passed on {formatShortDate(cycle.parSpecialRatingDeadline!)}
+                        {/* A PAR 2.0 cycle's Top 5%/20% deadline is its lead deadline. */}
+                        {showsPar2
+                          ? `Top 5%/20% can't be given after the lead deadline, ${formatShortDate(cycle.parSpecialRatingDeadline!)}.`
+                          : `The Top 5%/20% deadline passed on ${formatShortDate(cycle.parSpecialRatingDeadline!)}`}
                       </Typography>
                     )}
                   </Box>
                 )}
 
-                {!readOnly && !selfReviewMissed && shownRating === evidenceEnabledRating && (
+                {!readOnly && !selfReviewMissed && evidenceRating !== undefined && shownRating === evidenceRating && (
                   <Box>
                     <FormControlLabel
                       control={
@@ -882,9 +980,15 @@ export default function ParLeadReviewPanel({
                     <Alert severity="info" sx={{ py: 0.25 }}>
                       You can share once {parRatingData.parEmployeeName?.split(" ")[0] ?? "the employee"} shares their{" "}
                       {showsPar2 ? "self-review" : "PAR"}
-                      {missedDeadlineRating
-                        ? `. If they don't by ${formatShortDateTime(selfReviewClosesAt)}, their rating will be ${missedDeadlineRating}.`
-                        : `, or from ${formatShortDateTime(selfReviewClosesAt)} if they don't.`}
+                      {missedDeadlineRating ? "." : `, or from ${formatShortDateTime(selfReviewClosesAt)} if they don't.`}
+                    </Alert>
+                  )}
+                  {employeeReady && shareWaits && (
+                    <Alert severity="info" sx={{ py: 0.25 }}>
+                      {shareOpens.after === "360"
+                        ? `You can share from ${formatShortDateTime(new Date(shareOpensAtMs))}, when the 360° deadline has passed everywhere and all 360° feedback is in.`
+                        : `You can share from ${formatShortDateTime(new Date(shareOpensAtMs))}, when ${parRatingData.parEmployeeName?.split(" ")[0] ?? "the employee"}'s self-review deadline has passed everywhere.`}
+                      {" "}You can save a draft until then.
                     </Alert>
                   )}
                   <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, pt: 1, borderTop: 1, borderColor: "divider" }}>
@@ -940,19 +1044,30 @@ export default function ParLeadReviewPanel({
 
       {isAdminView && (
         <Grid size={12} sx={showsPar2 ? { order: 3 } : undefined}>
-          <Accordion variant="outlined" defaultExpanded={Boolean(savedAdminComment)}>
+          <Accordion variant="outlined" defaultExpanded={!isEmptyHtml(savedAdminComment)}>
             <AccordionSummary expandIcon={<ChevronDownIcon size={18} />}>
               <Typography variant="h6">Admin Comment</Typography>
             </AccordionSummary>
             <AccordionDetails>
-              {readOnly ? (
-                savedAdminComment ? (
+              {editingClosed ? (
+                !isEmptyHtml(savedAdminComment) ? (
                   <ParCommentView html={savedAdminComment} />
                 ) : (
                   <ParEmptyState text="Admin comment unavailable" />
                 )
               ) : (
-                <ParRichTextField value={adminComment} onChange={setAdminComment} placeholder="Enter your comment here" />
+                <Stack spacing={1.5}>
+                  <ParRichTextField value={adminComment} onChange={setAdminComment} placeholder="Enter your comment here" />
+                  <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+                    <Button
+                      variant="outlined"
+                      disabled={!adminCommentDirty || ratingUpdate.isPending}
+                      onClick={saveAdminComment}
+                    >
+                      Save comment
+                    </Button>
+                  </Box>
+                </Stack>
               )}
             </AccordionDetails>
           </Accordion>
@@ -974,8 +1089,9 @@ export default function ParLeadReviewPanel({
         </Grid>
       )}
 
-      {/* Stays open while sharing, so nothing can be edited behind it and then lost once it's shared. */}
-      <Dialog open={confirming} onClose={() => !sharing && setConfirming(false)} maxWidth="md" fullWidth>
+      {/* Stays open while sharing, so nothing can be edited behind it and then lost once it's shared. Closes when
+          the review locks, as at the hard lead deadline. */}
+      <Dialog open={confirming && !readOnly} onClose={() => !sharing && setConfirming(false)} maxWidth="md" fullWidth>
         <DialogTitle>Share Lead's Feedback?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">

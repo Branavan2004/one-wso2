@@ -145,6 +145,12 @@ export interface Leadership360NamedResponse {
   answers: FormAnswers;
 }
 
+// An anonymous response in full, for the leader's leads and PAR admins: no
+// name, date or id, and without how the respondent works with the leader.
+export interface Leadership360AnonymousResponse {
+  answers: FormAnswers;
+}
+
 export interface Leadership360NamedComment {
   respondentEmail: string;
   respondentName: string | null;
@@ -157,6 +163,7 @@ export interface Leadership360Summary {
   responseCount: number;
   available: boolean;
   reason?: string;
+  // The averages, from 3 responses.
   overallAverage?: number;
   questionAverages: FormQuestionAverage[];
   // From anonymous feedback.
@@ -165,8 +172,11 @@ export interface Leadership360Summary {
   namedComments: Leadership360NamedComment[];
   // PAR admins only.
   relationshipCounts?: Record<string, number>;
-  // PAR admins and the leader's manager only.
+  // PAR admins and the leader's leads only.
   namedResponses?: Leadership360NamedResponse[];
+  // PAR admins and the leader's leads only, in an order that says nothing
+  // about when they were written.
+  anonymousResponses?: Leadership360AnonymousResponse[];
 }
 
 export interface Leadership360ResultsEntry {

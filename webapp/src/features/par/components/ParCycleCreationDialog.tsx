@@ -32,12 +32,16 @@ import {
 import { describeError } from "@api/errors";
 import { isPreviewEnabled } from "@config/previewFeatures";
 import ParDateField from "./ParDateField";
+import { dayAfter } from "../util/parDate";
 import ParRatingSettingsFields from "./ParRatingSettingsFields";
+import ParDepartmentSettingsFields from "./ParDepartmentSettingsFields";
 import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useParGlobalConfig } from "../api/useParAdmin";
 import { useCreateParCycle } from "../api/useParMutations";
-import type { ParCycleCreate } from "../api/types";
+import type { DepartmentDeadline, ParCycleCreate } from "../api/types";
+import { departmentDeadlinesProblem } from "../util/parDepartments";
+import { dateOrderProblems } from "../util/parDateOrder";
 import {
   allRatings,
   ratingSettingsFrom,
@@ -68,6 +72,7 @@ const EMPTY_FORM = {
   parEmployeeDeadline: "",
   parThreeSixtyRatingDeadline: "",
   parLeadDeadline: "",
+  parLeadHardDeadline: "",
   parSpecialRatingDeadline: "",
   parF2FDeadline: "",
 };
@@ -80,8 +85,9 @@ const EMPTY_FORM = {
 // ParCycleCreate requires it.
 //
 // Where `par2` is on, every cycle is a PAR 2.0 cycle: People Ops set its
-// ratings and their rules, and the two questions and the 360° rating list
-// (cycles without the PAR 2.0 forms) aren't asked.
+// ratings and their rules, the departments that need no evidence, and any
+// department's own self-review deadline; the two questions and the 360° rating
+// list (cycles without the PAR 2.0 forms) aren't asked.
 export default function ParCycleCreationDialog({
   open,
   onClose,
@@ -100,6 +106,8 @@ export default function ParCycleCreationDialog({
   const [employeeQuestion, setEmployeeQuestion] = useState("");
   const [reviewQuestion, setReviewQuestion] = useState("");
   const [ratingSettings, setRatingSettings] = useState<RatingSettings>(ratingSettingsFrom(undefined));
+  const [noEvidence, setNoEvidence] = useState<string[]>([]);
+  const [departmentDeadlines, setDepartmentDeadlines] = useState<DepartmentDeadline[]>([]);
   const [ratingsSeeded, setRatingsSeeded] = useState(false);
   const par2 = isPreviewEnabled("par2");
   const [confirmContent, setConfirmContent] = useState<ConfirmationContent | null>(null);
@@ -114,6 +122,7 @@ export default function ParCycleCreationDialog({
     setEmployeeQuestion(globalConfig.data.employeeParQuestion);
     setReviewQuestion(globalConfig.data.threeSixtyReviewQuestion);
     setRatingSettings(ratingSettingsFrom(globalConfig.data));
+    setNoEvidence(globalConfig.data.evidenceExemptDepartments ?? []);
   }
 
   const today = todayDateOnly();
@@ -127,11 +136,22 @@ export default function ParCycleCreationDialog({
     setEmployeeQuestion("");
     setReviewQuestion("");
     setRatingSettings(ratingSettingsFrom(undefined));
+    setNoEvidence([]);
+    setDepartmentDeadlines([]);
     setRatingsSeeded(false);
     onClose(created);
   };
 
   const set = (field: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
+
+  const deadlinesProblem = departmentDeadlinesProblem(departmentDeadlines, {
+    evaluationStart: evalStart,
+    evaluationEnd: form.parEvaluationEndDate,
+    leadDeadline: form.parLeadDeadline,
+  });
+
+  // A PAR 2.0 cycle's dates follow one order, each after the one before (as the backend checks them).
+  const order = par2 ? dateOrderProblems(form) : {};
 
   const isValid =
     form.parCycleName.trim() &&
@@ -143,10 +163,16 @@ export default function ParCycleCreationDialog({
     form.parThreeSixtyRatingDeadline &&
     form.parLeadDeadline &&
     form.parLeadDeadline > form.parEmployeeDeadline &&
-    form.parSpecialRatingDeadline &&
+    // A PAR 2.0 cycle's Top 5%/20% deadline is its lead deadline, so it isn't asked.
+    (par2 || form.parSpecialRatingDeadline) &&
     form.parF2FDeadline &&
     (par2
-      ? ratingsSeeded && ratingSettingsProblem(ratingSettings) === null
+      ? ratingsSeeded &&
+        ratingSettingsProblem(ratingSettings) === null &&
+        deadlinesProblem === null &&
+        Object.keys(order).length === 0 &&
+        form.parLeadHardDeadline > form.parLeadDeadline &&
+        form.parLeadHardDeadline <= form.parEvaluationEndDate
       : employeeQuestion.trim() && reviewQuestion.trim() && ratings.length > 0 && reviewRatings.length > 0);
 
   const buildPayload = (): ParCycleCreate => ({
@@ -158,10 +184,12 @@ export default function ParCycleCreationDialog({
     parEmployeeDeadline: form.parEmployeeDeadline,
     parThreeSixtyRatingDeadline: form.parThreeSixtyRatingDeadline,
     parLeadDeadline: form.parLeadDeadline,
-    parSpecialRatingDeadline: form.parSpecialRatingDeadline,
+    ...(par2 ? { parLeadHardDeadline: form.parLeadHardDeadline } : {}),
+    // Sent as the lead deadline for a PAR 2.0 cycle, which the backend sets anyway.
+    parSpecialRatingDeadline: par2 ? form.parLeadDeadline : form.parSpecialRatingDeadline,
     parF2FDeadline: form.parF2FDeadline,
     parCycleConfigurations: par2
-      ? ratingSettings
+      ? { ...ratingSettings, evidenceExemptDepartments: noEvidence, departmentEmployeeDeadlines: departmentDeadlines }
       : {
           employeeParQuestion: employeeQuestion.trim(),
           threeSixtyReviewQuestion: reviewQuestion.trim(),
@@ -234,11 +262,14 @@ export default function ParCycleCreationDialog({
                 value={form.parCycleEndDate}
                 min={form.parCycleStartDate || undefined}
                 disabled={!form.parCycleStartDate}
-                error={Boolean(form.parCycleEndDate) && form.parCycleEndDate <= form.parCycleStartDate}
+                error={
+                  (Boolean(form.parCycleEndDate) && form.parCycleEndDate <= form.parCycleStartDate) ||
+                  Boolean(order.parCycleEndDate)
+                }
                 helperText={
                   form.parCycleEndDate && form.parCycleEndDate <= form.parCycleStartDate
                     ? "Must be later than the cycle start date"
-                    : undefined
+                    : order.parCycleEndDate
                 }
                 onChange={set("parCycleEndDate")}
               />
@@ -250,6 +281,8 @@ export default function ParCycleCreationDialog({
                 ariaLabel="PAR evaluation closing date"
                 value={form.parEvaluationEndDate}
                 min={tomorrow}
+                error={Boolean(order.parEvaluationEndDate)}
+                helperText={order.parEvaluationEndDate}
                 onChange={set("parEvaluationEndDate")}
               />
             </Grid>
@@ -274,6 +307,8 @@ export default function ParCycleCreationDialog({
                 min={tomorrow}
                 max={form.parEvaluationEndDate || undefined}
                 disabled={!form.parEvaluationEndDate}
+                error={Boolean(order.parThreeSixtyRatingDeadline)}
+                helperText={order.parThreeSixtyRatingDeadline}
                 onChange={set("parThreeSixtyRatingDeadline")}
               />
             </Grid>
@@ -286,27 +321,57 @@ export default function ParCycleCreationDialog({
                 min={form.parEmployeeDeadline || tomorrow}
                 max={form.parEvaluationEndDate || undefined}
                 disabled={!form.parEvaluationEndDate}
-                error={Boolean(form.parLeadDeadline) && Boolean(form.parEmployeeDeadline) && form.parLeadDeadline <= form.parEmployeeDeadline}
+                error={
+                  (Boolean(form.parLeadDeadline) &&
+                    Boolean(form.parEmployeeDeadline) &&
+                    form.parLeadDeadline <= form.parEmployeeDeadline) ||
+                  Boolean(order.parLeadDeadline)
+                }
                 helperText={
                   form.parLeadDeadline && form.parEmployeeDeadline && form.parLeadDeadline <= form.parEmployeeDeadline
                     ? "Must be later than the employee PAR deadline"
-                    : undefined
+                    : order.parLeadDeadline
                 }
                 onChange={set("parLeadDeadline")}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <ParDateField
-                label="Top 5%/20% rating submission"
-                fullWidth
-                ariaLabel="Top 5%/20% rating submission"
-                value={form.parSpecialRatingDeadline}
-                min={tomorrow}
-                max={form.parEvaluationEndDate || undefined}
-                disabled={!form.parEvaluationEndDate}
-                onChange={set("parSpecialRatingDeadline")}
-              />
-            </Grid>
+            {par2 && (
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <ParDateField
+                  label="Hard lead deadline"
+                  fullWidth
+                  ariaLabel="Hard lead deadline"
+                  value={form.parLeadHardDeadline}
+                  min={form.parLeadDeadline ? dayAfter(form.parLeadDeadline) : tomorrow}
+                  max={form.parEvaluationEndDate || undefined}
+                  disabled={!form.parLeadDeadline}
+                  error={
+                    (Boolean(form.parLeadHardDeadline) && form.parLeadHardDeadline <= form.parLeadDeadline) ||
+                    Boolean(order.parLeadHardDeadline)
+                  }
+                  helperText={
+                    form.parLeadHardDeadline && form.parLeadHardDeadline <= form.parLeadDeadline
+                      ? "Must be later than the lead's feedback deadline"
+                      : order.parLeadHardDeadline
+                  }
+                  onChange={set("parLeadHardDeadline")}
+                />
+              </Grid>
+            )}
+            {!par2 && (
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <ParDateField
+                  label="Top 5%/20% rating submission"
+                  fullWidth
+                  ariaLabel="Top 5%/20% rating submission"
+                  value={form.parSpecialRatingDeadline}
+                  min={tomorrow}
+                  max={form.parEvaluationEndDate || undefined}
+                  disabled={!form.parEvaluationEndDate}
+                  onChange={set("parSpecialRatingDeadline")}
+                />
+              </Grid>
+            )}
             <Grid size={{ xs: 12, sm: 6 }}>
               <ParDateField
                 label="PAR F2F deadline"
@@ -316,6 +381,8 @@ export default function ParCycleCreationDialog({
                 min={tomorrow}
                 max={form.parEvaluationEndDate || undefined}
                 disabled={!form.parEvaluationEndDate}
+                error={Boolean(order.parF2FDeadline)}
+                helperText={order.parF2FDeadline}
                 onChange={set("parF2FDeadline")}
               />
             </Grid>
@@ -330,13 +397,32 @@ export default function ParCycleCreationDialog({
                   </Grid>
                 )}
                 {ratingsSeeded ? (
-                  <Grid size={12} sx={{ mt: 1 }}>
-                    <ParRatingSettingsFields
-                      value={ratingSettings}
-                      onChange={setRatingSettings}
-                      suggestions={globalConfig.data ? allRatings(ratingSettingsFrom(globalConfig.data)) : []}
-                    />
-                  </Grid>
+                  <>
+                    <Grid size={12} sx={{ mt: 1 }}>
+                      <ParRatingSettingsFields
+                        value={ratingSettings}
+                        onChange={setRatingSettings}
+                        suggestions={globalConfig.data ? allRatings(ratingSettingsFrom(globalConfig.data)) : []}
+                      />
+                    </Grid>
+                    <Grid size={12} sx={{ mt: 1 }}>
+                      <ParDepartmentSettingsFields
+                        evidenceRating={ratingSettings.evidenceEnabledRating}
+                        noEvidence={noEvidence}
+                        onNoEvidenceChange={setNoEvidence}
+                        deadlines={departmentDeadlines}
+                        onDeadlinesChange={setDepartmentDeadlines}
+                        dates={{ min: tomorrow, max: form.parEvaluationEndDate || undefined }}
+                      />
+                    </Grid>
+                    {deadlinesProblem && (
+                      <Grid size={12}>
+                        <Typography variant="caption" color="error">
+                          {deadlinesProblem}
+                        </Typography>
+                      </Grid>
+                    )}
+                  </>
                 ) : (
                   globalConfig.isError && (
                     <Grid size={12}>

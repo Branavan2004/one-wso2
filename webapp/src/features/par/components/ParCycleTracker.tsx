@@ -23,6 +23,7 @@ import type { ParCycle } from "../api/types";
 import { formatShortDate } from "../util/parDate";
 import { daysLeft, daysLeftLabel } from "../util/parDeadline";
 import { useHomeInput } from "../api/useHomeInput";
+import { progressBlue } from "../util/parProgressBlue";
 import {
   STEP_STATE_LABEL,
   homeSteps,
@@ -42,14 +43,31 @@ const STEP_SEGMENT: Record<HomeStepKey, string> = {
   f2f: "cycle/f2f",
 };
 
-// The state word's colour; the step's number and name look the same in every state.
-const STATE_COLOR: Record<StepState, string> = {
-  "not-started": "primary.main",
-  "in-progress": "info.main",
-  "not-available": "text.secondary",
-  done: "success.main",
-  incomplete: "error.main",
+// The state word's colour; the step's number and name look the same in every state. Nothing done yet is
+// neutral, under way is blue, done is green and missed is red; orange stays for what's selected or clicked.
+type Tone = "neutral" | "progress" | "primary" | "warning" | "success" | "error";
+const STATE_TONE: Record<StepState, Tone> = {
+  "not-started": "neutral",
+  "in-progress": "progress",
+  "not-available": "neutral",
+  done: "success",
+  incomplete: "error",
 };
+
+// The tab rail's own width, below which the four steps don't fit in a row (each needs about 150px): two by two, and
+// one under another where even two don't fit (a phone, beside the shell's rail). Measured on the rail, which has the
+// steps' 12px padding each side, so a narrow window and a narrow column are the same.
+const NOT_IN_A_ROW = "@container (max-width: 635px)";
+const ONE_PER_ROW = "@container (max-width: 323px)";
+
+// A tone as small text: its main shade on a dark surface and its darker one on a light surface, where
+// the main shades are under 4.5:1 (as the theme's own alert and link text).
+const toneText = (theme: Theme, tone: Tone) =>
+  tone === "neutral"
+    ? { color: palette(theme).text.secondary }
+    : tone === "progress"
+      ? { color: progressBlue(theme).colour, ...theme.applyStyles("light", { color: progressBlue(theme).light }) }
+      : { color: palette(theme)[tone].main, ...theme.applyStyles("light", { color: theme.palette[tone].dark }) };
 
 // PAR 2.0, Active cycle: the four steps as tabs, each with its state, and under them the open step's
 // panel, which `children` fills. The panel starts with the step's heading and, on its right, its date;
@@ -71,20 +89,21 @@ export default function ParCycleTracker({
   const navigate = useNavigate();
   const { input, isLoading, failed } = useHomeInput(cycle, workEmail);
 
-  if (!input && isLoading) return <Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5, maxWidth: 1100 }} />;
   // Without the PAR record there's nothing to track; the page says why.
-  if (!input) return <>{children}</>;
+  if (!input && !isLoading) return <>{children}</>;
 
-  // The steps wait for how many responded: until it's in, the rail and heading are placeholders, and if it
-  // couldn't be loaded, the rail says so. The step's page stays in the same place throughout, so what's picked or
-  // typed in it survives the count arriving or a retry.
-  const ready = !isLoading && !failed;
+  // The steps wait for the PAR record and how many responded: until both are in, the rail is a placeholder, and if
+  // the count couldn't be loaded, the rail says so. The step's page loads meanwhile but shows only with the steps, or
+  // with why they're missing, so the two appear together. It stays in the same place throughout, so what's picked
+  // or typed in it survives a retry.
+  const ready = input !== undefined && !isLoading && !failed;
   const steps = ready ? homeSteps(input) : [];
-  const open = selected ?? landingStep(input);
+  const open = selected ?? (input && landingStep(input));
+  const pageShown = ready || Boolean(failed);
 
   return (
-    <Card variant="outlined" sx={{ maxWidth: 1100 }}>
-      <Box sx={(theme) => ({ bgcolor: railBg(theme), px: 1.5, pt: 1.5, pb: ready ? 0 : 1.5 })}>
+    <Card variant="outlined">
+      <Box sx={(theme) => ({ bgcolor: railBg(theme), px: 1.5, pt: 1.5, pb: ready ? 0 : 1.5, containerType: "inline-size" })}>
         <Chip label={cycle.parCycleName} size="small" color="primary" variant="outlined" sx={{ mb: 1.5, fontWeight: 600 }} />
         {failed ? (
           <ErrorNotice error={failed.error} onRetry={failed.retry} retrying={failed.retrying}>
@@ -98,14 +117,13 @@ export default function ParCycleTracker({
             aria-label="Your PAR cycle"
             sx={{
               display: "grid",
-              gridTemplateColumns: "repeat(4, minmax(150px, 1fr))",
+              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
               gap: 0.5,
               m: 0,
               p: 0,
-              // On a phone the tabs scroll sideways in one row.
-              overflowX: "auto",
-              scrollbarWidth: "none",
-              "&::-webkit-scrollbar": { display: "none" },
+              // Not in a row, the steps are tiles above the panel rather than tabs on it.
+              [NOT_IN_A_ROW]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))", mb: 1.5 },
+              [ONE_PER_ROW]: { gridTemplateColumns: "minmax(0, 1fr)" },
             }}
           >
             {steps.map((step, i) => (
@@ -124,8 +142,9 @@ export default function ParCycleTracker({
           colour even where the theme's surfaces are see-through. */}
       <Box sx={(theme) => ({ bgcolor: railBg(theme), borderTop: 1, borderColor: line(theme) })}>
         <Box sx={{ bgcolor: "background.paper", px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 2.5 }, pb: 3 }}>
-          {ready && <PanelHeader header={stepHeader(input, open)} />}
-          {children}
+          {ready && open && <PanelHeader header={stepHeader(input, open)} />}
+          {!pageShown && <Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}
+          <Box hidden={!pageShown}>{children}</Box>
         </Box>
       </Box>
     </Card>
@@ -177,6 +196,8 @@ function TrackerStep({
           bgcolor: selected ? "background.paper" : "transparent",
           boxShadow: selected ? `inset 0 3px 0 ${palette(theme).primary.main}` : "none",
           ...(!selected && { "&:hover": { bgcolor: "action.hover" } }),
+          // A tile when the steps aren't in a row: rounded and edged all round, the open one included.
+          [NOT_IN_A_ROW]: { borderRadius: "12px", borderBottom: 1, borderColor: selected ? line(theme) : "transparent" },
         })}
       >
         <Box
@@ -203,20 +224,28 @@ function TrackerStep({
         </Typography>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
           {/* A dot in the state's colour before the state word. */}
+          {/* Not started is a ring: nothing in it yet. */}
           <Box
             aria-hidden
-            sx={{
+            sx={(theme) => ({
               width: 7,
               height: 7,
               borderRadius: "50%",
               flexShrink: 0,
-              bgcolor: step.state === "not-available" ? "text.disabled" : STATE_COLOR[step.state],
-            }}
+              ...(step.state === "not-available"
+                ? { bgcolor: "text.disabled" }
+                : step.state === "not-started"
+                  ? { border: "1.5px solid currentColor", ...toneText(theme, "neutral") }
+                  : { bgcolor: "currentColor", ...toneText(theme, STATE_TONE[step.state]) }),
+            })}
           />
           <Typography
             variant="caption"
             component="div"
-            sx={{ fontWeight: step.state === "not-available" ? 500 : 600, color: STATE_COLOR[step.state] }}
+            sx={(theme) => ({
+              fontWeight: step.state === "not-available" ? 500 : 600,
+              ...toneText(theme, STATE_TONE[step.state]),
+            })}
           >
             {STEP_STATE_LABEL[step.state]}
           </Typography>
@@ -272,7 +301,10 @@ function PanelHeader({ header }: { header: StepHeader }) {
           <Typography variant="body2">
             {header.due.label} {formatShortDate(header.due.date)}
             {showDays && (
-              <Box component="span" sx={{ fontWeight: 600, color: days <= 3 ? "warning.main" : "primary.main" }}>
+              <Box
+                component="span"
+                sx={(theme) => ({ fontWeight: 600, ...toneText(theme, days <= 3 ? "warning" : "primary") })}
+              >
                 {" · "}
                 {daysLeftLabel(days)}
               </Box>

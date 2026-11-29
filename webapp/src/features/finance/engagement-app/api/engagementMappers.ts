@@ -19,6 +19,7 @@
 import * as DM from "./dashboardMappers";
 import type * as V from "./engagementTypes";
 import type * as W from "./engagementWire";
+import { SEARCH_KINDS } from "./engagementTypes";
 import { ALLOCATION_STATUSES, ENGAGEMENT_STATUSES, REQUEST_STATUSES, TRAVEL_STATUSES } from "../model/statuses";
 
 const norm = (x: string) => x.replace(/[\s_-]+/g, "").toLowerCase();
@@ -349,6 +350,7 @@ export function travelDetail(t: W.WTravelRequestDetail): V.TravelRequest {
       payments: Boolean(t.tabs.payments),
       expenses: Boolean(t.tabs.expenses),
     },
+    counts: t.counts ?? undefined,
   };
 }
 
@@ -580,7 +582,7 @@ export function dashboard(d: W.WDashboard): V.Dashboard {
           upcoming: d.travel.upcoming.map(upcomingTrip),
           upcomingTotal: d.travel.upcomingTotal ?? d.travel.upcoming.length,
           topDestinations: d.travel.topDestinations.map(bucket),
-          byMonth: series(d.travel.byMonth, "Trips"),
+          byMonth: series(d.travel.byMonth, "Travels"),
           byTravelAgent: d.travel.byAgency.map(bucket),
         }
       : undefined,
@@ -594,7 +596,7 @@ export function dashboard(d: W.WDashboard): V.Dashboard {
           upcoming: d.agent.upcoming.map(upcomingTrip),
           upcomingTotal: d.agent.upcomingTotal ?? d.agent.upcoming.length,
           invoicesByStatus: d.agent.invoicesByStatus.map(bucket),
-          tripsByMonth: series(d.agent.tripsByMonth, "Trips"),
+          tripsByMonth: series(d.agent.tripsByMonth, "Travels"),
         }
       : undefined,
   };
@@ -616,3 +618,31 @@ export const myOverview = (m: W.WMyOverview): V.MyOverview => ({
   trips: m.upcomingTrips.map(upcomingTrip),
   tripVisas: m.tripVisas?.map(DM.tripVisa),
 });
+
+// ---------------------------------------------------------------- search
+
+const searchKind = (k: string | null | undefined): V.SearchKind | undefined => SEARCH_KINDS.find((x) => x === k);
+const SEGMENTS = ["customer", "internal", "marketing"] as const;
+
+export const searchItem = (i: W.WSearchItem): V.SearchItem => ({
+  id: i.id,
+  title: i.title || i.id,
+  subtitle: opt(i.subtitle),
+  status: opt(i.status),
+  segment: SEGMENTS.find((x) => x === i.segment),
+  jobNumber: opt(i.jobNumber),
+});
+
+/** Groups of a kind this build does not know are dropped, so a newer backend cannot break the box. */
+export function searchResults(r: W.WSearchResults): V.SearchResults {
+  const groups: V.SearchGroup[] = [];
+  for (const g of r.groups ?? []) {
+    const kind = searchKind(g.kind);
+    if (kind) groups.push({ kind, total: g.total ?? g.items?.length ?? 0, items: (g.items ?? []).map(searchItem) });
+  }
+  return {
+    query: r.query ?? "",
+    groups,
+    failed: (r.failed ?? []).flatMap((k) => searchKind(k) ?? []),
+  };
+}

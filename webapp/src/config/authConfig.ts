@@ -97,13 +97,10 @@ declare global {
       // "not configured" state.
       ONE_WSO2_PAR_BACKEND_URL?: string;
       // OAuth client ID for the Lead Portal's "attach from Google Drive"
-      // evidence picker (scope: drive.readonly). Optional — when absent,
-      // the picker button still renders but the token request fails, same
-      // as par-app's own GOOGLE_OAUTH_CLIENT_ID behavior.
+      // evidence picker (scope: drive.readonly), used only when the PAR
+      // backend doesn't send its own. Optional — when neither is set, the
+      // picker button still renders but the token request fails.
       ONE_WSO2_PAR_GOOGLE_OAUTH_CLIENT_ID?: string;
-      // Browser API key for the same picker. Optional — see apiConfig.ts's
-      // googlePickerApiKey for why it's unset by default.
-      ONE_WSO2_PAR_GOOGLE_PICKER_API_KEY?: string;
       // The PAR rating names that trigger the Top 5%/20% checkbox and the
       // evidence-attachment requirement. Optional — see apiConfig.ts's
       // top5p20pEnabledRating/evidenceEnabledRating for why.
@@ -189,6 +186,12 @@ declare global {
       // item is omitted rather than rendered as a dead link.
       ONE_WSO2_MARKETINGOPS_ISAC_URL?: string;
       ONE_WSO2_CSM_URL?: string;
+      // Addresses of WSO2 tools One WSO2 does not host, keyed by app id (see
+      // src/constants/otherApps.ts). Each configured app is linked from its
+      // perspective's rail (inside its group, or as an item of its own) and
+      // from Ask Novera search, and opened in a new tab.
+      // Optional — an app with no http(s) address is left out.
+      ONE_WSO2_OTHER_APP_URLS?: Record<string, string>;
       // Base URL for the infra-portal Ballerina backend. Optional — when
       // absent, Infra Portal shows a "not connected" state and makes no
       // requests. Privileges on this service (987 / 762 / 123) are not

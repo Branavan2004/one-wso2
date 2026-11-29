@@ -32,6 +32,12 @@ export interface ParEmployeeInfo {
   isAdmin?: boolean;
 }
 
+// GET /meta/app-config: the settings the web app takes from the PAR
+// deployment. Each is absent when the deployment doesn't set it.
+export interface ParAppConfig {
+  googleOAuthClientId?: string;
+}
+
 export type ParCycleStatus =
   | "PENDING"
   | "PENDING_QUOTA"
@@ -68,6 +74,19 @@ export interface ParCycleConfigurations {
   missedDeadlineRating?: string;
   // The same for the leadership team (a leadership team rating).
   leadershipMissedDeadlineRating?: string;
+  // The departments that share the rating that needs evidence without it, by
+  // name in any business unit.
+  evidenceExemptDepartments?: string[];
+  // The departments with a self-review deadline of their own (a cycle's only:
+  // the global configurations have none).
+  departmentEmployeeDeadlines?: DepartmentDeadline[];
+}
+
+// A department's own self-review deadline in a cycle. The cycle's other
+// deadlines stay the same for it.
+export interface DepartmentDeadline {
+  department: string;
+  deadline: string;
 }
 
 export interface ParCycle {
@@ -82,6 +101,9 @@ export interface ParCycle {
   parEmployeeDeadline: string;
   parThreeSixtyRatingDeadline: string;
   parLeadDeadline: string;
+  // After it, only PAR admins can rate and share in a PAR 2.0 cycle. Absent
+  // from a backend that predates it.
+  parLeadHardDeadline?: string;
   parF2FDeadline: string;
   parSpecialRatingDeadline?: string;
   parCycleConfigurations: ParCycleConfigurations;
@@ -321,7 +343,7 @@ export interface ParTeamDetails extends ParTeamSummary {
 // GET /employees?leadEmail= — mirrors backend's BasicEmployeeInfo. Pure
 // org-chart data (managerEmail match), not tied to any PAR cycle or rating
 // record — direct reports only, unlike the PAR-cycle-scoped "reports"/
-// "report-levels" endpoints above. Backs the Employee History tab's
+// "report-levels" endpoints above. Backs the History tab's
 // employee picker (EmployeeReportView.tsx's fetchEntityEmployees).
 export interface ParEmployee {
   employeeName: string;
@@ -455,6 +477,8 @@ export interface ParCycleCreate {
   parF2FDeadline: string;
   parEmployeeDeadline: string;
   parLeadDeadline: string;
+  // Left out, the backend takes the lead deadline plus three days.
+  parLeadHardDeadline?: string;
   // Anything left out is taken from the global configurations.
   parCycleConfigurations: Partial<ParCycleConfigurations>;
   // PAR 2.0: the cycle uses the guided self-review and structured 360° forms.

@@ -14,9 +14,9 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useEffect, useImperativeHandle, type ReactNode, type Ref } from "react";
+import { useImperativeHandle, type ReactNode, type Ref } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ParCycle, ParRating } from "../api/types";
 import { encodeParComment } from "../util/parComment";
 import type { ParRichTextFieldHandle } from "./ParRichTextField";
@@ -52,12 +52,6 @@ vi.mock("../api/useReview360", () => ({
 vi.mock("../api/useLead360Summary", () => ({
   useLead360SummarySuggestion: (_cycle: number, _email: string, _count: number, enabled: boolean) => {
     suggestionAskedFor = enabled;
-    // As the hook does once it has read one, the rating then says what the
-    // suggestion was written from (seen on the next render).
-    const written = (suggestion.data as { responseCount?: number } | undefined)?.responseCount;
-    useEffect(() => {
-      if (enabled && written !== undefined) rating = { ...rating, parLead360SuggestionResponses: written };
-    }, [enabled, written]);
     return enabled ? suggestion : {};
   },
   useSaveLead360Summary: () => ({ mutate: save, mutateAsync: save, isPending: summarySavePending }),
@@ -119,6 +113,9 @@ const cycle = {
   parCycleConfigurations: { parRatings: ["Successful"] },
 } as unknown as ParCycle;
 const FIELD = "Summarise the 360° feedback";
+// Deadlines that have passed, in a cycle's order: a PAR 2.0 PAR is shared only after both.
+const PASSED_SELF_REVIEW = "2020-01-01";
+const PASSED_360 = "2020-01-02";
 // The summary field while a suggestion shows in it, with no placeholder.
 const EMPTY_FIELD = "summary field with a suggestion";
 const SUGGESTED = { summary: "Colleagues see real ownership.\nThey'd like earlier updates.", responseCount: 3 };
@@ -145,6 +142,9 @@ beforeEach(() => {
   responsesFail = false;
   retryResponses.mockReset();
   cycle.parThreeSixtyRatingDeadline = "2999-12-01";
+  cycle.parLeadDeadline = "2999-12-31";
+  delete cycle.parLeadHardDeadline;
+  cycle.parEmployeeDeadline = "2999-12-01";
   suggestion = { data: SUGGESTED };
   suggestionAskedFor = false;
   save.mockReset();
@@ -182,6 +182,19 @@ describe("ParLeadReviewPanel: Top 5%/20%", () => {
     expect(screen.queryByText(STATEMENT)).not.toBeInTheDocument();
     expect(specialRatingSelect()).toHaveTextContent("N/A");
   });
+
+  it("closes with the lead deadline in a PAR 2.0 cycle, saying so", () => {
+    rating = { parRatingId: 7, parCycleId: 2, parEmployeeEmail: "alex@example.com", parEmployeeStatus: "SHARED",
+      parLeadStatus: "DRAFT", parIsLeadershipEmployee: false, parRating: "Successful" } as ParRating;
+    const closed = { ...cycle, parSpecialRatingDeadline: "2020-01-01" } as unknown as ParCycle;
+    render(<ParLeadReviewPanel cycle={closed} employeeEmail="alex@example.com" />);
+    expect(screen.getByText("Top 5%/20% can't be given after the lead deadline, 1 Jan '20.")).toBeInTheDocument();
+  });
+
+  it("isn't offered to the leadership team", () => {
+    show({ parRating: "Successful", parIsLeadershipEmployee: true, parSpecialRatingEligibility: false });
+    expect(screen.queryByText("Top 5%/20%")).not.toBeInTheDocument();
+  });
 });
 
 describe("ParLeadReviewPanel: the employee's self-review", () => {
@@ -196,6 +209,12 @@ describe("ParLeadReviewPanel: the employee's self-review", () => {
 
 describe("ParLeadReviewPanel: 360° summary", () => {
   const INSERTED = "<p>Colleagues see real ownership.</p><p>They'd like earlier updates.</p>";
+  const HINT = "A suggested summary is available after the 360° deadline if 3 or more people respond.";
+
+  // Once all 360° feedback is in, unless a test says otherwise.
+  beforeEach(() => {
+    cycle.parThreeSixtyRatingDeadline = PASSED_360;
+  });
 
   it("shows the suggestion in grey while the summary is empty, and a click on it inserts it as paragraphs", () => {
     show();
@@ -221,59 +240,69 @@ describe("ParLeadReviewPanel: 360° summary", () => {
     expect(screen.queryByText("Colleagues see real ownership.")).not.toBeInTheDocument();
   });
 
-  it("needs 3 submitted responses before there's a summary to write, or a suggestion", () => {
+  it("lets the lead draft the summary before the 360° deadline, at any number of responses, with no suggestion", () => {
+    cycle.parThreeSixtyRatingDeadline = "2999-12-01";
+    for (const count of [0, 2, 3]) {
+      responseCount = count;
+      const view = show();
+      expect(suggestionAskedFor).toBe(false);
+      expect(screen.getByLabelText(FIELD)).toHaveValue("");
+      expect(screen.queryByText(/Suggested from/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Available after 3/)).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it("says beside the heading when a suggestion comes, while the lead can write the summary", () => {
+    cycle.parThreeSixtyRatingDeadline = "2999-12-01";
+    show();
+    expect(screen.getByRole("img", { name: HINT })).toBeInTheDocument();
+  });
+
+  it("keeps the summary to write, with no suggestion, after the 360° deadline with fewer than 3", () => {
     responseCount = 2;
     show();
     expect(suggestionAskedFor).toBe(false);
-    expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument();
-    expect(screen.getByText("Available after 3 or more submissions (2 so far).")).toBeInTheDocument();
+    expect(screen.getByLabelText(FIELD)).toBeInTheDocument();
+    expect(screen.queryByText(/suggested summary from the 360° feedback/)).not.toBeInTheDocument();
   });
 
-  it("says when the 360° responses couldn't be loaded, with Retry, rather than how many there are", () => {
+  it("says when the 360° responses couldn't be loaded after the deadline, with Retry, under the summary", () => {
     responsesFail = true;
-    show();
+    const view = show();
+    expect(screen.getByLabelText(FIELD)).toBeInTheDocument();
     expect(screen.getByText(/Couldn't load the 360° responses/)).toBeInTheDocument();
-    expect(screen.queryByText(/Available after 3/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(retryResponses).toHaveBeenCalled();
-  });
+    view.unmount();
 
-  it("has no summary row once the 360° deadline has passed everywhere with fewer than 3", () => {
-    responseCount = 2;
-    cycle.parThreeSixtyRatingDeadline = "2020-01-01";
+    // Before the deadline the count doesn't matter yet.
+    cycle.parThreeSixtyRatingDeadline = "2999-12-01";
     show();
-    expect(screen.queryByText("360° summary")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Available after 3/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load the 360° responses/)).not.toBeInTheDocument();
   });
 
-  it("leaves the lead's own words alone when no responses came in since the last suggestion", () => {
+  it("offers the suggestion under the lead's own words without writing one until it's asked for", () => {
     show({ parLead360Summary: encodeParComment("<p>My own words.</p>"), parLead360SuggestionResponses: 3 });
     expect(screen.getByLabelText(FIELD)).toHaveValue("<p>My own words.</p>");
     expect(suggestionAskedFor).toBe(false);
-    expect(screen.queryByRole("button", { name: /suggestion/ })).not.toBeInTheDocument();
+    expect(screen.getByText("There's a suggested summary from the 360° feedback.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show updated suggestion" })).not.toBeInTheDocument();
   });
 
-  it("offers the updated suggestion again only when more responses come in, once it's dismissed", () => {
-    responseCount = 5;
-    suggestion = { data: { ...SUGGESTED, responseCount: 5 } };
+  it("offers it again once it's dismissed", () => {
     show({ parLead360Summary: encodeParComment("<p>My own words.</p>"), parLead360SuggestionResponses: 3 });
-    fireEvent.click(screen.getByRole("button", { name: "Show updated suggestion" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show suggestion" }));
+    expect(screen.getByText("Suggested from 3 360° responses")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText("Suggested from 5 360° responses")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /suggestion/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Suggested from 3 360° responses")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show suggestion" })).toBeInTheDocument();
     expect(screen.getByLabelText(FIELD)).toHaveValue("<p>My own words.</p>");
   });
 
-  it("offers the suggestion from newer responses, and replaces the lead's words only on Replace", () => {
-    responseCount = 5;
-    suggestion = { data: { ...SUGGESTED, responseCount: 5 } };
-    show({ parLead360Summary: encodeParComment("<p>My own words.</p>"), parLead360SuggestionResponses: 3 });
-    expect(screen.getByText("2 new 360° responses since the last suggestion.")).toBeInTheDocument();
-    expect(suggestionAskedFor).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Show updated suggestion" }));
-    expect(screen.getByText("Suggested from 5 360° responses")).toBeInTheDocument();
+  it("replaces the lead's words with the suggestion only on Replace", () => {
+    show({ parLead360Summary: encodeParComment("<p>My own words.</p>") });
+    fireEvent.click(screen.getByRole("button", { name: "Show suggestion" }));
     // Its text doesn't replace them on a click.
     fireEvent.click(screen.getByText("Colleagues see real ownership."));
     expect(screen.getByLabelText(FIELD)).toHaveValue("<p>My own words.</p>");
@@ -282,26 +311,33 @@ describe("ParLeadReviewPanel: 360° summary", () => {
     expect(screen.getByLabelText(FIELD)).toHaveValue(INSERTED);
   });
 
-  it("offers one when the lead wrote their own before any suggestion", () => {
-    show({ parLead360Summary: encodeParComment("<p>My own words.</p>") });
-    fireEvent.click(screen.getByRole("button", { name: "Show suggestion" }));
-    expect(screen.getByText("Suggested from 3 360° responses")).toBeInTheDocument();
-  });
-
   it("says so quietly when a suggestion can't be written", () => {
     suggestion = { isError: true, error: new Error("HTTP 503") };
     show();
-    expect(screen.getByText(/Couldn't write a suggestion just now/)).toBeInTheDocument();
+    expect(screen.getByText("Couldn't write a suggestion just now. It's tried again after an hour.")).toBeInTheDocument();
     expect(screen.getByLabelText(FIELD)).toBeInTheDocument();
   });
 
+  it("keeps asking for a suggestion after a failure, even once the lead starts writing", () => {
+    suggestion = { isError: true, error: new Error("HTTP 503") };
+    show();
+    fireEvent.change(screen.getByLabelText(FIELD), { target: { value: "<p>My own start.</p>" } });
+    // Still asked for, so the hourly retry the message promises carries on.
+    expect(suggestionAskedFor).toBe(true);
+    expect(screen.getByText("Couldn't write a suggestion just now. It's tried again after an hour.")).toBeInTheDocument();
+  });
+
   it("says on sharing that a suggestion not inserted isn't shared", () => {
+    cycle.parEmployeeDeadline = PASSED_SELF_REVIEW;
+    cycle.parThreeSixtyRatingDeadline = PASSED_360;
     show({ parRating: "Successful", parLeadComment: encodeParComment("<p>Great cycle.</p>") });
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(screen.getByText(/The suggestion in grey is only included if you insert it/)).toBeInTheDocument();
   });
 
   it("keeps the share confirmation open while sharing, so nothing can be edited behind it", () => {
+    cycle.parEmployeeDeadline = PASSED_SELF_REVIEW;
+    cycle.parThreeSixtyRatingDeadline = PASSED_360;
     const view = show({ parRating: "Successful", parLeadComment: encodeParComment("<p>Great cycle.</p>") });
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     ratingUpdatePending = true;
@@ -311,6 +347,8 @@ describe("ParLeadReviewPanel: 360° summary", () => {
   });
 
   it("saves the latest summary before sharing, and the confirmation can't be dismissed meanwhile", async () => {
+    cycle.parEmployeeDeadline = PASSED_SELF_REVIEW;
+    cycle.parThreeSixtyRatingDeadline = PASSED_360;
     suggestion = {};
     let finishSave = () => {};
     save.mockImplementation(() => new Promise<void>((resolve) => (finishSave = resolve)));
@@ -353,6 +391,7 @@ describe("ParLeadReviewPanel: 360° summary", () => {
     expect(screen.getByText("Colleagues see real ownership.")).toBeInTheDocument();
     expect(suggestionAskedFor).toBe(false);
     expect(screen.queryByText("Suggested from 3 360° responses")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /suggested summary/ })).not.toBeInTheDocument();
   });
 });
 
@@ -366,7 +405,11 @@ describe("ParLeadReviewPanel: sharing before the employee has", () => {
   });
   // A cycle that can't give the missed-deadline rating (Needs Improvements isn't one of its ratings): the
   // backend leaves such a PAR to its lead, who can share it once the self-review has closed.
-  const closedCycle = { ...cycle, parEmployeeDeadline: "2020-01-01" } as unknown as ParCycle;
+  const closedCycle = {
+    ...cycle,
+    parEmployeeDeadline: "2020-01-01",
+    parThreeSixtyRatingDeadline: "2020-01-02",
+  } as unknown as ParCycle;
   const ready = {
     parRatingId: 7,
     parCycleId: 2,
@@ -388,13 +431,19 @@ describe("ParLeadReviewPanel: sharing before the employee has", () => {
   it("turns Share on when the self-review closes while the panel is open, in a cycle with no missed-deadline rating", () => {
     setPar2(true);
     rating = ready;
-    // The self-review closes everywhere at 23:59:59 at UTC-12 on its deadline: 2026-12-02 11:59:59 UTC.
+    // The self-review deadline has passed everywhere from the end of that day at UTC-12: 2026-12-02 12:00 UTC.
     vi.useFakeTimers({ now: new Date("2026-12-02T11:59:00Z") });
     try {
-      const closing = { ...cycle, parEmployeeDeadline: "2026-12-01" } as unknown as ParCycle;
+      const closing = {
+        ...cycle,
+        parEmployeeDeadline: "2026-12-01",
+        parThreeSixtyRatingDeadline: "2026-11-30",
+      } as unknown as ParCycle;
       render(<ParLeadReviewPanel cycle={closing} employeeEmail="alex@example.com" />);
       expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
-      act(() => vi.advanceTimersByTime(60_000));
+      act(() => vi.advanceTimersByTime(59_000));
+      expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
+      act(() => vi.advanceTimersByTime(2_000));
       expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
     } finally {
       vi.useRealTimers();
@@ -408,7 +457,11 @@ describe("ParLeadReviewPanel: sharing before the employee has", () => {
     // Rendered while it's open; by the time the timer is set, it has closed.
     const now = vi.spyOn(Date, "now").mockReturnValue(new Date("2026-12-02T12:00:30Z").getTime());
     try {
-      const closing = { ...cycle, parEmployeeDeadline: "2026-12-01" } as unknown as ParCycle;
+      const closing = {
+        ...cycle,
+        parEmployeeDeadline: "2026-12-01",
+        parThreeSixtyRatingDeadline: "2026-11-30",
+      } as unknown as ParCycle;
       render(<ParLeadReviewPanel cycle={closing} employeeEmail="alex@example.com" />);
       expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
       vi.setSystemTime(new Date("2026-12-02T12:00:30Z"));
@@ -498,14 +551,431 @@ describe("ParLeadReviewPanel: a PAR not shared by its deadline", () => {
     expect(screen.queryByLabelText("Rating auto-assigned and locked")).not.toBeInTheDocument();
   });
 
-  it("tells the lead, before the deadline, the rating the PAR gets if it isn't shared, with PAR 2.0", () => {
+  it("tells the lead, before the deadline, that they can share once the self-review is shared, with PAR 2.0", () => {
     window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { par2: true } } as Window["config"];
     rating = missed;
     const openCycle = { ...missedCycle, parEmployeeDeadline: "2999-12-01" } as unknown as ParCycle;
     render(<ParLeadReviewPanel cycle={openCycle} employeeEmail="alex@example.com" />);
-    expect(
-      screen.getByText(/You can share once Alex shares their self-review\. If they don't by .+, their rating will be Needs Improvements\./),
-    ).toBeInTheDocument();
+    expect(screen.getByText("You can share once Alex shares their self-review.")).toBeInTheDocument();
+    expect(screen.queryByText(/their rating will be/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
+  });
+});
+
+describe("ParLeadReviewPanel: a department's own rules", () => {
+  const rulesCycle = {
+    ...cycle,
+    parThreeSixtyRatingDeadline: PASSED_360,
+    parCycleConfigurations: {
+      parRatings: ["Successful", "Needs Improvements", "Step Up"],
+      employeeRatings: ["Successful", "Needs Improvements"],
+      leadershipAllowedRatings: ["Successful", "Step Up"],
+      top5p20pEnabledRating: "Successful",
+      evidenceEnabledRating: "Needs Improvements",
+      missedDeadlineRating: "Needs Improvements",
+      leadershipMissedDeadlineRating: "Step Up",
+      evidenceExemptDepartments: ["FIELD OPS", "PARTNER OPS"],
+      departmentEmployeeDeadlines: [{ department: "FIELD OPS", deadline: "2999-12-01" }],
+    },
+  } as unknown as ParCycle;
+  const needsImprovement = {
+    parRatingId: 7,
+    parCycleId: 2,
+    parEmployeeEmail: "alex@example.com",
+    parEmployeeName: "Alex Morgan",
+    parEmployeeStatus: "SHARED",
+    parLeadStatus: "DRAFT",
+    parIsLeadershipEmployee: false,
+    parRating: "Needs Improvements",
+    parLeadComment: encodeParComment("<p>Needs work.</p>"),
+  } as ParRating;
+  const EVIDENCE = /Performance gaps were discussed/;
+
+  it("needs the confirmation and a file for Needs Improvements elsewhere", () => {
+    rating = { ...needsImprovement, parDepartment: "FIELD OPS ENGINEERING" };
+    render(<ParLeadReviewPanel cycle={rulesCycle} employeeEmail="alex@example.com" />);
+    expect(screen.getByRole("checkbox", { name: EVIDENCE })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
+  });
+
+  it("shares Needs Improvements without them in a department that needs no evidence", () => {
+    rating = { ...needsImprovement, parDepartment: "Field Ops" };
+    // Its own self-review deadline passed too, so it can be shared.
+    const shareable = {
+      ...rulesCycle,
+      parEmployeeDeadline: PASSED_SELF_REVIEW,
+      parCycleConfigurations: {
+        ...rulesCycle.parCycleConfigurations,
+        departmentEmployeeDeadlines: [{ department: "FIELD OPS", deadline: PASSED_SELF_REVIEW }],
+      },
+    } as unknown as ParCycle;
+    render(<ParLeadReviewPanel cycle={shareable} employeeEmail="alex@example.com" />);
+    expect(screen.queryByRole("checkbox", { name: EVIDENCE })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Attach from Google Drive/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
+  });
+
+  it("follows the department's own self-review deadline", () => {
+    const passed = {
+      ...rulesCycle,
+      parEmployeeDeadline: "2020-01-01",
+    } as unknown as ParCycle;
+    rating = { ...needsImprovement, parEmployeeStatus: "PENDING", parRating: "Successful", parDepartment: "FIELD OPS" };
+    render(<ParLeadReviewPanel cycle={passed} employeeEmail="alex@example.com" />);
+    expect(screen.queryByLabelText("Rating auto-assigned and locked")).not.toBeInTheDocument();
+
+    cleanup();
+    rating = { ...rating, parDepartment: "FIELD OPS ENGINEERING" };
+    render(<ParLeadReviewPanel cycle={passed} employeeEmail="alex@example.com" />);
+    expect(screen.getByLabelText("Rating auto-assigned and locked")).toBeInTheDocument();
+  });
+});
+
+describe("ParLeadReviewPanel: evidence links", () => {
+  const evidenceCycle = {
+    ...cycle,
+    parCycleConfigurations: {
+      parRatings: ["Successful", "Needs Improvements"],
+      employeeRatings: ["Successful", "Needs Improvements"],
+      top5p20pEnabledRating: "Successful",
+      evidenceEnabledRating: "Needs Improvements",
+    },
+  } as unknown as ParCycle;
+  const LINK = "https://drive.google.com/file/d/abc/view";
+  const showWithLink = () => {
+    rating = {
+      parRatingId: 7,
+      parCycleId: 2,
+      parEmployeeEmail: "alex@example.com",
+      parEmployeeStatus: "SHARED",
+      parLeadStatus: "DRAFT",
+      parIsLeadershipEmployee: false,
+      parRating: "Needs Improvements",
+      parLeadComment: encodeParComment("<p>Let's work on this.</p>"),
+      parPerformanceNoticeAck: LINK,
+    } as ParRating;
+    render(<ParLeadReviewPanel cycle={evidenceCycle} employeeEmail="alex@example.com" />);
+  };
+  const savedPayload = () => ratingMutate.mock.calls.at(-1)![0].payload;
+
+  it("takes the saved links away once the lead removes them all", async () => {
+    showWithLink();
+    fireEvent.click(screen.getByRole("button", { name: `Remove ${LINK}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await act(async () => {});
+    expect(savedPayload()).toMatchObject({ parPerformanceNoticeAck: "" });
+  });
+
+  it("leaves them out of a save that doesn't change them", async () => {
+    showWithLink();
+    fireEvent.change(screen.getByLabelText("Enter your comment here"), {
+      target: { value: "<p>Let's work on this together.</p>" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await act(async () => {});
+    expect(savedPayload()).toMatchObject({ parRating: "Needs Improvements" });
+    expect(savedPayload()).not.toHaveProperty("parPerformanceNoticeAck");
+  });
+});
+
+describe("ParLeadReviewPanel: hard lead deadline", () => {
+  it("tells a late lead until when they can still share", () => {
+    cycle.parLeadDeadline = "2000-01-01";
+    cycle.parLeadHardDeadline = "2999-12-30";
+    show({ parRating: "Successful" });
+    expect(
+      screen.getByText("The lead review deadline passed on 1 Jan '00. You can still share until 30 Dec '99, but it's late."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/before the deadline/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+  });
+
+  it("closes the review after it: only PAR admins can rate and share", () => {
+    cycle.parLeadDeadline = "2000-01-01";
+    cycle.parLeadHardDeadline = "2000-01-04";
+    show({ parRating: "Successful" });
+    expect(
+      screen.getByText("The hard lead deadline passed on 4 Jan '00. Only PAR admins can rate and share this PAR now."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/You can still share/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save draft" })).not.toBeInTheDocument();
+  });
+
+  it("closes the review when the hard lead deadline passes while it's open", () => {
+    cycle.parLeadDeadline = "2000-01-01";
+    cycle.parLeadHardDeadline = "2026-12-15";
+    // The last minute of that day, in the browser's time zone.
+    vi.useFakeTimers({ now: new Date(2026, 11, 15, 23, 59) });
+    try {
+      show({ parRating: "Successful" });
+      expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(61_000));
+      expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+      expect(screen.getByText(/^The hard lead deadline passed on 15 Dec '26\./)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("closes an open Share confirmation when the hard lead deadline passes", () => {
+    cycle.parEmployeeDeadline = PASSED_SELF_REVIEW;
+    cycle.parThreeSixtyRatingDeadline = PASSED_360;
+    cycle.parLeadDeadline = "2000-01-01";
+    cycle.parLeadHardDeadline = "2026-12-15";
+    vi.useFakeTimers({ now: new Date(2026, 11, 15, 23, 59) });
+    try {
+      show({ parRating: "Successful", parLeadComment: encodeParComment("<p>Steady work.</p>") });
+      fireEvent.click(screen.getByRole("button", { name: "Share" }));
+      expect(screen.getByText("Share Lead's Feedback?")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(61_000));
+      // Past its fade-out.
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(screen.queryByText("Share Lead's Feedback?")).not.toBeInTheDocument();
+      expect(ratingMutate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sends nothing, not even a changed 360° summary, when Share is confirmed after the hard lead deadline", async () => {
+    cycle.parEmployeeDeadline = PASSED_SELF_REVIEW;
+    cycle.parThreeSixtyRatingDeadline = PASSED_360;
+    cycle.parLeadDeadline = "2000-01-01";
+    cycle.parLeadHardDeadline = "2026-12-15";
+    suggestion = {};
+    vi.useFakeTimers({ now: new Date(2026, 11, 15, 23, 59) });
+    try {
+      show({ parRating: "Successful", parLeadComment: encodeParComment("<p>Steady work.</p>") });
+      fireEvent.change(screen.getByLabelText(FIELD), { target: { value: "<p>Clear ownership.</p>" } });
+      fireEvent.click(screen.getByRole("button", { name: "Share" }));
+      // The deadline passes before the panel's timer has redrawn it.
+      vi.setSystemTime(new Date(2026, 11, 16, 0, 0, 30));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Share" }));
+      await act(async () => {});
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(save).not.toHaveBeenCalled();
+      expect(ratingMutate).not.toHaveBeenCalled();
+      expect(screen.queryByText("Share Lead's Feedback?")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says N/A for a PAR the lead never rated, not the stored value", () => {
+    cycle.parLeadDeadline = "2000-01-01";
+    cycle.parLeadHardDeadline = "2000-01-04";
+    show({ parRating: "NOT_ASSIGNED", parLeadStatus: "PENDING" });
+    expect(screen.getByText("N/A")).toBeInTheDocument();
+    expect(screen.queryByText("NOT_ASSIGNED")).not.toBeInTheDocument();
+    expect(screen.getByText("Lead's feedback is pending")).toBeInTheDocument();
+  });
+});
+
+describe("ParLeadReviewPanel: sharing once all 360° feedback is in", () => {
+  const ready = {
+    parRatingId: 7,
+    parCycleId: 2,
+    parEmployeeEmail: "alex@example.com",
+    parEmployeeName: "Alex Morgan",
+    parEmployeeStatus: "SHARED",
+    parLeadStatus: "DRAFT",
+    parIsLeadershipEmployee: false,
+    parRating: "Successful",
+    parLeadComment: encodeParComment("<p>Great cycle.</p>"),
+  } as ParRating;
+  const withDates = (employee: string, threeSixty: string, departmentDeadline?: string) =>
+    ({
+      ...cycle,
+      parEmployeeDeadline: employee,
+      parThreeSixtyRatingDeadline: threeSixty,
+      parCycleConfigurations: {
+        parRatings: ["Successful"],
+        departmentEmployeeDeadlines: departmentDeadline ? [{ department: "FIELD OPS", deadline: departmentDeadline }] : [],
+      },
+    }) as unknown as ParCycle;
+
+  it("waits for the 360° deadline, saying when, with a draft still saving", () => {
+    rating = ready;
+    render(<ParLeadReviewPanel cycle={withDates("2020-01-01", "2999-12-01")} employeeEmail="alex@example.com" />);
+    expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
+    expect(
+      screen.getByText(
+        /You can share from .+, when the 360° deadline has passed everywhere and all 360° feedback is in\. You can save a draft until then\./,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Enter your comment here"), { target: { value: "<p>Even better.</p>" } });
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  });
+
+  it("waits in Admin View too", async () => {
+    rating = ready;
+    render(<ParLeadReviewPanel cycle={withDates("2020-01-01", "2999-12-01")} employeeEmail="alex@example.com" isAdminView />);
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(await screen.findByRole("button", { name: "Save and Share" })).toBeDisabled();
+  });
+
+  it("waits for the employee's department's later self-review deadline", () => {
+    rating = { ...ready, parDepartment: "Field Ops" };
+    render(<ParLeadReviewPanel cycle={withDates("2020-01-01", "2020-01-02", "2999-12-01")} employeeEmail="alex@example.com" />);
+    expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
+    expect(screen.getByText(/You can share from .+, when Alex's self-review deadline has passed everywhere\./)).toBeInTheDocument();
+  });
+
+  it("turns Share on once the 360° deadline has passed everywhere, while the panel is open", () => {
+    rating = ready;
+    // The 360° deadline ends everywhere at 23:59:59 at UTC-12 on its day, so it has passed from 2026-12-06 12:00 UTC.
+    vi.useFakeTimers({ now: new Date("2026-12-06T11:59:00Z") });
+    try {
+      render(<ParLeadReviewPanel cycle={withDates("2026-12-01", "2026-12-05")} employeeEmail="alex@example.com" />);
+      expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
+      act(() => vi.advanceTimersByTime(59_000));
+      expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
+      act(() => vi.advanceTimersByTime(2_000));
+      expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("opens once the 360° deadline has passed", () => {
+    rating = ready;
+    render(<ParLeadReviewPanel cycle={withDates("2020-01-01", "2020-01-02")} employeeEmail="alex@example.com" />);
+    expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
+    expect(screen.queryByText(/You can share from/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ParLeadReviewPanel: saving without a comment", () => {
+  const savedPayload = () => ratingMutate.mock.calls.at(-1)![0].payload;
+  const pickRating = (label: string) => {
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Rating" }));
+    fireEvent.click(screen.getByRole("option", { name: label }));
+  };
+
+  it("saves a draft with only a rating, leaving the comment out", async () => {
+    show();
+    pickRating("Successful");
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await act(async () => {});
+    expect(savedPayload()).toMatchObject({ parLeadStatus: "DRAFT", parRating: "Successful" });
+    expect(savedPayload()).not.toHaveProperty("parLeadComment");
+  });
+
+  it("still sends a comment the lead has cleared, so it's saved empty", async () => {
+    show({ parRating: "Successful", parLeadComment: encodeParComment("<p>Great cycle.</p>") });
+    fireEvent.change(screen.getByLabelText("Enter your comment here"), { target: { value: "<p><br></p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await act(async () => {});
+    expect(savedPayload()).toMatchObject({ parLeadComment: encodeParComment("<p><br></p>") });
+  });
+
+  it("leaves out an admin comment nobody wrote in Admin View", async () => {
+    rating = {
+      parRatingId: 7,
+      parCycleId: 2,
+      parEmployeeEmail: "alex@example.com",
+      parEmployeeStatus: "SHARED",
+      parLeadStatus: "DRAFT",
+      parIsLeadershipEmployee: false,
+    } as ParRating;
+    render(<ParLeadReviewPanel cycle={cycle} employeeEmail="alex@example.com" isAdminView />);
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByRole("combobox", { name: "Rating" });
+    pickRating("Successful");
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await act(async () => {});
+    expect(savedPayload()).toMatchObject({ parRating: "Successful" });
+    expect(savedPayload()).not.toHaveProperty("parLeadComment");
+    expect(savedPayload()).not.toHaveProperty("parAdminComment");
+  });
+});
+
+describe("ParLeadReviewPanel: Admin View saves", () => {
+  const savedPayload = () => ratingMutate.mock.calls.at(-1)![0].payload;
+  const COMMENT = "Enter your comment here";
+  // The admin comment's field, as opposed to the lead's comment once editing is unlocked.
+  const adminField = () => screen.getAllByLabelText(COMMENT).find((e) => e.closest(".MuiAccordion-root"))!;
+  const leadField = () => screen.getAllByLabelText(COMMENT).find((e) => !e.closest(".MuiAccordion-root"))!;
+  const showAsAdmin = (overrides: Partial<ParRating> = {}, forCycle: ParCycle = cycle) => {
+    rating = {
+      parRatingId: 7,
+      parCycleId: 2,
+      parEmployeeEmail: "alex@example.com",
+      parEmployeeStatus: "SHARED",
+      parLeadStatus: "DRAFT",
+      parIsLeadershipEmployee: false,
+      ...overrides,
+    } as ParRating;
+    return render(<ParLeadReviewPanel cycle={forCycle} employeeEmail="alex@example.com" isAdminView />);
+  };
+
+  it("saves the admin comment on its own, sending nothing else and needing no unlocking", () => {
+    showAsAdmin({ parLeadStatus: "SHARED", parRating: "Successful", parLeadComment: encodeParComment("<p>Lead</p>") });
+    fireEvent.click(screen.getByRole("button", { name: "Admin Comment" }));
+    expect(screen.getByRole("button", { name: "Save comment" })).toBeDisabled();
+    fireEvent.change(adminField(), { target: { value: "<p>Checked with the lead.</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save comment" }));
+    expect(savedPayload()).toEqual({ parAdminComment: encodeParComment("<p>Checked with the lead.</p>") });
+  });
+
+  it("clears the admin comment with an empty one", () => {
+    showAsAdmin({ parAdminComment: encodeParComment("<p>Old note</p>") });
+    fireEvent.change(adminField(), { target: { value: "<p><br></p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save comment" }));
+    expect(savedPayload()).toEqual({ parAdminComment: "" });
+  });
+
+  it("keeps a shared PAR shared on Save draft, sending only what the admin changed", async () => {
+    showAsAdmin({ parLeadStatus: "SHARED", parRating: "Successful", parLeadComment: encodeParComment("<p>Lead</p>") });
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByRole("combobox", { name: "Rating" });
+    expect(screen.getByText("Lead's feedback is shared with the employee")).toBeInTheDocument();
+    expect(screen.queryByText(/Please share/)).not.toBeInTheDocument();
+    fireEvent.change(leadField(), { target: { value: "<p>Lead, corrected.</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await act(async () => {});
+    expect(savedPayload()).toEqual({ parLeadComment: encodeParComment("<p>Lead, corrected.</p>") });
+  });
+
+  it("leaves a rating the lead saved meanwhile alone when the admin changed only the comment", async () => {
+    const view = showAsAdmin({ parRating: "Successful", parLeadComment: encodeParComment("<p>Lead</p>") });
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByRole("combobox", { name: "Rating" });
+    // The lead saves another rating meanwhile, and a refetch brings it in.
+    rating = { ...rating, parRating: "Needs Improvements" };
+    view.rerender(<ParLeadReviewPanel cycle={cycle} employeeEmail="alex@example.com" isAdminView />);
+    fireEvent.change(leadField(), { target: { value: "<p>Lead, corrected.</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await act(async () => {});
+    expect(savedPayload()).toEqual({ parLeadComment: encodeParComment("<p>Lead, corrected.</p>") });
+  });
+
+  it("still sends a comment edited while the previous save was on its way", async () => {
+    showAsAdmin({ parRating: "Successful", parLeadComment: encodeParComment("<p>Lead</p>") });
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByRole("combobox", { name: "Rating" });
+    fireEvent.change(leadField(), { target: { value: "<p>First fix.</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await act(async () => {});
+    const firstSave = ratingMutate.mock.calls.at(-1)!;
+    // Edited again before the first save comes back.
+    fireEvent.change(leadField(), { target: { value: "<p>Second fix.</p>" } });
+    act(() => firstSave[1].onSuccess());
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await act(async () => {});
+    expect(savedPayload()).toEqual({ parLeadComment: encodeParComment("<p>Second fix.</p>") });
+  });
+
+  it("can't be edited once the cycle is closed, even before its end date", () => {
+    showAsAdmin({}, { ...cycle, parCycleStatus: "CLOSED" } as ParCycle);
+    expect(screen.queryByRole("button", { name: "edit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save comment" })).not.toBeInTheDocument();
+    expect(screen.getByText("Admin comment unavailable")).toBeInTheDocument();
   });
 });

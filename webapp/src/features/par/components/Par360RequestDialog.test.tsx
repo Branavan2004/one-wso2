@@ -16,6 +16,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 vi.mock("@features/leave/api/useLeaveData", () => ({
   useLeaveEmployees: () => ({ data: [], isLoading: false, isError: false }),
@@ -33,7 +34,10 @@ vi.mock("../api/usePar360", () => ({
   }),
 }));
 let suggestions: unknown = undefined;
-vi.mock("../api/useReviewerSuggestions", () => ({ useReviewerSuggestions: () => ({ data: suggestions }) }));
+let suggestionsLoading = false;
+vi.mock("../api/useReviewerSuggestions", () => ({
+  useReviewerSuggestions: () => ({ data: suggestions, isLoading: suggestionsLoading }),
+}));
 
 const { Par360RequestPicker } = await import("./Par360RequestDialog");
 
@@ -59,6 +63,7 @@ function renderPicker(
 
 beforeEach(() => {
   suggestions = undefined;
+  suggestionsLoading = false;
 });
 
 // Typing an address and a comma adds it, as picking it from the list does.
@@ -67,6 +72,61 @@ function add(email: string) {
   fireEvent.change(field, { target: { value: email } });
   fireEvent.keyDown(field, { key: "," });
 }
+
+describe("Par360RequestPicker: pasting addresses", () => {
+  const paste = (text: string) =>
+    fireEvent.paste(screen.getByRole("combobox"), { clipboardData: { getData: () => text } });
+  const requested = (onSubmit: ReturnType<typeof vi.fn>) => {
+    fireEvent.click(screen.getByRole("button", { name: "Request" }));
+    return onSubmit.mock.calls.at(-1)![0];
+  };
+
+  it("adds everyone in a list copied from an email's To line, in any case", () => {
+    const onSubmit = vi.fn();
+    renderPicker(onSubmit);
+    paste("Alex Morgan <Alex@Example.com>, Sam Lee <sam@example.com>");
+    expect(requested(onSubmit)).toEqual(["alex@example.com", "sam@example.com"]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("adds a list separated only by spaces or new lines", () => {
+    const onSubmit = vi.fn();
+    renderPicker(onSubmit);
+    paste("alex@example.com sam@example.com\nmaya@example.com");
+    expect(requested(onSubmit)).toEqual(["alex@example.com", "sam@example.com", "maya@example.com"]);
+  });
+
+  it("names the addresses it couldn't add, until the field is used again", () => {
+    const onSubmit = vi.fn();
+    renderPicker(onSubmit, { existingEmails: ["sam@example.com"] });
+    paste("alex@example.com; sam@example.com; gone@example.com; hannah@example.com; gone@example.com");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Not added, as they've already been asked or can't be asked: sam@example.com, gone@example.com, hannah@example.com",
+    );
+    expect(requested(onSubmit)).toEqual(["alex@example.com"]);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "ma" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("takes each address whole, naming one it can't add rather than adding the end of it", () => {
+    const onSubmit = vi.fn();
+    renderPicker(onSubmit);
+    paste("other/alex@example.com; sam@example.com");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Not added, as they've already been asked or can't be asked: other/alex@example.com",
+    );
+    expect(requested(onSubmit)).toEqual(["sam@example.com"]);
+  });
+
+  it("leaves a single address in the search, as typing it would", async () => {
+    const user = userEvent.setup();
+    renderPicker(vi.fn());
+    await user.click(screen.getByRole("combobox"));
+    await user.paste("alex@example.com");
+    expect(screen.getByRole("combobox")).toHaveValue("alex@example.com");
+    expect(screen.getByRole("button", { name: "Request" })).toBeDisabled();
+  });
+});
 
 describe("Par360RequestPicker", () => {
   it("requests the people picked, without asking how they work with you", () => {
@@ -113,6 +173,32 @@ describe("Par360RequestPicker", () => {
     expect(screen.queryByRole("button", { name: "Add Maya Fernando" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Request" }));
     expect(onSubmit).toHaveBeenCalledWith(["maya@example.com"]);
+  });
+
+  it("holds the suggestions' place above the field while they load, and leaves none when there are none", () => {
+    suggestionsLoading = true;
+    const view = renderPicker(vi.fn());
+    expect(screen.getByText("Suggested from your calendar:")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading suggestions" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Add / })).not.toBeInTheDocument();
+
+    suggestionsLoading = false;
+    suggestions = { meetingsSince: "2026-08-13", suggestions: [] };
+    view.rerender(
+      <Par360RequestPicker
+        open
+        selfEmail="ravi@example.com"
+        leadEmail="hannah@example.com"
+        existingEmails={[]}
+        onSubmit={vi.fn()}
+        onCancel={() => {}}
+        isSubmitting={false}
+        error={undefined}
+        parCycleId={2}
+      />,
+    );
+    expect(screen.queryByText("Suggested from your calendar:")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading suggestions" })).not.toBeInTheDocument();
   });
 
   it("says whose calendar for a lead", () => {

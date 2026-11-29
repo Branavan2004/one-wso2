@@ -289,6 +289,8 @@ export interface TravelRequest extends TravelRequestSummary {
   readonly funding?: readonly FundingSource[];
   /** Which tabs the caller may open. */
   readonly tabs: { readonly perDiems: boolean; readonly invoices: boolean; readonly travelCards: boolean; readonly payments: boolean; readonly expenses: boolean };
+  /** How many rows each tab holds, for the tabs the caller may open. Absent from a backend that does not count them. */
+  readonly counts?: { readonly perDiems?: number; readonly invoices?: number; readonly payments?: number; readonly cardExpenses?: number; readonly expenseClaims?: number };
 }
 
 export interface PerDiem {
@@ -711,4 +713,34 @@ export interface MyOverview {
   readonly tripVisas?: readonly TripVisa[];
   readonly allocations: readonly UpcomingAllocation[];
   readonly trips: readonly UpcomingTrip[];
+}
+
+// ---------------------------------------------------------------- search
+
+/** The kinds of record global search finds, in the order the backend lists them. */
+export const SEARCH_KINDS = ["travelRequests", "invoices", "perDiemPayments", "engagements", "allocations"] as const;
+export type SearchKind = (typeof SEARCH_KINDS)[number];
+
+export interface SearchItem {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly status?: string;
+  /** Engagements only. */
+  readonly segment?: EngagementKind;
+  /** Invoices and per diem payments: the travel request they belong to. */
+  readonly jobNumber?: string;
+}
+
+export interface SearchGroup {
+  readonly kind: SearchKind;
+  /** Every match, of which `items` is the first few. */
+  readonly total: number;
+  readonly items: readonly SearchItem[];
+}
+
+export interface SearchResults {
+  readonly query: string;
+  readonly groups: readonly SearchGroup[];
+  readonly failed: readonly SearchKind[];
 }
