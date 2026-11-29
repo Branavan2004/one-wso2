@@ -126,6 +126,12 @@ describe("the CSM portal, with no URL configured", FRESH_IMPORT_TIMEOUT, () => {
     expect(cs?.sections ?? []).toEqual([]);
   });
 
+  // Ask Novera's CSM entry reads only ONE_WSO2_CSM_URL, so the rail must too.
+  it("takes no address from a csm key in the other apps' addresses", async () => {
+    const cs = await customerSuccess({ ONE_WSO2_OTHER_APP_URLS: { csm: CSM_URL } });
+    expect(cs?.sections?.some((section) => section.id === "other-app-csm")).toBe(false);
+  });
+
   it("opens nothing", async () => {
     const { WaffleOverlay } = await loadLauncher({});
     show(WaffleOverlay);
