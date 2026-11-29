@@ -207,6 +207,8 @@ describe("the perspectives' rails", () => {
     window.config = {
       ...(window.config ?? {}),
       ONE_WSO2_OTHER_APP_URLS: Object.fromEntries(OTHER_APPS.map((app) => [app.id, `https://${app.id}.example`])),
+      // The CSM portal's address comes only from its own key.
+      ONE_WSO2_CSM_URL: "https://csm.example",
     } as Window["config"];
     const { PERSPECTIVES } = await import("./perspectives");
 
