@@ -68,6 +68,10 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
   const [isActive, setIsActive] = useState(option?.isActive ?? true);
   const saving = add.isPending || change.isPending;
   const failure = add.error ?? change.error;
+  const edited = () => {
+    add.reset();
+    change.reset();
+  };
   const valid = label.trim() !== "" && (option !== null || code.trim() !== "");
   const done = (message: string) => ({
     onSuccess: () => {
@@ -93,7 +97,10 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
               label="Code"
               value={code}
               disabled={saving}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => {
+                edited();
+                setCode(e.target.value);
+              }}
               slotProps={{ htmlInput: { maxLength: MAX_CODE_LENGTH } }}
               helperText="What the option is stored as. It cannot be changed later."
             />
@@ -103,13 +110,23 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
             label="Label"
             value={label}
             disabled={saving}
-            onChange={(e) => setLabel(e.target.value)}
+            onChange={(e) => {
+              edited();
+              setLabel(e.target.value);
+            }}
             slotProps={{ htmlInput: { maxLength: MAX_LABEL_LENGTH } }}
             helperText="What requesters see."
           />
           {option && (
             <FormControlLabel
-              control={<Switch checked={isActive} disabled={saving} onChange={(_, checked) => setIsActive(checked)} />}
+              control={<Switch
+                  checked={isActive}
+                  disabled={saving}
+                  onChange={(_, checked) => {
+                    edited();
+                    setIsActive(checked);
+                  }}
+                />}
               label="Offered to requesters"
             />
           )}
@@ -248,7 +265,7 @@ export default function ReferenceOptionsSettings() {
                         />
                       </TableCell>
                       <TableCell align="right">
-                        <Button size="small" variant="outlined" aria-label={`Change ${option.label}`} onClick={() => setEditing(option)}>
+                        <Button size="small" variant="outlined" disabled={toggle.isPending} aria-label={`Change ${option.label}`} onClick={() => setEditing(option)}>
                           Change
                         </Button>
                       </TableCell>

@@ -24,7 +24,7 @@ import SavedRequestSummary from "../components/SavedRequestSummary";
 import TeamLeadEdit from "../components/TeamLeadEdit";
 import RequestForm from "../request-form/RequestForm";
 import { draftFromRequest } from "../request-form/requestFormModel";
-import { useAttachments, useProcurementLookups, useProcurementMe, useRequest, useResubmitRequest, useCancelRequest } from "../api/useProcurement";
+import { useAttachments, useProcurementLookups, useProcurementMe, useRequest, useResubmitRequest, useCancelRequest, useSignedInPerson } from "../api/useProcurement";
 import { procurementPaths } from "../procurementPaths";
 import type { PurchaseRequest } from "../types";
 
@@ -81,11 +81,12 @@ function RequestDetailContent() {
   const { requestId } = useParams();
   const request = useRequest(requestId);
   const me = useProcurementMe();
+  const signedIn = useSignedInPerson();
   const [editing, setEditing] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const cancel = useCancelRequest(requestId ?? "");
   const data = request.data;
-  const isRequester = !!data && !!me.data && data.requester.email.toLowerCase() === me.data.email.toLowerCase();
+  const isRequester = !!data && !!signedIn && data.requester.email.toLowerCase() === signedIn.email.toLowerCase();
 
   return (
     <>

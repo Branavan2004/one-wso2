@@ -20,8 +20,8 @@ import ReferenceOptionsSettings from "./ReferenceOptionsSettings";
 
 const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
-  add: { mutate: vi.fn(), isPending: false, error: null as unknown },
-  change: { mutate: vi.fn(), isPending: false, isError: false, error: null as unknown },
+  add: { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null as unknown },
+  change: { mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false, error: null as unknown },
 }));
 const showSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@context/notifications/NotificationsContext", () => ({ useNotifications: () => ({ showSuccess }) }));
@@ -42,6 +42,9 @@ beforeEach(() => {
   };
   state.add.mutate.mockReset().mockImplementation(succeed);
   state.change.mutate.mockReset().mockImplementation(succeed);
+  state.add.reset.mockReset();
+  state.change.reset.mockReset();
+  state.change.isPending = false;
   state.add.error = null;
   state.change.isError = false;
   state.change.error = null;
@@ -135,6 +138,28 @@ describe("ReferenceOptionsSettings", () => {
     render(<ReferenceOptionsSettings />);
     await user.click(screen.getByRole("button", { name: "Add option" }));
     expect(within(screen.getByRole("dialog")).getByText("That code is in the list already.")).toBeInTheDocument();
+  });
+
+  it("clears an earlier save error as soon as the admin edits the code, the label or the status", async () => {
+    const user = userEvent.setup();
+    render(<ReferenceOptionsSettings />);
+    await user.click(screen.getByRole("button", { name: "Add option" }));
+    const add = screen.getByRole("dialog", { name: "Add an option" });
+    await user.type(within(add).getByRole("textbox", { name: "Code" }), "A");
+    await user.type(within(add).getByRole("textbox", { name: "Label" }), "B");
+    expect(state.add.reset).toHaveBeenCalledTimes(2);
+    await user.click(within(add).getByRole("button", { name: "Cancel" }));
+    state.change.reset.mockClear();
+    await user.click(screen.getByRole("button", { name: "Change Hardware" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Change Hardware" })).getByRole("switch", { name: "Offered to requesters" }));
+    expect(state.change.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not let Change open while an offered switch is still saving, so the dialog cannot hold a stale status", () => {
+    state.change.isPending = true;
+    render(<ReferenceOptionsSettings />);
+    expect(screen.getByRole("button", { name: "Change Software" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Change Hardware" })).toBeDisabled();
   });
 
   it("says so when the options could not be read, and offers a Retry", async () => {

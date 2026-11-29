@@ -168,6 +168,10 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
   const search = useDirectorySearch(query, false);
   const saving = add.isPending || change.isPending;
   const failure = add.error ?? change.error;
+  const edited = () => {
+    add.reset();
+    change.reset();
+  };
   const options = [...(search.data ?? []), ...(chosen ? [chosen] : [])].filter(
     (person, index, all) => all.findIndex((other) => other.email.toLowerCase() === person.email.toLowerCase()) === index,
   );
@@ -205,7 +209,14 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
                 </Typography>
               </Box>
               {!approver && (
-                <Button size="small" disabled={saving} onClick={() => setChosen(null)}>
+                <Button
+                  size="small"
+                  disabled={saving}
+                  onClick={() => {
+                    edited();
+                    setChosen(null);
+                  }}
+                >
                   Change
                 </Button>
               )}
@@ -224,7 +235,10 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
               isOptionEqualToValue={(a, b) => a.email.toLowerCase() === b.email.toLowerCase()}
               filterOptions={(all) => all}
               noOptionsText="No matching employee"
-              onChange={(_, next) => setChosen(next)}
+              onChange={(_, next) => {
+                edited();
+                setChosen(next);
+              }}
               onInputChange={(_, next, reason) => setQuery(reason === "input" ? next : "")}
               renderInput={(params) => <TextField {...params} label="Employee" placeholder="Search by email" />}
             />
@@ -236,9 +250,21 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
               list={lookups.businessUnits}
               codes={scopes.businessUnits}
               disabled={saving}
-              onChange={(businessUnits) => setScopes((s) => ({ ...s, businessUnits }))}
+              onChange={(businessUnits) => {
+                edited();
+                setScopes((s) => ({ ...s, businessUnits }));
+              }}
             />
-            <ScopeChecklist label="Regions" list={lookups.regions} codes={scopes.regions} disabled={saving} onChange={(regions) => setScopes((s) => ({ ...s, regions }))} />
+            <ScopeChecklist
+              label="Regions"
+              list={lookups.regions}
+              codes={scopes.regions}
+              disabled={saving}
+              onChange={(regions) => {
+                edited();
+                setScopes((s) => ({ ...s, regions }));
+              }}
+            />
           </Stack>
           <Alert severity="info" icon={false} sx={{ bgcolor: "action.hover" }}>
             {hasScope
@@ -247,7 +273,14 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
           </Alert>
           {approver && (
             <FormControlLabel
-              control={<Switch checked={isActive} disabled={saving} onChange={(_, checked) => setIsActive(checked)} />}
+              control={<Switch
+                  checked={isActive}
+                  disabled={saving}
+                  onChange={(_, checked) => {
+                    edited();
+                    setIsActive(checked);
+                  }}
+                />}
               label="Offered to requesters"
             />
           )}
@@ -401,7 +434,7 @@ export default function BudgetApproversSettings() {
                     />
                   </TableCell>
                   <TableCell align="right">
-                    <Button size="small" variant="outlined" aria-label={`Change ${approver.name}`} onClick={() => setEditing(approver)}>
+                    <Button size="small" variant="outlined" disabled={toggle.isPending} aria-label={`Change ${approver.name}`} onClick={() => setEditing(approver)}>
                       Change
                     </Button>
                   </TableCell>

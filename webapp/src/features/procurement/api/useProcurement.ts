@@ -28,7 +28,7 @@ import { createProcurementApi, isProcurementAvailable } from "./procurementApi";
 const REFERENCE_STALE_TIME = 5 * 60 * 1000;
 
 /** The signed-in user as a Person, once their id_token has been read. */
-function useSignedInPerson(): Person | undefined {
+export function useSignedInPerson(): Person | undefined {
   const { sub, email, displayName, ready } = useAsgardeoUser();
   return useMemo(
     () => (ready && sub && email ? { id: email, name: displayName ?? email, email } : undefined),

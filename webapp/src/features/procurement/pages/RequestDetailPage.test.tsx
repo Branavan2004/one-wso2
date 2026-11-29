@@ -30,6 +30,7 @@ const state = vi.hoisted(() => {
   return {
     requests: {} as Record<string, unknown>,
     me: {} as Record<string, unknown>,
+    signedIn: undefined as { email: string } | undefined,
     lookups: {} as Record<string, unknown>,
     engagement: {} as Record<string, unknown>,
     attachments: {} as Record<string, unknown>,
@@ -45,6 +46,7 @@ vi.mock("../api/useProcurement", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
     useRequest: (id?: string) => ({ data: state.requests[id ?? ""], isPending: false, isError: false, error: null, refetch: vi.fn() }),
+    useSignedInPerson: () => state.signedIn,
     useProcurementMe: () => useSyncExternalStore(state.subscribe, () => state.me),
     useProcurementLookups: () => useSyncExternalStore(state.subscribe, () => state.lookups),
     useEngagementCodes: () => useSyncExternalStore(state.subscribe, () => state.engagement),
@@ -101,6 +103,7 @@ function renderAt(path: string) {
 beforeEach(() => {
   state.requests = { "1": request("1"), "2": request("2") };
   state.me = query(me);
+  state.signedIn = me;
   state.lookups = query(lookups);
   state.engagement = query([]);
   state.attachments = query([]);
@@ -116,17 +119,27 @@ describe("RequestDetailPage", () => {
     }
   });
 
-  it("offers Cancel and Edit only to the requester, and hides them when who you are is not known", () => {
-    const other = { ...me, id: "other@example.com", email: "Other@example.com" };
-    state.me = query(other);
+  it("offers Cancel and Edit only to the requester, whatever the case of the email, and hides them when who you are is not known", () => {
+    state.signedIn = { email: "Other@example.com" };
     const { unmount } = renderAt("/me/procurement/requests/1");
     expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit and resubmit" })).toBeNull();
     unmount();
-    state.me = { ...query(), isError: true, error: new Error("Employee not found."), refetch: vi.fn() };
-    renderAt("/me/procurement/requests/1");
+    state.signedIn = undefined;
+    const second = renderAt("/me/procurement/requests/1");
     expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit and resubmit" })).toBeNull();
+    second.unmount();
+    state.signedIn = { email: "ME@example.com" };
+    renderAt("/me/procurement/requests/1");
+    expect(screen.getByRole("button", { name: "Cancel request" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit and resubmit" })).toBeInTheDocument();
+  });
+
+  it("still offers Cancel and Edit to the requester when the team lead lookup behind who you are fails", () => {
+    state.me = { ...query(), isError: true, error: new Error("Error retrieving the team lead."), refetch: vi.fn() };
+    renderAt("/me/procurement/requests/1");
+    expect(screen.getByRole("button", { name: "Cancel request" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit and resubmit" })).toBeInTheDocument();
   });
 
   it("says who made the decision, and when it was a Procurement review", () => {
@@ -139,13 +152,10 @@ describe("RequestDetailPage", () => {
 
   it("shows the editor's failed dependency with a Retry, instead of loading for ever", async () => {
     const failing = { ...query(), isError: true, error: new Error("Employee not found."), refetch: vi.fn() };
+    state.me = failing;
     const user = userEvent.setup();
     renderAt("/me/procurement/requests/1");
     await user.click(screen.getByRole("button", { name: "Edit and resubmit" }));
-    act(() => {
-      state.me = failing;
-      state.notify();
-    });
     expect(screen.getByText("Employee not found.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(failing.refetch).toHaveBeenCalledOnce();

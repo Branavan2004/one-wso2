@@ -20,8 +20,8 @@ import BudgetApproversSettings from "./BudgetApproversSettings";
 
 const state = vi.hoisted(() => ({
   approvers: {} as Record<string, unknown>,
-  add: { mutate: vi.fn(), isPending: false, error: null as unknown },
-  change: { mutate: vi.fn(), isPending: false, isError: false, error: null as unknown },
+  add: { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null as unknown },
+  change: { mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false, error: null as unknown },
 }));
 const showSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@context/notifications/NotificationsContext", () => ({ useNotifications: () => ({ showSuccess }) }));
@@ -54,6 +54,8 @@ beforeEach(() => {
   state.approvers = loaded([approver(), approver({ id: "11", name: "Regional Owner", email: "regional.owner@example.com", isActive: false, businessUnits: ["BU-X"], regions: [] })]);
   state.add.mutate.mockReset().mockImplementation(succeed);
   state.change.mutate.mockReset().mockImplementation(succeed);
+  state.add.reset.mockReset();
+  state.change.reset.mockReset();
   state.add.isPending = false;
   state.add.error = null;
   state.change.isPending = false;
@@ -170,6 +172,27 @@ describe("BudgetApproversSettings", () => {
     await user.click(within(within(dialog).getByRole("group", { name: "Business units" })).getByRole("checkbox", { name: "BU-X" }));
     expect(within(dialog).getByRole("button", { name: "Save changes" })).toBeDisabled();
     expect(within(dialog).getByText(/Choose at least one business unit or region/)).toBeInTheDocument();
+  });
+
+  it("clears an earlier save error as soon as the admin edits the employee, the scopes or the status", async () => {
+    const user = userEvent.setup();
+    render(<BudgetApproversSettings />);
+    await user.click(screen.getByRole("button", { name: "Change Budget Owner" }));
+    const dialog = screen.getByRole("dialog", { name: "Change Budget Owner" });
+    expect(state.change.reset).not.toHaveBeenCalled();
+    await user.click(within(within(dialog).getByRole("group", { name: "Business units" })).getByRole("checkbox", { name: "Engineering" }));
+    expect(state.change.reset).toHaveBeenCalledTimes(1);
+    await user.click(within(within(dialog).getByRole("group", { name: "Regions" })).getByRole("checkbox", { name: "Global" }));
+    await user.click(within(dialog).getByRole("switch", { name: "Offered to requesters" }));
+    expect(state.change.reset).toHaveBeenCalledTimes(3);
+    expect(state.add.reset).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not let Change open while an offered switch is still saving, so the dialog cannot hold a stale status", () => {
+    state.change.isPending = true;
+    render(<BudgetApproversSettings />);
+    expect(screen.getByRole("button", { name: "Change Budget Owner" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Change Regional Owner" })).toBeDisabled();
   });
 
   it("says so when the approvers could not be read, and offers a Retry", async () => {
