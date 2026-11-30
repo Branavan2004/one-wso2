@@ -108,10 +108,12 @@ function BulkOnboarding() {
     }
   };
 
+  // Not while a file is uploading, as Change file isn't: its answer would be
+  // shown as the new file's, and its row errors named from the new file's rows.
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    void choose(e.dataTransfer.files[0]);
+    if (!upload.isPending) void choose(e.dataTransfer.files[0]);
   };
 
   const tooMany = (summary?.rowCount ?? 0) > MAX_ROWS;
@@ -141,7 +143,7 @@ function BulkOnboarding() {
             variant="outlined"
             onDragOver={(e) => {
               e.preventDefault();
-              setDragging(true);
+              if (!upload.isPending) setDragging(true);
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}

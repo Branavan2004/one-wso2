@@ -17,6 +17,7 @@
 // Onboarding, single and bulk, as the People App has it. The rules and lists
 // are the real ones; only the network is faked.
 
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -94,8 +95,22 @@ vi.mock("../api/useOnboarding", () => ({
           ? { data: undefined, isSuccess: false, isError: false, isFetching: true, refetch: net.retryReturning }
           : { data: net.returning, isSuccess: true },
   useCreateEmployee: () => ({ mutateAsync: net.create, isPending: false }),
-  useBulkOnboard: () => ({ mutateAsync: net.bulk, isPending: false }),
+  // Pending while the upload is out, as the real mutation is.
+  useBulkOnboard: useBulkOnboardMock,
 }));
+
+function useBulkOnboardMock() {
+  const [isPending, setPending] = useState(false);
+  const mutateAsync = async (file: File) => {
+    setPending(true);
+    try {
+      return await net.bulk(file);
+    } finally {
+      setPending(false);
+    }
+  };
+  return { mutateAsync, isPending };
+}
 
 const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
 const { default: SingleOnboardingPage } = await import("./SingleOnboardingPage");
@@ -581,6 +596,25 @@ describe("Bulk onboarding", () => {
     await userEvent.upload(screen.getByLabelText("CSV file"), csv(rows));
     await userEvent.click(await screen.findByRole("button", { name: "Upload & create" }));
     expect(await screen.findByText(/Concurrent upload conflict — please retry/)).toBeInTheDocument();
+  });
+
+  // Its answer would be shown as the dropped file's, and its row errors
+  // named from the dropped file's rows.
+  it("ignores a file dropped while one is uploading", async () => {
+    let finish: (result: unknown) => void = () => {};
+    net.bulk.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    show(<BulkOnboardingPage />);
+    await userEvent.upload(screen.getByLabelText("CSV file"), csv(rows));
+    await userEvent.click(await screen.findByRole("button", { name: "Upload & create" }));
+    expect(await screen.findByRole("button", { name: "Uploading…" })).toBeDisabled();
+
+    const other = new File(["firstName,lastName\nAli,Khan\n"], "other.csv", { type: "text/csv" });
+    fireEvent.drop(screen.getByText("2 data rows detected"), { dataTransfer: { files: [other] } });
+    await expect(screen.findByText("1 data row detected", {}, { timeout: 300 })).rejects.toThrow();
+    expect(screen.getByText("2 data rows detected")).toBeInTheDocument();
+
+    await act(async () => finish({ created: 2, skipped: 0 }));
+    expect(await screen.findByText("Upload complete")).toBeInTheDocument();
   });
 
   it("refuses a file that isn't a CSV", async () => {
