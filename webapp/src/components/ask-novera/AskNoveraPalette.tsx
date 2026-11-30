@@ -31,13 +31,15 @@ import {
   XIcon,
 } from "@wso2/oxygen-ui-icons-react";
 import BrandLockup from "@components/top-bar/BrandLockup";
+import AppIconBadge from "./AppIconBadge";
 import { visuallyHidden } from "@utils/visuallyHidden";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from "react";
+import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import { useNavigate } from "react-router";
 import type { Capability } from "@constants/appMenu";
 import { PIN_KIND_META } from "@features/pinned/pinKinds";
 import { usePinnedEntries } from "@features/pinned/usePinned";
-import { searchDirectories } from "./directoryCatalog";
+import ResultList from "./ResultList";
+import { useSearchResults } from "./useSearchResults";
 
 const CANVAS_COLUMN_MAX_WIDTH = 680;
 
@@ -53,6 +55,11 @@ export interface AskNoveraPaletteProps {
   initialQuery?: string;
   /** Optional user capabilities for role-based catalog filtering */
   userCaps?: Set<Capability>;
+  /**
+   * Reports every change to the text, including clearing it, so the top bar's
+   * search field shows the same text and can close the panel when it is emptied.
+   */
+  onQueryChange?: (query: string) => void;
 }
 
 /**
@@ -68,6 +75,7 @@ export default function AskNoveraPalette({
   onClose,
   initialQuery = "",
   userCaps,
+  onQueryChange,
 }: AskNoveraPaletteProps): JSX.Element {
   const navigate = useNavigate();
   const pinned = usePinnedEntries();
@@ -82,27 +90,57 @@ export default function AskNoveraPalette({
     setCanvasQuery(initialQuery);
   }
 
-  // Move focus into search input on mount
-  useEffect(() => {
-    canvasInputRef.current?.focus();
-  }, []);
+  // Focus goes into the search field through its `autoFocus` (below), not an
+  // effect here. The Dialog renders through a portal, so on this component's
+  // first mount the field does not exist yet: an effect found no input, and
+  // MUI's focus trap then focused the dialog container. Typing started in the
+  // top bar opens this panel on its first letter, so every following key was
+  // lost ("I type L and cannot type any more"). `autoFocus` focuses the field
+  // the moment it is created, before the focus trap looks, so the trap keeps it.
+  //
+  // Once, when it first takes focus: the caret goes after the text, so typing
+  // carries on where it left off in the top bar.
+  const caretPlaced = useRef(false);
+  const placeCaretAtEnd = (input: HTMLInputElement): void => {
+    if (caretPlaced.current) return;
+    caretPlaced.current = true;
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+  };
 
-  // Restore focus to anchor element on close (or mobile trigger if desktop search was hidden on resize)
+  // Restore focus to anchor element on close (or mobile trigger if desktop search was hidden on resize).
+  //
+  // Deferred to the next task and cancelled if the effect starts again. In
+  // development the app runs in StrictMode (main.tsx), which runs this effect's
+  // cleanup once right after the panel OPENS (mount → cleanup → mount). Run
+  // immediately, that "close" moved focus back to the top bar's field behind the
+  // panel; MUI's focus trap then focused the panel container, and no key the
+  // user typed after the first letter reached any field. Deferred, StrictMode's
+  // re-mount cancels it; a real close (unmount) has no re-mount, so it runs.
+  const restoreFocusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
+    if (restoreFocusTimer.current !== null) {
+      clearTimeout(restoreFocusTimer.current);
+      restoreFocusTimer.current = null;
+    }
     return () => {
-      const input = anchorEl?.querySelector<HTMLElement>("input");
-      if (input && input.getClientRects().length > 0) {
-        input.focus();
-      } else if (anchorEl && anchorEl.getClientRects().length > 0) {
-        anchorEl.focus();
-      } else {
-        document.querySelector<HTMLElement>('button[aria-label="Ask Novera"]')?.focus();
-      }
+      restoreFocusTimer.current = setTimeout(() => {
+        restoreFocusTimer.current = null;
+        const input = anchorEl?.querySelector<HTMLElement>("input");
+        if (input && input.getClientRects().length > 0) {
+          input.focus();
+        } else if (anchorEl && anchorEl.getClientRects().length > 0) {
+          anchorEl.focus();
+        } else {
+          document.querySelector<HTMLElement>('button[aria-label="Ask Novera"]')?.focus();
+        }
+      }, 0);
     };
   }, [anchorEl]);
 
   const handleClear = (): void => {
     setCanvasQuery("");
+    onQueryChange?.("");
     canvasInputRef.current?.focus();
   };
 
@@ -115,20 +153,13 @@ export default function AskNoveraPalette({
     onClose();
   };
 
-  // Direct search matches
-  const searchResults = useMemo(() => {
-    const trimmed = canvasQuery.trim();
-    if (!trimmed) {
-      return [];
-    }
-    return searchDirectories(trimmed, userCaps);
-  }, [canvasQuery, userCaps]);
-
-  // Primary app: top scored search result (Best Match)
-  const primaryApp = searchResults.length > 0 ? searchResults[0] : null;
+  // The search: the Best Match app and its related results.
+  const results = useSearchResults(canvasQuery, userCaps);
+  const { primaryApp, subApps, nothingMatched } = results;
 
   const handleCanvasSearchSubmit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
+    // Enter opens the Best Match app.
     if (primaryApp) {
       handleOpenApp(primaryApp.href, primaryApp.isExternal);
     }
@@ -139,6 +170,12 @@ export default function AskNoveraPalette({
       fullScreen
       open
       onClose={onClose}
+      // This panel returns focus itself on close (the deferred effect above).
+      // MUI's own restore must be off: in StrictMode (development) its focus trap
+      // runs its "restore" cleanup right after the panel OPENS, focusing the top
+      // bar's field behind it; the trap then focuses the dialog container, and
+      // typing after the first letter reaches no field.
+      disableRestoreFocus
       aria-labelledby="ask-novera-palette-title"
       transitionDuration={0}
       // Full-screen canvas takeover: strip Oxygen's floating dialog paper styling (acrylic blur and
@@ -246,7 +283,8 @@ export default function AskNoveraPalette({
               bgcolor: "action.hover",
               border: 1,
               borderColor: "primary.main",
-              borderRadius: 1.5,
+              // 20px, the same corner as the top bar's search field.
+              borderRadius: "20px",
               px: 1.75,
               py: 0.5,
               boxShadow: (t) =>
@@ -262,9 +300,12 @@ export default function AskNoveraPalette({
             <SearchIcon size={16} style={{ flexShrink: 0 }} />
             <InputBase
               inputRef={canvasInputRef}
+              autoFocus
+              onFocus={(e) => placeCaretAtEnd(e.target as HTMLInputElement)}
               value={canvasQuery}
               onChange={(e) => {
                 setCanvasQuery(e.target.value);
+                onQueryChange?.(e.target.value);
               }}
               placeholder="Search apps by name, description, or keyword..."
               inputProps={{ "aria-label": "Search query" }}
@@ -346,7 +387,8 @@ export default function AskNoveraPalette({
             gap: 2.5,
           }}
         >
-          {/* Text Search: Best Match Action Button Card */}
+          {/* Panel 1: Best Match. The whole card opens the app (no separate button);
+              a Switch-app app shows its own icon and colour, as Switch app does. */}
           {primaryApp && (
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
               <Typography
@@ -356,118 +398,113 @@ export default function AskNoveraPalette({
                 Best Match
               </Typography>
               <Box
+                component="button"
+                type="button"
+                aria-label={primaryApp.label}
+                onClick={() => {
+                  handleOpenApp(primaryApp.href, primaryApp.isExternal);
+                }}
                 sx={{
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 2,
+                  gap: 1.75,
+                  width: "100%",
                   p: 2,
+                  m: 0,
+                  font: "inherit",
+                  textAlign: "left",
+                  color: "inherit",
+                  cursor: "pointer",
                   borderRadius: 1,
-                  bgcolor: (t) =>
-                    t.vars
-                      ? `rgba(${t.vars.palette.primary.mainChannel} / ${
-                          t.palette.mode === "dark" ? 0.08 : 0.04
-                        })`
-                      : alpha(t.palette.primary.main, t.palette.mode === "dark" ? 0.08 : 0.04),
                   border: 1,
-                  borderColor: (t) =>
-                    t.vars
-                      ? `rgba(${t.vars.palette.primary.mainChannel} / ${
-                          t.palette.mode === "dark" ? 0.25 : 0.15
-                        })`
-                      : alpha(t.palette.primary.main, t.palette.mode === "dark" ? 0.25 : 0.15),
+                  borderColor: "divider",
+                  bgcolor: "background.paper",
+                  transition: "background-color .15s, border-color .15s",
+                  "&:hover": {
+                    bgcolor: "action.hover",
+                    borderColor: "primary.main",
+                  },
+                  "&:focus-visible": {
+                    outline: "2px solid",
+                    outlineColor: "primary.main",
+                    outlineOffset: 2,
+                  },
                 }}
               >
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1.75, minWidth: 0, flex: 1 }}>
+                {primaryApp.appKey ? (
+                  <AppIconBadge appKey={primaryApp.appKey} icon={primaryApp.icon} size={44} />
+                ) : (
                   <Box
+                    aria-hidden
                     sx={{
                       display: "grid",
                       placeItems: "center",
-                      width: 40,
-                      height: 40,
-                      borderRadius: 0.75,
+                      width: 44,
+                      height: 44,
+                      borderRadius: "30%",
                       flexShrink: 0,
-                      bgcolor: (t) =>
-                        t.vars
-                          ? `rgba(${t.vars.palette.primary.mainChannel} / ${
-                              t.palette.mode === "dark" ? 0.2 : 0.1
-                            })`
-                          : alpha(t.palette.primary.main, t.palette.mode === "dark" ? 0.2 : 0.1),
-                      color: "primary.main",
+                      bgcolor: "action.hover",
+                      color: "text.primary",
                     }}
                   >
-                    <primaryApp.icon size={20} />
+                    <primaryApp.icon size={22} />
                   </Box>
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.25, flexWrap: "wrap" }}>
-                      <Typography
-                        sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: "text.primary" }}
-                      >
-                        {primaryApp.title}
-                      </Typography>
+                )}
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                    <Typography sx={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: "text.primary" }}>
+                      {primaryApp.title}
+                    </Typography>
+                    {/* Says what the result is: an app from Switch app (Legal, People Ops…),
+                        not a screen or a document inside one. */}
+                    {primaryApp.appKey ? (
                       <Chip
-                        label={primaryApp.category}
+                        label="App"
                         size="small"
                         sx={{
                           height: 20,
                           fontSize: 11,
-                          fontWeight: 500,
+                          fontWeight: 600,
                           borderRadius: 0.5,
+                          // Highlighted: the brand colour on a light wash of it.
                           bgcolor: (t) =>
                             t.vars
                               ? `rgba(${t.vars.palette.primary.mainChannel} / ${
-                                  t.palette.mode === "dark" ? 0.15 : 0.08
+                                  t.palette.mode === "dark" ? 0.2 : 0.12
                                 })`
-                              : alpha(t.palette.primary.main, t.palette.mode === "dark" ? 0.15 : 0.08),
+                              : alpha(t.palette.primary.main, t.palette.mode === "dark" ? 0.2 : 0.12),
                           color: "primary.main",
                         }}
                       />
-                      {primaryApp.tags.slice(0, 2).map((tag) => (
-                        <Typography
-                          key={tag}
-                          variant="caption"
-                          sx={{ fontSize: 11, color: "text.disabled" }}
-                        >
-                          #{tag}
-                        </Typography>
-                      ))}
-                    </Box>
+                    ) : null}
+                  </Box>
+                  {primaryApp.hint ? (
                     <Typography
                       variant="body2"
-                      sx={{ fontSize: 12.5, color: "text.secondary", lineHeight: 1.35 }}
+                      sx={{ fontSize: 12.5, color: "text.secondary", lineHeight: 1.35, mt: 0.25 }}
                     >
                       {primaryApp.hint}
                     </Typography>
-                  </Box>
+                  ) : null}
                 </Box>
-                <Button
-                  variant="contained"
-                  size="small"
-                  onClick={() => {
-                    handleOpenApp(primaryApp.href, primaryApp.isExternal);
-                  }}
-                  endIcon={<ExternalLinkIcon size={14} style={{ display: "block" }} />}
-                  sx={{
-                    borderRadius: 1,
-                    textTransform: "none",
-                    fontWeight: 600,
-                    fontSize: 13,
-                    px: 2,
-                    py: 0.75,
-                    flexShrink: 0,
-                    whiteSpace: "nowrap",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    lineHeight: 1.3,
-                    boxShadow: "none",
-                    "& .MuiButton-endIcon": { ml: 0.75, mr: 0, display: "inline-flex", alignItems: "center" },
-                  }}
-                >
-                  {primaryApp.label}
-                </Button>
+                {primaryApp.isExternal ? (
+                  <ExternalLinkIcon size={16} style={{ flexShrink: 0, opacity: 0.6 }} />
+                ) : null}
               </Box>
             </Box>
+          )}
+
+          {/* Panel 2: "Related results": the Best Match app's screens, the matching ones first */}
+          {primaryApp && subApps.length > 0 && (
+            <ResultList
+              heading="Related results"
+              label="Related apps"
+              items={subApps}
+              showCategory={false}
+              onOpen={(entry) => {
+                handleOpenApp(entry.href, entry.isExternal);
+              }}
+            />
           )}
 
           {/* Pinned Pages (when search query is empty) */}
@@ -510,8 +547,8 @@ export default function AskNoveraPalette({
 
           {/* Empty Search State */}
           <Box role="status" aria-live="polite">
-            {canvasQuery.trim() && !primaryApp ? (
-              <Box sx={{ py: 6, textAlign: "center", color: "text.secondary" }}>
+            {nothingMatched ? (
+              <Box sx={{ pt: 4, pb: 1, textAlign: "center", color: "text.secondary" }}>
                 <Typography variant="body1" sx={{ fontWeight: 500 }}>
                   No apps found matching &ldquo;{canvasQuery}&rdquo;
                 </Typography>

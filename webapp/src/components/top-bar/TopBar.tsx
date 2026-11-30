@@ -36,7 +36,7 @@ import {
 import { MenuIcon, SearchIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 import AppsGridIcon from "./AppsGridIcon";
 import BrandLockup, { BRAND_CLEAR_SPACE } from "./BrandLockup";
-import { Link as RouterLink } from "react-router";
+import { Link as RouterLink, useLocation } from "react-router";
 import { landingPath } from "@config/landingConfig";
 import PinnedTabs from "@features/pinned/components/PinnedTabs";
 import PinThisPageButton from "@features/pinned/components/PinThisPageButton";
@@ -98,6 +98,18 @@ export default function TopBar({
   const theme = useTheme();
   const [searchQuery, setSearchQuery] = useState("");
   const [resultsOpen, setResultsOpen] = useState(false);
+  // A finished search does not linger: every navigation (opening a result, the
+  // One WSO2 logo, Back) empties the search bar and closes the results. Keyed on
+  // location.key, which changes on every navigation, even to the same page (the
+  // logo clicked while already home). Set during render, not in an effect, as
+  // React recommends for state derived from a prop or context change.
+  const location = useLocation();
+  const [searchLocationKey, setSearchLocationKey] = useState(location.key);
+  if (searchLocationKey !== location.key) {
+    setSearchLocationKey(location.key);
+    setSearchQuery("");
+    setResultsOpen(false);
+  }
   const [isFocused, setIsFocused] = useState(false);
   const [pillEl, setPillEl] = useState<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -199,7 +211,7 @@ export default function TopBar({
 
       {/* Hand-built search pill using InputBase rather than Oxygen's SearchBar:
           Oxygen's SearchBar wraps a standard 40px OutlinedInput with rigid padding and fixed
-          startAdornment. The TopBar search pill needs a compact 32px height, form-level submit
+          startAdornment. The TopBar search pill needs a 40px height, form-level submit
           handling, custom focus-ring glowing around the entire pill, and dynamic right-side
           swapping between the shortcut badge (⌘K) and clear button. */}
           <Box
@@ -219,9 +231,11 @@ export default function TopBar({
               bgcolor: "action.hover",
               border: 1,
               borderColor: isFocused ? "primary.main" : "divider",
-              borderRadius: 1.5,
+              // A 20px corner: well rounded, but still a search field rather than a capsule.
+              borderRadius: "20px",
               px: 1.75,
               py: 0.5,
+              minHeight: 40,
               color: "text.secondary",
               transition: "border-color .15s, width .15s, box-shadow .15s",
               boxShadow: isFocused
@@ -238,9 +252,15 @@ export default function TopBar({
             <SearchIcon size={16} style={{ flexShrink: 0 }} />
             <InputBase
               inputRef={inputRef}
-              placeholder="Ask Novera"
+              placeholder="Search apps"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setSearchQuery(value);
+                // Results as you type: the first character opens the results panel
+                // with the text so far; typing carries on in its search field.
+                if (value.trim()) setResultsOpen(true);
+              }}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
               onKeyDown={(e) => {
@@ -328,6 +348,13 @@ export default function TopBar({
           onClose={() => setResultsOpen(false)}
           initialQuery={searchQuery}
           userCaps={userCaps}
+          // Keep the top bar's field in step with the panel's. Emptying it (the
+          // clear button or deleting the text) closes the panel and returns to the
+          // page, with focus back in the top bar's now-empty field.
+          onQueryChange={(query) => {
+            setSearchQuery(query);
+            if (!query.trim()) setResultsOpen(false);
+          }}
         />
       )}
     </Header>

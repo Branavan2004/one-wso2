@@ -15,14 +15,27 @@
 // under the License.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+
+// Preview flags on BEFORE the app code loads, as config.js does in the real app:
+// the Switch-app list (PERSPECTIVES) reads them once, when it loads, so Amplify,
+// the Swag Store and Legal → NDA exist only if their flags were on at that point.
+// appSearch.preview.test.ts covers the flags-off case.
+vi.hoisted(() => {
+  window.config = {
+    ...(window.config ?? {}),
+    ONE_WSO2_PREVIEW_FEATURES: { amplify: true, nda: true, swagStore: true, procurement: true, quickquote: true },
+  } as Window["config"];
+});
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
 import AskNoveraPalette from "@components/ask-novera/AskNoveraPalette";
 import LegacyAskNoveraPalette from "@components/ask-novera/LegacyAskNoveraPalette";
 import TopBar from "@components/top-bar/TopBar";
 import { __resetForTests, togglePin } from "@features/pinned/pinnedStore";
 import type { Capability } from "@constants/appMenu";
+
 
 const mockNavigate = vi.fn();
 vi.mock("react-router", async (importOriginal) => {
@@ -114,8 +127,8 @@ function renderPalette(initialQuery = "", userCaps?: Set<Capability>) {
 }
 
 /** Renders TopBar inside MemoryRouter. */
-function renderTopBar() {
-  return render(
+function renderTopBar({ strict = false }: { strict?: boolean } = {}) {
+  const ui = (
     <MemoryRouter>
       <TopBar
         collapsed={false}
@@ -123,8 +136,21 @@ function renderTopBar() {
         onToggleWaffle={vi.fn()}
         waffleOpen={false}
       />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  // The app runs in StrictMode (main.tsx), which in development mounts every
+  // effect twice; focus bugs that only show there need it here too.
+  return render(strict ? <StrictMode>{ui}</StrictMode> : ui);
+}
+
+/** The Best Match card: the whole card is one button, named "Open <app>". */
+const bestMatch = (app: string) => screen.getByRole("button", { name: `Open ${app}` });
+/** The titles under "Related results", in order. */
+function relatedTitles(): string[] {
+  const list = screen.getByRole("list", { name: "Related apps" });
+  return within(list)
+    .getAllByRole("button")
+    .map((b) => b.querySelector("p, span")?.textContent ?? b.textContent ?? "");
 }
 
 describe("AskNoveraPalette", () => {
@@ -136,10 +162,10 @@ describe("AskNoveraPalette", () => {
     expect(screen.getByPlaceholderText("Search apps by name, description, or keyword...")).toBeInTheDocument();
   });
 
-  it("prioritizes prefix matches over substring matches when searching settings", () => {
+  it("falls back to a catalog entry that belongs to no app when it matches best (settings)", () => {
     renderPalette("settings");
     expect(screen.getByText("Settings & Preferences")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Settings" })).toBeInTheDocument();
+    expect(bestMatch("Settings")).toBeInTheDocument();
   });
 
   it("lists pinned entries when query is empty", () => {
@@ -161,192 +187,100 @@ describe("AskNoveraPalette", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("finds Leave Management and displays navigation button and category tag", async () => {
-    renderPalette("leave");
-    expect(screen.getByText("Leave Management")).toBeInTheDocument();
-    expect(screen.getByText("People Ops")).toBeInTheDocument();
-    expect(screen.getByText("#Leave")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Leave App" })).toBeInTheDocument();
-  });
-
-  it("displays only the best match without related apps", () => {
+  it("shows the Switch-app app as Best Match, labelled App, with the matching screen first in Related results", () => {
     renderPalette("leave");
     expect(screen.getByText("Best Match")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Leave App" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Open Cafeteria App" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Open Subscriptions App" })).not.toBeInTheDocument();
+    expect(within(bestMatch("Me")).getByText("App")).toBeInTheDocument();
+    expect(screen.getByText("Related results")).toBeInTheDocument();
+    expect(relatedTitles()[0]).toBe("Leave");
   });
 
-  it("navigates to the app route when the action button is clicked", async () => {
+  it("opens the app from the Best Match card, and a screen from Related results", async () => {
     renderPalette("leave");
-    const openBtn = screen.getByRole("button", { name: "Open Leave App" });
-    await userEvent.setup().click(openBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/me/leave");
+    const user = userEvent.setup();
+    await user.click(bestMatch("Me"));
+    expect(mockNavigate).toHaveBeenCalledWith("/me");
     expect(onClose).toHaveBeenCalled();
+    mockNavigate.mockClear();
+    await user.click(within(screen.getByRole("list", { name: "Related apps" })).getAllByRole("button")[0]);
+    expect(mockNavigate).toHaveBeenCalledWith("/me/leave");
   });
 
-  it("finds best match finance app when searching finance", () => {
-    renderPalette("finance");
-    expect(screen.getByText("Best Match")).toBeInTheDocument();
-    expect(screen.getByText("Finance Overview")).toBeInTheDocument();
+  it.each([
+    ["finance", "Finance", "Overview"],
+    ["amplify", "Amplify", "Celebrate"],
+    ["amplidy", "Amplify", "Celebrate"], // typo tolerance (scoreEntry edit distance)
+    ["til", "Knowledge", "Today I Learned"],
+    // The matching screen inside the Repo Management group, not the group's first screen.
+    ["repository requests", "Digital Operations", "Repo Management › My Requests"],
+    ["github settings", "Digital Operations", "GitHub Settings"], // domain-gated: shown to everyone, as upstream
+    ["claim approval", "Finance", "Claim Approval"],
+    ["ad campaigns", "Marketing Ops", "Ad Campaigns"],
+    ["corporate cards", "Finance", "Credit Card Expenses"],
+    ["cafeteria", "Me", "Cafeteria"],
+    ["promotions", "Me", "Promotion"],
+    ["claims", "Me", "Claims"],
+    ["swag", "Swag Store", "Shop"],
+  ])('"%s" → Best Match %s, related results start with %s', (query, app, firstScreen) => {
+    renderPalette(query);
+    expect(bestMatch(app)).toBeInTheDocument();
+    expect(relatedTitles()[0]).toBe(firstScreen);
   });
 
-  it("finds Amplify best match when searching amplify", () => {
-    renderPalette("amplify");
-    expect(screen.getByText("Amplify Celebrate")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Celebrate" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Create Amplify Post" })).not.toBeInTheDocument();
-  });
-
-  it("finds Amplify apps even with a typo like amplidy", () => {
-    renderPalette("amplidy");
-    expect(screen.getByText("Amplify Celebrate")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Celebrate" })).toBeInTheDocument();
-  });
-
-  it("finds NDA generator under legal contracts", () => {
+  it("finds Legal for nda and legal, with NDA and Due Diligence as related results", () => {
     renderPalette("nda");
-    expect(screen.getByText("NDA Generator")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open NDA Generator" })).toBeInTheDocument();
+    expect(bestMatch("Legal")).toBeInTheDocument();
+    expect(relatedTitles()).toEqual(expect.arrayContaining(["NDA", "Due Diligence"]));
   });
 
-  it("finds Today I Learned under knowledge base", () => {
-    renderPalette("til");
-    expect(screen.getByText("Today I Learned (TIL)")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open TIL Feed" })).toBeInTheDocument();
-  });
-
-  it("finds CSM and opens in an external tab when action button is clicked", async () => {
+  it("finds CSM and opens it in an external tab", async () => {
     const windowOpenSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     renderPalette("csm");
-    expect(screen.getByText("Customer Success Management (CSM)")).toBeInTheDocument();
-    const csmBtn = screen.getByRole("button", { name: "Open CSM" });
-    await userEvent.setup().click(csmBtn);
-    expect(windowOpenSpy).toHaveBeenCalledWith(
-      expect.stringContaining("csm"),
-      "_blank",
-      "noopener,noreferrer",
-    );
+    await userEvent.setup().click(bestMatch("CSM"));
+    expect(windowOpenSpy).toHaveBeenCalledWith(expect.stringContaining("csm"), "_blank", "noopener,noreferrer");
     windowOpenSpy.mockRestore();
   });
 
-  it("finds Infrastructure tools via direct search for standard employees", () => {
-    renderPalette("repository requests");
-    expect(screen.getByRole("button", { name: "Open Repository Requests" })).toBeInTheDocument();
+  it("prioritizes Partner Due Diligence for partner finance (admin)", () => {
+    renderPalette("partner finance", new Set<Capability>(["employee", "admin"]));
+    expect(bestMatch("Finance")).toBeInTheDocument();
+    expect(relatedTitles()[0]).toBe("Due Diligence");
   });
 
-  // Domain admin consoles are gated by their own backends, not People App admin,
-  // so search shows them to everyone and the target page decides access.
-  it("finds domain-gated admin consoles for standard employees", () => {
-    renderPalette("github settings");
-    expect(screen.getByRole("button", { name: "Open GitHub Settings" })).toBeInTheDocument();
-  });
-
-  it("finds finance approval tools for standard employees", () => {
-    renderPalette("claim approval");
-    expect(screen.getByRole("button", { name: "Open Claim Approvals" })).toBeInTheDocument();
+  it("prioritizes Credit Card Expenses for credit card (lead)", () => {
+    renderPalette("credit card", new Set<Capability>(["employee", "lead"]));
+    expect(bestMatch("Finance")).toBeInTheDocument();
+    expect(relatedTitles()[0]).toBe("Credit Card Expenses");
   });
 
   it("keeps People App admin reports hidden from standard employees", () => {
     renderPalette("resignations");
-    expect(screen.queryByRole("button", { name: "Open Resignations Report" })).not.toBeInTheDocument();
-  });
-
-  it("finds Marketing Ops tools via direct search for standard employees", () => {
-    renderPalette("ad campaigns");
-    expect(screen.getByRole("button", { name: "Open Campaign Analytics" })).toBeInTheDocument();
-  });
-
-  it("finds Corporate Cards via direct search", () => {
-    renderPalette("corporate cards");
-    expect(screen.getByRole("button", { name: "Open Corporate Cards" })).toBeInTheDocument();
-  });
-
-  it("prioritizes exact keyword partner finance for Partner Due Diligence over loose Finance tag", () => {
-    const adminCaps = new Set<Capability>(["employee", "admin"]);
-    renderPalette("partner finance", adminCaps);
-    expect(screen.getByRole("button", { name: "Open Partner Due Diligence" })).toBeInTheDocument();
-  });
-
-  it("prioritizes Corporate Credit Cards over Credit Card Approvals when searching credit card", () => {
-    const leadCaps = new Set<Capability>(["employee", "lead"]);
-    renderPalette("credit card", leadCaps);
-    expect(screen.getByRole("button", { name: "Open Corporate Cards" })).toBeInTheDocument();
-  });
-
-  it("finds Cafeteria menu via direct search under Me", () => {
-    renderPalette("cafeteria");
-    expect(screen.getByRole("button", { name: "Open Cafeteria App" })).toBeInTheDocument();
-  });
-
-  it("suppresses preview-gated apps when their preview flag is disabled", () => {
-    window.config = {
-      ...(originalConfig ?? {}),
-      ONE_WSO2_PREVIEW_FEATURES: {
-        amplify: false,
-        swagStore: false,
-        nda: false,
-      },
-    } as Window["config"];
-    renderPalette("amplify");
-    expect(screen.queryByText("Amplify Celebrate")).not.toBeInTheDocument();
+    expect(screen.queryByText("Resignations")).not.toBeInTheDocument();
     expect(screen.getByText(/No apps found matching/)).toBeInTheDocument();
   });
 
-  it("navigates to the correct destination route for selected apps", async () => {
-    renderPalette("promotions");
-    const promoBtn = screen.getByRole("button", { name: "Open Promotions" });
-    await userEvent.setup().click(promoBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/me/promotion");
-
-    mockNavigate.mockClear();
-    renderPalette("claims");
-    const claimsBtn = screen.getByRole("button", { name: "Open Expenses App" });
-    await userEvent.setup().click(claimsBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/me/claims");
-  });
-
   it("suppresses admin-only apps for standard users lacking admin capability", () => {
-    const standardCaps = new Set<Capability>(["employee"]);
-    renderPalette("active employees", standardCaps);
+    renderPalette("active employees", new Set<Capability>(["employee"]));
     expect(screen.queryByText("Active Employees")).not.toBeInTheDocument();
   });
 
-  it("displays admin-only apps for users with admin capability", () => {
-    const adminCaps = new Set<Capability>(["employee", "admin"]);
-    renderPalette("active employees", adminCaps);
-    expect(screen.getByText("Active Employees")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Employee Directory" })).toBeInTheDocument();
+  it("displays admin-only screens for users with admin capability", () => {
+    renderPalette("active employees", new Set<Capability>(["employee", "admin"]));
+    expect(bestMatch("People Ops")).toBeInTheDocument();
+    expect(relatedTitles()[0]).toBe("Active Employees");
+  });
+
+  it("navigates to banking administration for admins", async () => {
+    renderPalette("banking admin", new Set<Capability>(["employee", "admin"]));
+    expect(relatedTitles()[0]).toBe("Banking");
+    await userEvent.setup().click(within(screen.getByRole("list", { name: "Related apps" })).getAllByRole("button")[0]);
+    expect(mockNavigate).toHaveBeenCalledWith("/banking/admin");
   });
 
   it("shows clean empty state with polite status announcement when query matches no apps", () => {
     renderPalette("nonexistentxyzquery");
     expect(screen.getByText(/No apps found matching/)).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/No apps found matching/);
-  });
-
-  it("navigates to banking administration for admins", async () => {
-    const adminCaps = new Set<Capability>(["employee", "admin"]);
-    renderPalette("banking admin", adminCaps);
-    expect(screen.getByText("Banking Administration")).toBeInTheDocument();
-    const adminBtn = screen.getByRole("button", { name: "Open Banking Admin" });
-    await userEvent.setup().click(adminBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/banking/admin");
-  });
-
-  it("navigates to personal banking details under Me", async () => {
-    renderPalette("banking");
-    expect(screen.getByText("Personal Banking Details")).toBeInTheDocument();
-    const personalBtn = screen.getByRole("button", { name: "Open Banking Details" });
-    await userEvent.setup().click(personalBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/me/banking");
-  });
-
-  it("displays the best match for Swag Store without related apps", () => {
-    renderPalette("swag");
-    expect(screen.getAllByText("Swag Store").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("button", { name: "Open Swag Store" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Open Shopping Cart" })).not.toBeInTheDocument();
   });
 });
 
@@ -366,34 +300,97 @@ describe("LegacyAskNoveraPalette", () => {
 describe("TopBar Search Integration", () => {
   it("renders centered search bar in TopBar", () => {
     renderTopBar();
-    expect(screen.getByPlaceholderText("Ask Novera")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search apps")).toBeInTheDocument();
   });
 
-  it("opens the overlay canvas when Enter is pressed in TopBar search bar", async () => {
+  it("opens the results with the Best Match app as you type in the TopBar search bar", async () => {
     renderTopBar();
     const user = userEvent.setup();
-    const input = screen.getByPlaceholderText("Ask Novera");
-    await user.type(input, "leave{Enter}");
+    const input = screen.getByPlaceholderText("Search apps");
+    await user.type(input, "l");
+    await user.type(screen.getByPlaceholderText(/Search apps by name/), "eave");
+    expect(screen.getByRole("dialog", { name: "Ask Novera app search" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Me" })).toBeInTheDocument();
+  });
+
+  it("opens the results as you type, and clearing them returns to the page with an empty search bar", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    const input = screen.getByPlaceholderText("Search apps");
+    await user.type(input, "l");
+    // Results open on the first character; typing carries on in the panel's field.
+    const panelInput = screen.getByPlaceholderText(/Search apps by name/);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText("Leave Management")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Leave App" })).toBeInTheDocument();
+    expect(panelInput).toHaveValue("l");
+    await user.type(panelInput, "egal");
+    expect(panelInput).toHaveValue("legal");
+    expect(input).toHaveValue("legal");
+    // The panel's clear button: the panel closes and the top bar is empty.
+    await user.click(screen.getByRole("button", { name: "Clear query" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(input).toHaveValue("");
+  });
+
+  it("keeps typing after the first letter opens the results (focus lands in the panel's field)", async () => {
+    renderTopBar({ strict: true });
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    // One continuous burst of keys, as a person types: none may be lost.
+    await user.keyboard("legal");
+    const panelInput = screen.getByPlaceholderText(/Search apps by name/);
+    expect(panelInput).toHaveFocus();
+    expect(panelInput).toHaveValue("legal");
+  });
+
+  it('labels an app Best Match as "App"', async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.keyboard("legal");
+    const card = screen.getByRole("button", { name: "Open Legal" });
+    expect(within(card).getByText("App")).toBeInTheDocument();
+  });
+
+  it("clicking the One WSO2 logo after a search empties the search bar", async () => {
+    renderTopBar({ strict: true });
+    const user = userEvent.setup();
+    const input = screen.getByPlaceholderText("Search apps");
+    await user.click(input);
+    await user.keyboard("legal");
+    await user.keyboard("{Escape}");
+    expect(input).toHaveValue("legal");
+    await user.click(screen.getByRole("link", { name: "One App home" }));
+    expect(input).toHaveValue("");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("deleting the text in the panel also returns to the page", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.type(screen.getByPlaceholderText("Search apps"), "x");
+    await user.type(screen.getByPlaceholderText(/Search apps by name/), "{Backspace}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search apps")).toHaveValue("");
   });
 
   it("clears search input when clear button is clicked", async () => {
     renderTopBar();
     const user = userEvent.setup();
-    const input = screen.getByPlaceholderText("Ask Novera");
-    await user.type(input, "expenses");
+    const input = screen.getByPlaceholderText("Search apps");
+    await user.type(input, "e");
+    await user.type(screen.getByPlaceholderText(/Search apps by name/), "xpenses");
+    // Esc closes the results; the top bar keeps the text, and its own clear button empties it.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(input).toHaveValue("expenses");
-    const clearBtn = screen.getByRole("button", { name: "Clear search" });
-    await user.click(clearBtn);
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(input).toHaveValue("");
   });
 
   it("focuses search input when Cmd+K or Ctrl+K is pressed", async () => {
     renderTopBar();
     const user = userEvent.setup();
-    const input = screen.getByPlaceholderText("Ask Novera");
+    const input = screen.getByPlaceholderText("Search apps");
     expect(input).not.toHaveFocus();
 
     // Verify Cmd+K modifier (macOS)
@@ -422,3 +419,43 @@ describe("TopBar Search Integration", () => {
     }
   });
 });
+
+describe("AskNoveraPalette search: Enter", () => {
+  it("opens the Best Match app", async () => {
+    renderPalette("leave");
+    await userEvent.setup().type(screen.getByPlaceholderText(/Search apps by name/), "{Enter}");
+    expect(mockNavigate).toHaveBeenCalledWith("/me");
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("does nothing when nothing matched", async () => {
+    renderPalette("quarterly offsite");
+    expect(screen.getByText(/No apps found matching/)).toBeInTheDocument();
+    await userEvent.setup().type(screen.getByPlaceholderText(/Search apps by name/), "{Enter}");
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("AskNoveraPalette panels: Best Match app, then related results", () => {
+  it("panel 1 shows the app, then its screens as related results", () => {
+    renderPalette("legal");
+    expect(screen.getByText("Best Match")).toBeInTheDocument();
+    const related = screen.getByRole("list", { name: "Related apps" });
+    expect(screen.getByText("Related results")).toBeInTheDocument();
+    const titles = within(related).getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(titles.length).toBeGreaterThan(0);
+    // The Best Match app is not repeated in its own sub categories.
+    const best = screen.getByRole("button", { name: /^Open / });
+    expect(titles.some((t) => best.textContent && t.includes(best.textContent.replace(/^Open /, "")))).toBe(false);
+  });
+
+  it("panels come in order: Best Match, then related results", () => {
+    renderPalette("legal");
+    const order = [screen.getByText("Best Match"), screen.getByText("Related results")];
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+});
+
