@@ -240,7 +240,14 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
                 setChosen(next);
               }}
               onInputChange={(_, next, reason) => setQuery(reason === "input" ? next : "")}
-              renderInput={(params) => <TextField {...params} label="Employee" placeholder="Search by email" />}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Employee"
+                  placeholder="Search by email"
+                  slotProps={{ inputLabel: { ...params.InputLabelProps, shrink: true }, htmlInput: params.inputProps }}
+                />
+              )}
             />
           )}
           {search.isError && <Alert severity="error">{describeError(search.error)}</Alert>}
@@ -362,12 +369,13 @@ export default function BudgetApproversSettings() {
       <Stack direction="row" spacing={2} alignItems="flex-start" sx={{ mb: 2 }}>
         <TextField
           size="small"
-          placeholder="Search by name or email"
+          label="Search approvers"
+          placeholder="Name or email"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           sx={{ width: 300 }}
           slotProps={{
-            htmlInput: { "aria-label": "Search approvers" },
+            inputLabel: { shrink: true },
             input: {
               startAdornment: (
                 <InputAdornment position="start">

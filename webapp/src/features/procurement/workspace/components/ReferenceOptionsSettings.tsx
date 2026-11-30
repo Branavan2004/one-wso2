@@ -90,31 +90,35 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {option ? (
-            <TextField size="small" label="Code" value={option.code} disabled helperText="The code cannot be changed." />
+            <TextField size="small" fullWidth label="Code" value={option.code} disabled helperText="The code cannot be changed." slotProps={{ inputLabel: { shrink: true } }} />
           ) : (
             <TextField
               size="small"
+              fullWidth
               label="Code"
+              placeholder="For example APIM"
               value={code}
               disabled={saving}
               onChange={(e) => {
                 edited();
                 setCode(e.target.value);
               }}
-              slotProps={{ htmlInput: { maxLength: MAX_CODE_LENGTH } }}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_CODE_LENGTH } }}
               helperText="What the option is stored as. It cannot be changed later."
             />
           )}
           <TextField
             size="small"
+            fullWidth
             label="Label"
+            placeholder="For example API Manager"
             value={label}
             disabled={saving}
             onChange={(e) => {
               edited();
               setLabel(e.target.value);
             }}
-            slotProps={{ htmlInput: { maxLength: MAX_LABEL_LENGTH } }}
+            slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_LABEL_LENGTH } }}
             helperText="What requesters see."
           />
           {option && (
@@ -210,12 +214,13 @@ export default function ReferenceOptionsSettings() {
           <Stack direction="row" spacing={2} alignItems="flex-start" sx={{ mb: 2 }}>
             <TextField
               size="small"
+              label="Search options"
               placeholder={`Search ${listLabel.toLowerCase()}`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ width: 300 }}
               slotProps={{
-                htmlInput: { "aria-label": "Search options" },
+                inputLabel: { shrink: true },
                 input: {
                   startAdornment: (
                     <InputAdornment position="start">
