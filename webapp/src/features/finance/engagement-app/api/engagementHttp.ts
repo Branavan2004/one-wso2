@@ -90,3 +90,9 @@ export function eaError(error: unknown): unknown {
   if (error.status === 400 && /too large/i.test(error.responseBody)) return new Error("The result is too large. Choose a shorter date range.");
   return error;
 }
+
+/**
+ * Whether the backend said the figures are not ready yet (503). Travel Costs gives no figures until every amount is converted, so a
+ * total never changes between two loads. Until then it answers 503 and the page asks again by itself.
+ */
+export const isPreparing = (error: unknown): boolean => error instanceof HttpError && error.status === 503;

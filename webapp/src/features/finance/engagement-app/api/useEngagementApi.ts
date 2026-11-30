@@ -22,6 +22,7 @@ import { httpRetry } from "@api/errors";
 import { engagementServiceUrls as urls, type EngagementQueryParams } from "@config/apiConfig";
 import { foldIdentityError } from "@hooks/useAsgardeoSub";
 import { useEngagementBasis } from "./engagementBasis";
+import { isPreparing } from "./engagementHttp";
 import * as DM from "./dashboardMappers";
 import * as M from "./engagementMappers";
 import { SEARCH_MIN_CHARS } from "../model/searchLinks";
@@ -35,6 +36,9 @@ const CACHE_TIME = 30 * MINUTE;
 /** How long an answer counts as fresh unless a hook says otherwise: a page opened again within it does not ask again. */
 const FRESH_TIME = MINUTE / 2;
 
+/** How often a report that is still being prepared is asked for again. */
+const PREPARING_POLL_MS = 5000;
+
 /** One GET against the Engagement App Backend, keyed by `parts`, mapped by `select`. */
 function useEngagementGet<TWire, TView>(
   parts: readonly unknown[],
@@ -46,6 +50,7 @@ function useEngagementGet<TWire, TView>(
     keepPrevious = false,
     persist,
     expectForbidden = false,
+    pollWhilePreparing = false,
   }: {
     enabled?: boolean;
     staleTime?: number;
@@ -54,6 +59,8 @@ function useEngagementGet<TWire, TView>(
     persist?: { readonly name: string; readonly keep: (wire: TWire) => TWire | undefined };
     /** A 403 is a normal answer here (the card is hidden), so it must not make the app re-ask /user-info. */
     expectForbidden?: boolean;
+    /** Ask again every few seconds while the answer is 503 (the figures are being prepared), until they arrive. */
+    pollWhilePreparing?: boolean;
   } = {},
 ): UseQueryResult<TView, Error> {
   const { getToken, ready, key, sub, subState, retryIdentity } = useEngagementBasis();
@@ -78,7 +85,8 @@ function useEngagementGet<TWire, TView>(
     // the app still asks again at once: mutations invalidate what they affect.
     refetchOnMount: true,
     gcTime: CACHE_TIME,
-    retry: httpRetry,
+    retry: pollWhilePreparing ? (count, error) => !isPreparing(error) && httpRetry(count, error) : httpRetry,
+    refetchInterval: pollWhilePreparing ? (q) => (isPreparing(q.state.error) ? PREPARING_POLL_MS : false) : false,
     // Keep the previous result (its total, for the pager) while the next page loads, the table showing a skeleton meanwhile; never another subject's rows (key[1] is the subject).
     placeholderData: keepPrevious ? (previous, previousQuery) => (previousQuery?.queryKey[1] === sub ? previous : undefined) : undefined,
   });
@@ -186,13 +194,19 @@ export function useDashboardSectionGroups(groups: readonly (readonly string[])[]
 
 /** Travel Costs: one summary query for every cost widget. Keeps the last answer on screen while a new range or filter loads. */
 export const useTravelCosts = (params: EngagementQueryParams, enabled = true) =>
-  useEngagementGet(["dashboard", "travel-costs", params], urls.travelCosts(params), DM.travelCosts, { enabled, staleTime: MINUTE, keepPrevious: true });
+  useEngagementGet(["dashboard", "travel-costs", params], urls.travelCosts(params), DM.travelCosts, {
+    enabled,
+    staleTime: MINUTE,
+    keepPrevious: true,
+    pollWhilePreparing: true,
+  });
 
 export const useTravelCostTransactions = (params: EngagementQueryParams, enabled = true) =>
   useEngagementGet(["dashboard", "travel-cost-transactions", params], urls.travelCostTransactions(params), DM.costTransactions, {
     enabled,
     staleTime: MINUTE,
     keepPrevious: true,
+    pollWhilePreparing: true,
   });
 
 export const useAllocationsToday = (params: EngagementQueryParams, enabled = true) =>
@@ -277,7 +291,7 @@ export const useTripExpenses = (jobNumber: string, enabled = true) =>
 
 /** The cost so far of a travel request. A 403 or 404 is not retried: the card is then hidden. */
 export const useJobCostSummary = (jobNumber: string, enabled = true) =>
-  useEngagementGet(["travel-requests", "cost-summary", jobNumber], urls.jobCostSummary(jobNumber), DM.jobCostSummary, { enabled, expectForbidden: true });
+  useEngagementGet(["travel-requests", "cost-summary", jobNumber], urls.jobCostSummary(jobNumber), DM.jobCostSummary, { enabled, expectForbidden: true, pollWhilePreparing: true });
 
 export const useTripPayments = (jobNumber: string, enabled = true) =>
   useEngagementGet(["travel-requests", "payments", jobNumber], urls.tripPayments(jobNumber), M.tripPayments, { enabled });
