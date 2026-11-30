@@ -192,7 +192,7 @@ window.config = {
   // public/other-apps.js, which loads after this file and wins if it sets it.
   // ONE_WSO2_OTHER_APP_URLS: {
   //   // People Ops
-  //   "people-app": "<url>", "hr-site": "<url>",
+  //   "people-app": "<url>", "hr-site": "<url>", ats: "<url>",
   //   // Finance
   //   netsuite: "<url>", "msl-payslip": "<url>",
   //   // Sales
@@ -204,7 +204,8 @@ window.config = {
   //   "public-jenkins": "<url>", "support-jenkins": "<url>",
   //   "connector-store-docs": "<url>", "apim-site": "<url>", "sa-site": "<url>",
   //   // Digital Operations
-  //   "vpn-setup-guide": "<url>", "guest-wifi": "<url>", "network-printer-guide": "<url>",
+  //   "vpn-setup-guide": "<url>", "vpn-qr-code": "<url>", "guest-wifi": "<url>",
+  //   "network-printer-guide": "<url>",
   //   "diy-infra-portal": "<url>", "new-software-request": "<url>",
   //   // Security and Compliance
   //   "security-compliance-site": "<url>", "security-self-service-dashboard": "<url>",
