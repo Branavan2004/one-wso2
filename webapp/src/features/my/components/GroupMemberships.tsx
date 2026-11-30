@@ -18,6 +18,8 @@ import { Card, Chip, CircularProgress, Stack, Typography } from "@wso2/oxygen-ui
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useAsgardeoGroups } from "@hooks/useAsgardeoGroups";
 
+const GROUP_LIST_MAX_HEIGHT = 320;
+
 // The Asgardeo groups the signed-in user belongs to, read-only. Group names are
 // text written in an external system, so they are rendered as children, never
 // as markup.
@@ -45,7 +47,7 @@ export default function GroupMemberships() {
   }
 
   return (
-    <Card variant="outlined" sx={{ p: 2 }}>
+    <Card variant="outlined" sx={{ p: 2, maxHeight: GROUP_LIST_MAX_HEIGHT, overflowY: "auto" }}>
       <Stack component="ul" direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, m: 0, p: 0, listStyle: "none" }}>
         {[...groups].sort((a, b) => a.localeCompare(b)).map((group) => (
           <li key={group}>

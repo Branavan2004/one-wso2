@@ -122,8 +122,9 @@ export default function MyProfilePage() {
         )}
       </CollapsibleSection>
 
-      <SectionHeader>Groups and roles</SectionHeader>
-      <GroupMemberships />
+      <CollapsibleSection title="Groups and roles" rememberAs="me-groups">
+        <GroupMemberships />
+      </CollapsibleSection>
 
       {/* Main dropped the dead scroll-anchor ids from these headers; the rail
           never targeted them. Only the label changes here. */}
