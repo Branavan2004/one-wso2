@@ -175,9 +175,13 @@ export default function ParGiveFeedbackTab() {
         ? { kind: "LEADERSHIP", leader: leaderOf(item) }
         : { kind: "PAR", email: item.email, name: item.name ?? item.email },
     );
-  const loading = requests.isLoading || leaders.isLoading || mine.isLoading;
+  const loading = requests.isLoading || survey.isLoading || leaders.isLoading || mine.isLoading;
   // Without the leadership team, a request for Leadership 360° feedback would open the PAR form.
   const leadersFailed = leaders.isError && !leaders.data;
+  // Without the open survey, a Leadership 360° request would read as closed, and without your own feedback a saved
+  // draft would read as not started. No survey open (the backend's 404) is an answer, not a failure.
+  const surveyFailed = survey.isError && survey.data === undefined;
+  const mineFailed = mine.isError && !mine.data;
 
   return (
     <Stack spacing={2} sx={{ pt: 0.5 }}>
@@ -192,7 +196,7 @@ export default function ParGiveFeedbackTab() {
         survey={openSurvey}
         leaders={leaders.data ?? []}
         items={items}
-        disabled={Boolean(loading || leadersFailed)}
+        disabled={Boolean(loading || leadersFailed || surveyFailed || mineFailed)}
         onStart={setGiving}
       />
       {!held && (
@@ -230,6 +234,14 @@ export default function ParGiveFeedbackTab() {
       ) : leadersFailed ? (
         <ErrorNotice error={leaders.error} onRetry={() => leaders.refetch()} retrying={leaders.isFetching}>
           Couldn't load the leadership team.
+        </ErrorNotice>
+      ) : surveyFailed ? (
+        <ErrorNotice error={survey.error} onRetry={() => survey.refetch()} retrying={survey.isFetching}>
+          Couldn't load the Leadership 360° survey.
+        </ErrorNotice>
+      ) : mineFailed ? (
+        <ErrorNotice error={mine.error} onRetry={() => mine.refetch()} retrying={mine.isFetching}>
+          Couldn't load your Leadership 360° feedback.
         </ErrorNotice>
       ) : (
         <Card variant="outlined" sx={{ p: 2 }}>

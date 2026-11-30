@@ -48,7 +48,7 @@ vi.mock("@asgardeo/react", () => ({ useAsgardeo: () => ({ isSignedIn: true }) })
 vi.mock("@hooks/useAccessToken", () => ({ useAccessToken: () => async () => "token" }));
 
 const profile = {
-  data: { userInfo: { workEmail: "someone@wso2.com" }, employee: { employmentType: "Permanent" } },
+  data: { userInfo: { workEmail: "someone@example.com" }, employee: { employmentType: "Permanent" } },
   isLoading: false,
   // Distinct from isLoading on purpose — see useParEmployeeItemVisible.
   isPending: false,
@@ -173,7 +173,7 @@ function show(initial = "/me/performance") {
 }
 
 describe("an employee who has a lead", () => {
-  beforeEach(() => hasLead("lead@wso2.com"));
+  beforeEach(() => hasLead("lead@example.com"));
 
   it("sees all five tabs", async () => {
     show();
@@ -234,7 +234,7 @@ describe("an employee with no lead", () => {
 
 describe("an employee with an active lead but no open PAR cycle", () => {
   beforeEach(() => {
-    hasLead("lead@wso2.com");
+    hasLead("lead@example.com");
     hasNoActiveCycle();
   });
 
@@ -276,7 +276,7 @@ describe("an intern", () => {
   });
 
   it("is redirected to /me even with a lead and an active cycle assigned", async () => {
-    hasLead("lead@wso2.com");
+    hasLead("lead@example.com");
     hasActiveCycle();
     show();
     expect(await screen.findByTestId("url")).toHaveTextContent(/^\/me$/);
@@ -284,14 +284,14 @@ describe("an intern", () => {
   });
 
   it("still reaches the group directly by URL — the redirect is not fooled by a deep link", async () => {
-    hasLead("lead@wso2.com");
+    hasLead("lead@example.com");
     hasActiveCycle();
     show("/me/performance/history");
     expect(await screen.findByTestId("url")).toHaveTextContent(/^\/me$/);
   });
 
   it("is not shown tabs while identity resolution is still pending, even though isLoading is already false", async () => {
-    hasLead("lead@wso2.com");
+    hasLead("lead@example.com");
     hasActiveCycle();
     profile.isPending = true;
     show();
@@ -327,7 +327,7 @@ describe("before the lookup has answered", () => {
 // ask for it again every time they mount.
 describe("when the open cycle can't be loaded", () => {
   it("says so with a retry instead of showing tabs", async () => {
-    hasLead("lead@wso2.com");
+    hasLead("lead@example.com");
     openCycles.error = new Error("Network down");
     show("/me/performance/employee-feedback");
     expect(await screen.findByText(/Couldn't load your PAR cycle/)).toBeInTheDocument();
@@ -337,7 +337,7 @@ describe("when the open cycle can't be loaded", () => {
   });
 
   it("says so too when it can't tell whether the cycle uses the PAR 2.0 forms", async () => {
-    hasLead("lead@wso2.com");
+    hasLead("lead@example.com");
     hasActiveCycle();
     cycleForms.error = new Error("Network down");
     show("/me/performance/give-feedback");
@@ -360,7 +360,7 @@ describe("a PAR 2.0 cycle", () => {
   it(
     "has three tabs and opens on the self-review",
     withPar2(async () => {
-      hasLead("lead@wso2.com");
+      hasLead("lead@example.com");
       show();
       expect(await screen.findByRole("tab", { name: "Active cycle" })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: "Provide Feedback" })).toBeInTheDocument();
@@ -385,7 +385,7 @@ describe("a PAR 2.0 cycle", () => {
   it(
     "keeps the PAR tabs for a cycle without the PAR 2.0 forms",
     withPar2(async () => {
-      hasLead("lead@wso2.com");
+      hasLead("lead@example.com");
       cycleForms.data = ["SELF_REVIEW"];
       show();
       expect(await screen.findByRole("tab", { name: "Request 360° Feedback" })).toBeInTheDocument();
