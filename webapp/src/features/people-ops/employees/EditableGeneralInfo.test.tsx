@@ -52,6 +52,8 @@ const network = vi.hoisted(() => ({
   jobInfo: vi.fn(),
   schedule: vi.fn(),
   epfTaken: vi.fn(),
+  /** Who the employee search says has a work email, or null. */
+  emailHolder: vi.fn(),
   /** The employments the relocation lookup finds under a work email. */
   records: [] as ServiceRecord[],
   /** That lookup fails; `retryRecords` is its Try again. */
@@ -85,6 +87,7 @@ vi.mock("../api/useEditorLists", async (importOriginal) => ({
         ? { data: undefined, isSuccess: false, isError: true, isFetching: false, refetch: network.retryRecords }
         : { data: network.records, isSuccess: true },
   useEpfCheck: () => network.epfTaken,
+  useWorkEmailHolder: () => network.emailHolder,
 }));
 vi.mock("../api/useOrgChartEntities", () => ({
   useEmployeesBasicInfo: () =>
@@ -177,6 +180,7 @@ beforeEach(() => {
   network.jobInfo.mockReset().mockResolvedValue(undefined);
   network.schedule.mockReset().mockResolvedValue(undefined);
   network.epfTaken.mockReset().mockResolvedValue(false);
+  network.emailHolder.mockReset().mockResolvedValue(null);
   network.records = [];
   network.recordsFail = false;
   network.retryRecords.mockReset();
@@ -302,6 +306,66 @@ describe("EditableGeneralInfo", () => {
     expect(network.jobInfo).not.toHaveBeenCalled();
     await dialogGone();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+  });
+
+  // The backend refuses a work email a current employee has only when it's
+  // applied now; held for later, it would fail on its date instead.
+  describe("a work email held for later", () => {
+    const scheduleEmail = async (choice: "Apply now" | "Apply on a date" = "Apply on a date") => {
+      show();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      const email = screen.getByRole("textbox", { name: "Work email" });
+      await user.clear(email);
+      await user.type(email, "jane.p@example.com");
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+      const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+      await user.click(within(dialog).getByRole("radio", { name: choice }));
+      if (choice === "Apply on a date") {
+        fireEvent.change(within(dialog).getByLabelText("Effective date"), { target: { value: "2099-01-15" } });
+      }
+      await user.click(within(dialog).getByRole("button", { name: "Update" }));
+    };
+
+    it("isn't scheduled when a current employee already has it", async () => {
+      network.emailHolder.mockResolvedValue({ employeeId: "LK100009", firstName: "Sam", lastName: "Silva" });
+      await scheduleEmail();
+
+      expect(network.emailHolder).toHaveBeenCalledWith("jane.p@example.com", "LK100003");
+      expect(
+        await screen.findByText("Work email jane.p@example.com is already in use by Sam Silva (LK100009)."),
+      ).toBeInTheDocument();
+      expect(network.schedule).not.toHaveBeenCalled();
+      await dialogGone();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    });
+
+    it("is scheduled when no one else has it", async () => {
+      await scheduleEmail();
+
+      expect(network.emailHolder).toHaveBeenCalledWith("jane.p@example.com", "LK100003");
+      expect(network.schedule).toHaveBeenCalledWith({
+        effectiveDate: "2099-01-15",
+        changes: { workEmail: "jane.p@example.com" },
+      });
+      expect(await screen.findByText("Change scheduled for 15 Jan 2099.")).toBeInTheDocument();
+    });
+
+    // A failed check isn't "no one has it".
+    it("isn't scheduled when the check fails", async () => {
+      network.emailHolder.mockRejectedValue(new Error("Network down"));
+      await scheduleEmail();
+
+      expect(await screen.findByText(/^Couldn't check the work email, so nothing was saved\./)).toBeInTheDocument();
+      expect(network.schedule).not.toHaveBeenCalled();
+    });
+
+    it("is left to the backend when applied now", async () => {
+      await scheduleEmail("Apply now");
+
+      expect(network.emailHolder).not.toHaveBeenCalled();
+      expect(network.jobInfo).toHaveBeenCalledWith({ workEmail: "jane.p@example.com" });
+    });
   });
 
   // A type change keeps the record's dates, says so, and lets the admin clear

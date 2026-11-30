@@ -33,7 +33,7 @@ import { useNotifications } from "@context/notifications/NotificationsContext";
 import { useUpdateJobInfo } from "../api/useUpdateJobInfo";
 import { useScheduleChange } from "../api/useScheduleChange";
 import { useScheduledChanges } from "../api/useScheduledChanges";
-import { useEpfCheck } from "../api/useEditorLists";
+import { useEpfCheck, useWorkEmailHolder } from "../api/useEditorLists";
 import ConfirmChangesDialog from "./ConfirmChangesDialog";
 import GeneralInfoFields, { type ProbationState } from "./GeneralInfoFields";
 import ScheduleChoice from "./ScheduleChoice";
@@ -106,7 +106,7 @@ function Editor({
   const [schedule, setSchedule] = useState<ScheduleSelection>(APPLY_NOW);
   const [failure, setFailure] = useState<string | null>(null);
   const [discardAsk, setDiscardAsk] = useState<ConfirmationContent | null>(null);
-  const [checkingEpf, setCheckingEpf] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [clears, setClears] = useState<KeptDateField[]>([]);
 
   const data = useGeneralEditorData(employee, draft, lookupEmail, editing);
@@ -114,6 +114,7 @@ function Editor({
   const update = useUpdateJobInfo(employeeId);
   const scheduleChange = useScheduleChange(employeeId);
   const epfTaken = useEpfCheck();
+  const workEmailHolder = useWorkEmailHolder();
   const { showSuccess } = useNotifications();
 
   // A relocation link that can't be sent — the start date moved before it,
@@ -136,7 +137,7 @@ function Editor({
       ? { finalDayOfEmployment: DATE_ORDER_MESSAGE }
       : {};
   const schedulable = canSchedule(changes);
-  const saving = update.isPending || scheduleChange.isPending || checkingEpf;
+  const saving = update.isPending || scheduleChange.isPending || checking;
 
   const enterEdit = () => {
     setDraft(before);
@@ -162,26 +163,41 @@ function Editor({
     setConfirming(true);
   };
 
+  // Asks before anything is sent; a refusal, or a check that fails, sends nothing.
+  const refused = async (what: string, ask: () => Promise<string | null>): Promise<boolean> => {
+    setChecking(true);
+    try {
+      const reason = await ask();
+      if (reason) {
+        setConfirming(false);
+        setFailure(reason);
+      }
+      return reason !== null;
+    } catch (err) {
+      setConfirming(false);
+      setFailure(`Couldn't check the ${what}, so nothing was saved. ${describeError(err)}`);
+      return true;
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const confirm = async () => {
     setFailure(null);
-    // The backend checks an EPF applied now, but not one held for later.
-    if (changes.epf) {
-      setCheckingEpf(true);
-      try {
-        if (await epfTaken(changes.epf)) {
-          setConfirming(false);
-          setFailure(`EPF ${changes.epf} already belongs to another employee.`);
-          return;
-        }
-      } catch (err) {
-        setConfirming(false);
-        setFailure(`Couldn't check the EPF, so nothing was saved. ${describeError(err)}`);
-        return;
-      } finally {
-        setCheckingEpf(false);
-      }
-    }
     const later = schedulable && schedule.mode === "later";
+    const { epf, workEmail } = changes;
+    // The backend checks an EPF applied now, but not one held for later.
+    const epfRefusal = async (value: string) =>
+      (await epfTaken(value)) ? `EPF ${value} already belongs to another employee.` : null;
+    if (epf && (await refused("EPF", () => epfRefusal(epf)))) return;
+    // Nor a work email held for later, which would fail only on its date.
+    const emailRefusal = async (value: string) => {
+      const holder = await workEmailHolder(value, employeeId);
+      return holder
+        ? `Work email ${value} is already in use by ${holder.firstName} ${holder.lastName} (${holder.employeeId}).`
+        : null;
+    };
+    if (later && workEmail && (await refused("work email", () => emailRefusal(workEmail)))) return;
     try {
       if (later) {
         await scheduleChange.mutateAsync({ effectiveDate: schedule.effectiveDate, changes });

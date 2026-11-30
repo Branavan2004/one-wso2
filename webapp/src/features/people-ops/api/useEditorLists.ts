@@ -33,7 +33,12 @@ import { peopleServiceUrls } from "@config/apiConfig";
 import { ORG_REFERENCE_KEY } from "@features/my/api/useOrgReference";
 import { isPeopleBackendConfigured } from "@features/my/api/useMeProfile";
 import { LEADERSHIP_GROUPS_KEY } from "./useLeadershipGroups";
-import type { LeadershipGroup } from "./peopleOpsTypes";
+import {
+  EmployeeStatus,
+  type EmployeeSearchPayload,
+  type FilteredEmployeesResponse,
+  type LeadershipGroup,
+} from "./peopleOpsTypes";
 
 export interface CompanyLocations {
   id: number;
@@ -168,5 +173,37 @@ export function useEpfCheck() {
   return async (epf: string): Promise<boolean> => {
     const res = await authedPost<{ epfExists?: boolean }>(peopleServiceUrls.validateEpf, await getAccessToken(), { epf });
     return Boolean(res?.epfExists);
+  };
+}
+
+/** Who already has a work email: the name and ID the backend's own refusal gives. */
+export interface WorkEmailHolder {
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+}
+
+/**
+ * The current employee (Active or New joiner), other than `employeeId`, whose
+ * work email this is — the backend's own rule, which it applies to a change
+ * made now but not to one held for later. The search matches part of an
+ * address, so only an exact match counts.
+ */
+export function useWorkEmailHolder() {
+  const getAccessToken = useAccessToken();
+  return async (email: string, employeeId: string): Promise<WorkEmailHolder | null> => {
+    const wanted = email.trim().toLowerCase();
+    const payload: EmployeeSearchPayload = {
+      searchString: wanted,
+      filters: { employeeStatuses: [EmployeeStatus.Active, EmployeeStatus.NewJoiner], excludeFutureStartDate: false },
+      pagination: { limit: 100, offset: 0 },
+      sort: { sortField: "employeeId", sortOrder: "ASC" },
+      leadOnly: false,
+    };
+    const token = await getAccessToken();
+    const res = await authedPost<FilteredEmployeesResponse>(peopleServiceUrls.employeesSearch, token, payload);
+    return (
+      res?.employees.find((e) => e.workEmail?.trim().toLowerCase() === wanted && e.employeeId !== employeeId) ?? null
+    );
   };
 }
