@@ -51,6 +51,8 @@ const net = vi.hoisted(() => ({
   returning: null as unknown,
   /** The returning-employee check fails; `retryReturning` is its Try again. */
   returningFails: false,
+  /** The returning-employee check hasn't answered yet; Next asks with `retryReturning`. */
+  returningPending: false,
   retryReturning: vi.fn(),
   /** The employments the relocation lookup finds under a work email. */
   records: [] as ServiceRecord[],
@@ -88,7 +90,9 @@ vi.mock("../api/useOnboarding", () => ({
       ? { data: undefined, isSuccess: false }
       : net.returningFails
         ? { data: undefined, isSuccess: false, isError: true, isFetching: false, refetch: net.retryReturning }
-        : { data: net.returning, isSuccess: true },
+        : net.returningPending
+          ? { data: undefined, isSuccess: false, isError: false, isFetching: true, refetch: net.retryReturning }
+          : { data: net.returning, isSuccess: true },
   useCreateEmployee: () => ({ mutateAsync: net.create, isPending: false }),
   useBulkOnboard: () => ({ mutateAsync: net.bulk, isPending: false }),
 }));
@@ -140,8 +144,9 @@ async function fillJob(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   net.returning = { latestEmployment: null, isCurrentEmployee: false, formerWorkEmail: null };
   net.returningFails = false;
+  net.returningPending = false;
   net.records = [];
-  net.retryReturning.mockReset();
+  net.retryReturning.mockReset().mockResolvedValue({ isSuccess: false, isError: true });
   net.create.mockReset().mockResolvedValue(undefined);
   net.bulk.mockReset();
   net.epfTaken.mockReset().mockResolvedValue(false);
@@ -325,6 +330,84 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     fireEvent.blur(epf);
     expect(await screen.findByText("EPF already exists")).toBeInTheDocument();
     expect(net.epfTaken).toHaveBeenCalledWith("E-1");
+  });
+
+  // Otherwise only the backend stops someone employed now: at Create, after
+  // the whole form.
+  describe("Next waits for the NIC/passport check", () => {
+    const employedNow = {
+      latestEmployment: { employeeId: "LK100001", firstName: "Jane", lastName: "Perera", employeeStatus: "Active" },
+      isCurrentEmployee: true,
+      formerWorkEmail: "jane@example.com",
+    };
+    const toJobStep = async () => {
+      show(<SingleOnboardingPage />);
+      await fillPersonal();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await fillJob(user);
+      return user;
+    };
+    // The check answers when Next asks, and the page reads that answer from then on.
+    const answersWith = (returning: unknown) =>
+      net.retryReturning.mockImplementation(async () => {
+        net.returningPending = false;
+        net.returning = returning;
+        return { isSuccess: true, data: returning };
+      });
+
+    it("refuses someone employed now on the answer it already has", async () => {
+      net.returning = employedNow;
+      const user = await toJobStep();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+      expect(net.retryReturning).not.toHaveBeenCalled();
+    });
+
+    it("won't move on while the check has failed, and asks again", async () => {
+      net.returningFails = true;
+      const user = await toJobStep();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(net.retryReturning).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+      expect(screen.getByText(/^Couldn't check whether this NIC\/passport belongs/)).toBeInTheDocument();
+    });
+
+    it("waits for an unanswered check, then refuses someone employed now", async () => {
+      net.returningPending = true;
+      answersWith(employedNow);
+      const user = await toJobStep();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(net.retryReturning).toHaveBeenCalledWith({ cancelRefetch: false });
+      expect(await screen.findByText(/who is Active. They can't be onboarded again./)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+    });
+
+    // The notice and the work email it fills in are seen before moving on.
+    it("holds the step once for a returning employee it has only just found", async () => {
+      net.returningPending = true;
+      answersWith({
+        latestEmployment: { employeeId: "LK100001", firstName: "Jane", lastName: "Perera", employeeStatus: "Left" },
+        isCurrentEmployee: false,
+        formerWorkEmail: "jane@example.com",
+      });
+      const user = await toJobStep();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(await screen.findByText(/^Returning employee: Jane Perera/)).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Work email" })).toHaveValue("jane@example.com");
+      expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(await screen.findByRole("button", { name: "Create employee" })).toBeInTheDocument();
+    });
+
+    it("waits for an unanswered check, then moves on for someone new", async () => {
+      net.returningPending = true;
+      answersWith({ latestEmployment: null, isCurrentEmployee: false, formerWorkEmail: null });
+      const user = await toJobStep();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(await screen.findByRole("button", { name: "Create employee" })).toBeInTheDocument();
+    });
   });
 
   describe("Next waits for the EPF check", () => {

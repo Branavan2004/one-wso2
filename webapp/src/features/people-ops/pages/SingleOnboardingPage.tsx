@@ -77,8 +77,8 @@ function Wizard() {
   const [tried, setTried] = useState<boolean[]>([false, false]);
   // The EPF check's answer, for the EPF it was asked about; null when it failed.
   const [epfCheck, setEpfCheck] = useState<EpfCheck | null>(null);
-  // Next is waiting on the EPF check.
-  const [checkingEpf, setCheckingEpf] = useState(false);
+  // What Next is waiting on: the EPF check or the NIC/passport's.
+  const [checking, setChecking] = useState<"EPF" | "NIC/passport" | null>(null);
   // The check in flight, so leaving the field and clicking Next — one click
   // does both — share one request.
   const epfRequest = useRef<{ epf: string; answer: Promise<boolean | null> } | null>(null);
@@ -163,14 +163,28 @@ function Wizard() {
     // for, or whose check failed, is asked about now.
     let answer = checked;
     if (step === 1 && epf && !jobErrorsWith(null).epf && (answer?.taken ?? null) === null) {
-      setCheckingEpf(true);
+      setChecking("EPF");
       answer = { epf, taken: await askEpf(epf) };
-      setCheckingEpf(false);
+      setChecking(null);
       setEpfCheck(answer);
     }
     const stepProblems = step === 1 ? jobErrorsWith(answer) : problems[step];
-    if (Object.keys(stepProblems).length > 0 || (step === 1 && blocked)) return;
+    if (Object.keys(stepProblems).length > 0) return;
+    if (step === 1 && !(await identityClear())) return;
     setStep((s) => s + 1);
+  };
+
+  // Whether the NIC/passport lets them move on. Asked now if it hasn't
+  // answered, or failed (the warning and its Try again say so): someone
+  // employed now is refused here, not after the whole form. An answer that
+  // only arrives now and names a former employee holds the step too, so the
+  // notice and the work email it fills in are seen first.
+  const identityClear = async (): Promise<boolean> => {
+    if (returning.isSuccess) return !blocked;
+    setChecking("NIC/passport");
+    const answer = await returning.refetch({ cancelRefetch: false });
+    setChecking(null);
+    return answer.isSuccess && !answer.data?.latestEmployment;
   };
 
   const reset = () => {
@@ -256,8 +270,8 @@ function Wizard() {
             errors={tried[1] ? jobErrors : jobErrors.epf ? { epf: jobErrors.epf } : {}}
             data={data}
             becomingLeaver={false}
-            // Held while Next waits on the EPF check, so what moves on is what was checked.
-            disabled={create.isPending || checkingEpf}
+            // Held while Next waits on a check, so what moves on is what was checked.
+            disabled={create.isPending || checking !== null}
             onboarding={{
               employeeId: job.employeeId,
               onEmployeeIdChange: (employeeId) => setJob((j) => ({ ...j, employeeId })),
@@ -276,13 +290,13 @@ function Wizard() {
         <Button
           variant="outlined"
           onClick={() => setStep((s) => s - 1)}
-          disabled={step === 0 || create.isPending || checkingEpf}
+          disabled={step === 0 || create.isPending || checking !== null}
         >
           Back
         </Button>
         {step < 2 ? (
-          <Button variant="contained" onClick={() => void next()} disabled={checkingEpf}>
-            {checkingEpf ? "Checking EPF…" : "Next"}
+          <Button variant="contained" onClick={() => void next()} disabled={checking !== null}>
+            {checking ? `Checking ${checking}…` : "Next"}
           </Button>
         ) : (
           <Button
