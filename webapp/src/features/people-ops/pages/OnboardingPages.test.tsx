@@ -376,20 +376,6 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     expect(net.create.mock.calls[0][0].continuousServiceRecord).toBeUndefined();
   });
 
-  it("won't onboard someone employed now", async () => {
-    net.returning = {
-      latestEmployment: { employeeId: "LK100001", firstName: "Jane", lastName: "Perera", employeeStatus: "Active" },
-      isCurrentEmployee: true,
-      formerWorkEmail: "jane@example.com",
-    };
-    show(<SingleOnboardingPage />);
-    await fillPersonal();
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText(/who is Active. They can't be onboarded again./)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
-  });
-
   it("checks the EPF as it's left", async () => {
     net.epfTaken.mockResolvedValue(true);
     show(<SingleOnboardingPage />);
@@ -426,9 +412,11 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
         return { isSuccess: true, data: returning };
       });
 
+    // The job fields are complete, so only the block can hold Next back.
     it("refuses someone employed now on the answer it already has", async () => {
       net.returning = employedNow;
       const user = await toJobStep();
+      expect(screen.getByText(/who is Active. They can't be onboarded again./)).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Next" }));
       expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
       expect(net.retryReturning).not.toHaveBeenCalled();
