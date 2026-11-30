@@ -1,0 +1,45 @@
+// Copyright (c) 2026 WSO2 LLC. (https://www.wso2.com).
+//
+// WSO2 LLC. licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+
+import type { AppResult } from "./appSearch";
+
+/** How many related screens the dropdown lists; "Show all results" has the rest. */
+export const SUGGESTED_SCREENS = 5;
+
+/** One row of the dropdown: an app or screen to open, or "Show all results". */
+export interface Suggestion {
+  id: string;
+  /** What the row opens; null for "Show all results", which opens every result. */
+  entry: AppResult | null;
+  kind: "best" | "screen" | "all";
+}
+
+/**
+ * The dropdown's rows, in order: the Best Match, its first SUGGESTED_SCREENS
+ * related screens, then "Show all results". The top bar's ↑/↓ and Enter move
+ * through these, so the order here is the keyboard order.
+ */
+export function suggestionsFor(primaryApp: AppResult | null, subApps: readonly AppResult[]): Suggestion[] {
+  const rows: Suggestion[] = [];
+  if (primaryApp) rows.push({ id: `best-${primaryApp.id}`, entry: primaryApp, kind: "best" });
+  for (const s of subApps.slice(0, SUGGESTED_SCREENS)) rows.push({ id: `screen-${s.id}`, entry: s, kind: "screen" });
+  rows.push({ id: "all", entry: null, kind: "all" });
+  return rows;
+}
+
+/** The id of a row's element, for the search field's aria-activedescendant. */
+export const suggestionDomId = (listId: string, index: number) => `${listId}-option-${index}`;
