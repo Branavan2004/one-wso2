@@ -103,10 +103,12 @@ export default function TopBar({
   );
   const theme = useTheme();
   const location = useLocation();
-  const [searchQuery, setSearchQuery] = useState("");
-  // The full-screen search: every result for the text, from "Show all results"
-  // or Enter, and on phones, where the search field is hidden and there is no
-  // room for a dropdown under it.
+  // On the results page the search bar shows the text it lists results for.
+  const queryFor = (loc: { pathname: string; search: string }) =>
+    loc.pathname === "/search" ? (new URLSearchParams(loc.search).get("q") ?? "") : "";
+  const [searchQuery, setSearchQuery] = useState(() => queryFor(location));
+  // The full-screen search, for phones only: there the search field is hidden
+  // and there is no room for a dropdown under it.
   const [resultsOpen, setResultsOpen] = useState(false);
   // Suggestions as you type: a dropdown under the search field, over the page,
   // which stays where it is. activeIndex is the row ↑/↓ has highlighted (-1: none).
@@ -115,21 +117,22 @@ export default function TopBar({
   const suggestionsId = useId();
   const navigate = useNavigate();
   // A finished search does not linger: every navigation (opening a result, the
-  // One WSO2 logo, Back) closes the suggestions and empties the search bar.
-  // Keyed on location.key, which changes on every navigation, even to the same
-  // page (the logo clicked while already home). Set during render, not in an
+  // One WSO2 logo, Back) closes the suggestions and empties the search bar,
+  // except on the results page, whose search bar shows the text it lists results
+  // for. Keyed on location.key, which changes on every navigation, even to the
+  // same page (the logo clicked while already home). Set during render, not in an
   // effect, as React recommends for state derived from a prop or context change.
   const [searchLocationKey, setSearchLocationKey] = useState(location.key);
   if (searchLocationKey !== location.key) {
     setSearchLocationKey(location.key);
-    setSearchQuery("");
+    setSearchQuery(queryFor(location));
     setResultsOpen(false);
     setSuggestOpen(false);
     setActiveIndex(-1);
   }
 
   // The dropdown's rows: the Best Match app, its first related screens, then
-  // "Show all results" (the same search the full-screen search runs).
+  // "Show all results" (the same search the results page runs).
   const results = useSearchResults(searchQuery, userCaps);
   const suggestions = useMemo<Suggestion[]>(
     () => (results.trimmed ? suggestionsFor(results.primaryApp, results.subApps) : []),
@@ -141,11 +144,12 @@ export default function TopBar({
     setSuggestOpen(false);
     setActiveIndex(-1);
   };
-  // Every result in the full-screen search, as Enter does with no row highlighted.
+  // The results page, as Enter does with no row highlighted.
   const showAllResults = (): void => {
-    if (!searchQuery.trim()) return;
+    const q = searchQuery.trim();
+    if (!q) return;
     closeSuggestions();
-    setResultsOpen(true);
+    navigate(`/search?q=${encodeURIComponent(q)}`);
   };
   const pickSuggestion = (s: Suggestion): void => {
     if (!s.entry) {
@@ -180,7 +184,7 @@ export default function TopBar({
     return () => window.removeEventListener("keydown", handler);
   }, [theme.breakpoints.values.sm]);
 
-  // Enter: open the row ↑/↓ highlighted, or else every result in the full-screen search.
+  // Enter: open the row ↑/↓ highlighted, or else the results page.
   const handleSearchSubmit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const highlighted = showSuggestions ? suggestions[activeIndex] : undefined;
@@ -431,7 +435,7 @@ export default function TopBar({
         <UserProfileMenu />
       </Header.Actions>
 
-      {/* Full-screen search: every result, and the search on phones (the field above is hidden there) */}
+      {/* Full-screen search, for phones (the search field above is hidden there) */}
       {resultsOpen && (
         <AskNoveraPalette
           anchorEl={pillEl}

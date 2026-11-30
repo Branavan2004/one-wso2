@@ -215,7 +215,7 @@ export interface AppMatch {
   app: AppResult;
   /** All of its screens, the ones the text matched first (panel 2, "Related results"). */
   screens: AppResult[];
-  /** Its screens the text matched, best first. */
+  /** Its screens the text matched, best first (the results page lists these). */
   matched: AppResult[];
   /** The app's score: the best scoreEntry() of its name, screens and catalog entries. */
   score: number;
@@ -233,7 +233,8 @@ export interface AppRanking {
 
 /**
  * Every Switch-app app `query` matches, best first, with their screens; plus the
- * catalog entries that belong to no app. Uses scoreEntry() as it is.
+ * catalog entries that belong to no app. The search's dropdown and results page
+ * both read this. Uses scoreEntry() as it is.
  */
 export function rankApps(query: string, userCaps?: Set<Capability>): AppRanking {
   const normalized = query.trim().toLowerCase();

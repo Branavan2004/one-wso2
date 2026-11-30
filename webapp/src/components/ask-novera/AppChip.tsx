@@ -18,8 +18,8 @@ import type { JSX } from "react";
 import { alpha, Chip } from "@wso2/oxygen-ui";
 
 /**
- * The "App" tag next to an app's name in the search, as in the dropdown's
- * Best Match row (`dense`).
+ * The "App" tag next to an app's name in the search: in the dropdown's Best
+ * Match row (`dense`) and in the results page's Apps section.
  */
 export default function AppChip({ dense = false }: { dense?: boolean }): JSX.Element {
   return (

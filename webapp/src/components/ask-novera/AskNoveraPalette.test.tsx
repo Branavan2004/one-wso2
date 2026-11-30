@@ -407,17 +407,12 @@ describe("TopBar Search Integration", () => {
     expect(within(best).getByText("App")).toBeInTheDocument();
   });
 
-  // Every result: the full-screen search, with the text typed so far.
-  const allResults = () => screen.getByRole("dialog", { name: "Ask Novera app search" });
-
-  it("Enter with nothing highlighted shows every result", async () => {
+  it("Enter with nothing highlighted opens the results page", async () => {
     renderTopBar();
     const user = userEvent.setup();
     await user.click(screen.getByPlaceholderText("Search apps"));
     await user.keyboard("leave{Enter}");
-    expect(allResults()).toBeInTheDocument();
-    expect(screen.queryByRole("listbox", { name: "Search suggestions" })).not.toBeInTheDocument();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith("/search?q=leave");
   });
 
   it("↓ and Enter open the highlighted suggestion", async () => {
@@ -438,10 +433,10 @@ describe("TopBar Search Integration", () => {
     const options = within(suggestionsList()).getAllByRole("option");
     expect(options.at(-1)).toHaveAttribute("aria-selected", "true");
     await user.keyboard("{Enter}");
-    expect(allResults()).toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenCalledWith("/search?q=leave");
   });
 
-  it("clicking a related screen opens it, and Show all results shows every result", async () => {
+  it("clicking a related screen opens it, and Show all results opens the results page", async () => {
     renderTopBar();
     const user = userEvent.setup();
     await user.click(screen.getByPlaceholderText("Search apps"));
@@ -452,8 +447,7 @@ describe("TopBar Search Integration", () => {
     mockNavigate.mockClear();
     await user.click(screen.getByPlaceholderText("Search apps"));
     await user.click(within(suggestionsList()).getByRole("option", { name: /Show all results for “leave”/ }));
-    expect(allResults()).toBeInTheDocument();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith("/search?q=leave");
   });
 
   it("deleting the text closes the suggestions", async () => {
@@ -497,6 +491,15 @@ describe("TopBar Search Integration", () => {
     await user.click(screen.getByRole("link", { name: "One App home" }));
     expect(input).toHaveValue("");
     expect(screen.queryByRole("listbox", { name: "Search suggestions" })).not.toBeInTheDocument();
+  });
+
+  it("on the results page, the search bar shows the text the results are for", () => {
+    render(
+      <MemoryRouter initialEntries={["/search?q=legal"]}>
+        <TopBar collapsed={false} onToggleSidebar={vi.fn()} onToggleWaffle={vi.fn()} waffleOpen={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByPlaceholderText("Search apps")).toHaveValue("legal");
   });
 
   it("focuses search input when Cmd+K or Ctrl+K is pressed", async () => {

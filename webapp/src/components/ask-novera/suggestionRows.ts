@@ -17,13 +17,13 @@
 
 import type { AppResult } from "./appSearch";
 
-/** How many related screens the dropdown lists; "Show all results" has the rest. */
+/** How many related screens the dropdown lists; the results page has the rest. */
 export const SUGGESTED_SCREENS = 5;
 
 /** One row of the dropdown: an app or screen to open, or "Show all results". */
 export interface Suggestion {
   id: string;
-  /** What the row opens; null for "Show all results", which opens every result. */
+  /** What the row opens; null for "Show all results", which opens the results page. */
   entry: AppResult | null;
   kind: "best" | "screen" | "all";
 }

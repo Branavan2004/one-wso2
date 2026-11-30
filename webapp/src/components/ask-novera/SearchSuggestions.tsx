@@ -61,8 +61,8 @@ interface Props {
 /**
  * Search suggestions as you type: a dropdown under the top-bar search, over the
  * page, which stays where it is (no full-screen takeover). The Best Match app
- * first, then its related screens, then "Show all results", which opens every
- * result in the full-screen search (as Enter does when no row is highlighted).
+ * first, then its related screens, then "Show all results", which opens the
+ * results page (as Enter does when no row is highlighted).
  *
  * Focus never leaves the search field: rows are picked with the mouse (their
  * mousedown is cancelled so the field keeps focus) or with ↑/↓ and Enter in the
