@@ -101,6 +101,9 @@ let currentSurvey: Leadership360CurrentSurvey | null;
 // Every survey, as the survey list has them.
 let surveys: Leadership360Survey[];
 let mine: Leadership360MyFeedback;
+// A test's own lookup of the open survey or of your own Leadership 360° feedback (loading, or failed).
+let surveyLookup: object | undefined;
+let mineLookup: object | undefined;
 let requests: Par360ReviewRequest[];
 let participants: ParParticipant[];
 let participantsError: Error | null = null;
@@ -158,9 +161,9 @@ vi.mock("../api/useLeadTeams", () => ({
 const discardLeadershipMutate = vi.fn();
 vi.mock("../api/useLeadership360", () => ({
   useDiscardLeadership360Draft: () => ({ ...mutation(), mutate: discardLeadershipMutate }),
-  useCurrentLeadership360Survey: () => query(currentSurvey),
+  useCurrentLeadership360Survey: () => surveyLookup ?? query(currentSurvey),
   useLeadership360Surveys: () => query(surveys),
-  useMyLeadership360Feedback: () => query(mine),
+  useMyLeadership360Feedback: () => mineLookup ?? query(mine),
   useLeadership360Leaders: () => leaders,
 }));
 
@@ -226,6 +229,8 @@ beforeEach(() => {
   currentSurvey = survey;
   surveys = [{ ...survey.survey, surveyId: 2, status: "CLOSED" }, survey.survey];
   mine = noFeedback();
+  surveyLookup = undefined;
+  mineLookup = undefined;
   window.localStorage.clear();
   requests = [];
   offerMutate.mockReset();
@@ -641,5 +646,48 @@ describe("ParGiveFeedbackTab: the leadership team", () => {
     show();
     expect(screen.getByText(/Couldn't load the leadership team/)).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Search people" })).toBeDisabled();
+  });
+});
+
+describe("ParGiveFeedbackTab: the open survey and your own Leadership 360° feedback", () => {
+  const hannahAsked = { ...alexAsked, employeeEmail: "hannah@example.com", employeeName: "Hannah" };
+
+  it("waits for the survey, so a Leadership 360° request isn't shown as closed meanwhile", () => {
+    requests = [hannahAsked];
+    surveyLookup = { ...query(undefined), isLoading: true };
+    show();
+    expect(screen.getByRole("combobox", { name: "Search people" })).toBeDisabled();
+    expect(screen.queryByText("Hannah")).not.toBeInTheDocument();
+  });
+
+  it("says when the survey couldn't be loaded, with Retry, instead of showing its requests as closed", () => {
+    requests = [hannahAsked];
+    const refetch = vi.fn();
+    surveyLookup = { ...query(undefined), isError: true, error: new Error("HTTP 500"), refetch };
+    show();
+    expect(screen.getByText(/Couldn't load the Leadership 360° survey/)).toBeInTheDocument();
+    expect(screen.queryByText("Hannah")).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Search people" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("lists the requests as usual when no survey is open", () => {
+    requests = [{ ...alexAsked, employeeName: "Alex" }];
+    currentSurvey = null;
+    show();
+    expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument();
+    expect(screen.getByText("Alex")).toBeInTheDocument();
+  });
+
+  it("says when your own feedback couldn't be loaded, with Retry, instead of showing a saved draft as not started", () => {
+    requests = [hannahAsked];
+    const refetch = vi.fn();
+    mineLookup = { ...query(undefined), isError: true, error: new Error("HTTP 500"), refetch };
+    show();
+    expect(screen.getByText(/Couldn't load your Leadership 360° feedback/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Respond" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
   });
 });

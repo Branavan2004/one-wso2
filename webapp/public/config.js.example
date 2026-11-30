@@ -96,10 +96,6 @@ window.config = {
   // picker (scope: drive.readonly). The PAR backend's googleOAuthClientId
   // setting takes precedence; this is read only when that isn't set.
   // ONE_WSO2_PAR_GOOGLE_OAUTH_CLIENT_ID: "<your-google-oauth-client-id>",
-  // The PAR rating names that trigger the Top 5%/20% checkbox and the evidence
-  // requirement. Configurable because admins can rename the rating list.
-  // ONE_WSO2_PAR_TOP5P20P_ENABLED_RATING: "Successful",
-  // ONE_WSO2_PAR_EVIDENCE_ENABLED_RATING: "Needs Improvement",
 
   // Banking backend (the Me → Banking page and the Bank accounts card). Unlike
   // the PAR and Promotion backends, it does NOT take the
@@ -268,7 +264,7 @@ window.config = {
   // ONE_WSO2_PREVIEW_FEATURES: {
   //   infra: false, quickquote: false, nda: false, amplify: false,
   //   marketingCalendar: false, eventsLeadImport: false, swagStore: false,
-  //   procurement: false, leadership360: false
+  //   procurement: false
   // },
 
 };

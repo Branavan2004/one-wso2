@@ -18,7 +18,6 @@ import { useMemo } from "react";
 import { Alert, Box, Button, Skeleton, Stack, Typography } from "@wso2/oxygen-ui";
 import { FileDownIcon, FileTextIcon } from "@wso2/oxygen-ui-icons-react";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { useMeProfile } from "@features/my/api/useMeProfile";
 import { useActiveParCycle, useParRating } from "../api/useParData";
 import type { ParRating } from "../api/types";
@@ -47,7 +46,7 @@ export default function ParCycleLeadReview() {
   const leadership360 = useCycleLeadership360ForPdf(
     cycle?.parCycleId ?? 0,
     workEmail,
-    leadShared && cycle !== undefined && isPreviewEnabled("leadership360"),
+    leadShared && cycle !== undefined,
   );
 
   if (profile.isLoading || activeCycles.isLoading || rating.isLoading) {

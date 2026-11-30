@@ -113,19 +113,7 @@ export type PreviewFeature =
    * backend calls. Held back while the app is being built: attachments,
    * Marketing & Events and the rest of the team's screens are not in yet.
    */
-  | "procurement"
-  /**
-   * Leadership 360° feedback on members of the leadership group, in Give
-   * feedback, with the results in a leader's PAR and their lead's review. Held
-   * back until the PAR backend's `/leadership-360` endpoints are deployed.
-   */
-  | "leadership360"
-  /**
-   * PAR 2.0 in a PAR 2.0 cycle: Active cycle, Give feedback and History
-   * under Me → Performance, and the 360° evidence in the Lead View. Held back
-   * until the PAR backend's structured 360 endpoints are deployed.
-   */
-  | "par2";
+  | "procurement";
 
 /**
  * Whether a preview feature should be shown.

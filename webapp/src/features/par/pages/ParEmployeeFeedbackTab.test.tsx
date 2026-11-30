@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { ParCycle, ParRating } from "../api/types";
 
@@ -47,28 +47,13 @@ vi.mock("../components/ParRichTextField", () => ({ default: () => <div>Your comm
 
 const { default: ParEmployeeFeedbackTab } = await import("./ParEmployeeFeedbackTab");
 
-const originalConfig = window.config;
-const setPar2 = (on: boolean) => {
-  window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { par2: on } } as Window["config"];
-};
 beforeEach(() => {
   selfReview = { isLoading: false, isError: true, error: new Error("HTTP 500"), refetch: vi.fn() };
   selfReviewLookedUp = undefined;
 });
-afterEach(() => {
-  window.config = originalConfig;
-});
 
 describe("ParEmployeeFeedbackTab: the guided self-review", () => {
-  it("isn't looked up without par2, so today's cycles never depend on it", () => {
-    setPar2(false);
-    render(<ParEmployeeFeedbackTab />);
-    expect(selfReviewLookedUp).toBe(false);
-    expect(screen.queryByText(/Couldn't load your self-review/)).not.toBeInTheDocument();
-  });
-
-  it("is looked up with par2, and a failed lookup says so", () => {
-    setPar2(true);
+  it("is looked up, and a failed lookup says so", () => {
     render(<ParEmployeeFeedbackTab />);
     expect(selfReviewLookedUp).toBe(true);
     expect(screen.getByText(/Couldn't load your self-review/)).toBeInTheDocument();
