@@ -21,6 +21,7 @@ import GeneralInfo from "../components/GeneralInfo";
 import PersonalInfo from "../components/PersonalInfo";
 import EmergencyContacts from "../components/EmergencyContacts";
 import ConnectedServices from "../components/ConnectedServices";
+import GroupMemberships from "../components/GroupMemberships";
 import SectionHeader from "../../people-ops/components/SectionHeader";
 import { isPeopleBackendConfigured, useMeProfile, useMePersonalInfo } from "../api/useMeProfile";
 import CollapsibleSection from "../components/CollapsibleSection";
@@ -120,6 +121,9 @@ export default function MyProfilePage() {
           />
         )}
       </CollapsibleSection>
+
+      <SectionHeader>Groups and roles</SectionHeader>
+      <GroupMemberships />
 
       {/* Main dropped the dead scroll-anchor ids from these headers; the rail
           never targeted them. Only the label changes here. */}
