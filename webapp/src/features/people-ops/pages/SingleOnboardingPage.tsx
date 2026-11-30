@@ -92,14 +92,25 @@ function Wizard() {
   const { showSuccess } = useNotifications();
 
   // A returning employee is rehired under a work email they held before, so
-  // it's filled in for them — once, and only into an empty field.
+  // it's filled in for them: into an empty field, or over one filled in for
+  // an earlier NIC/passport. That one is taken back when the NIC/passport is
+  // corrected to someone else, or it would be the new hire's — a leaver's
+  // address counts as free. An email the admin typed is left alone.
   const [prefilledFor, setPrefilledFor] = useState<ReturningEmployee | null | undefined>(undefined);
+  const [prefilledEmail, setPrefilledEmail] = useState<string | null>(null);
   if (returning.isSuccess && returning.data !== prefilledFor) {
     setPrefilledFor(returning.data);
-    const former = returning.data?.formerWorkEmail;
-    if (former && !returning.data?.isCurrentEmployee && !job.workEmail.trim()) {
-      setJob((j) => ({ ...j, workEmail: former }));
-      setLookupEmail(former);
+    const former = returning.data?.isCurrentEmployee ? null : (returning.data?.formerWorkEmail ?? null);
+    const typed = job.workEmail.trim();
+    if (!typed || typed === prefilledEmail) {
+      const email = former ?? "";
+      if (email !== job.workEmail) {
+        setJob((j) => ({ ...j, workEmail: email }));
+        setLookupEmail(email);
+      }
+      setPrefilledEmail(former);
+    } else {
+      setPrefilledEmail(null);
     }
   }
 
@@ -177,14 +188,15 @@ function Wizard() {
   // Whether the NIC/passport lets them move on. Asked now if it hasn't
   // answered, or failed (the warning and its Try again say so): someone
   // employed now is refused here, not after the whole form. An answer that
-  // only arrives now and names a former employee holds the step too, so the
-  // notice and the work email it fills in are seen first.
+  // only arrives now and names a former employee, or takes back a work email
+  // filled in for an earlier one, holds the step too, so the notice and the
+  // work email are seen first.
   const identityClear = async (): Promise<boolean> => {
     if (returning.isSuccess) return !blocked;
     setChecking("NIC/passport");
     const answer = await returning.refetch({ cancelRefetch: false });
     setChecking(null);
-    return answer.isSuccess && !answer.data?.latestEmployment;
+    return answer.isSuccess && !answer.data?.latestEmployment && prefilledEmail === null;
   };
 
   const reset = () => {
@@ -196,6 +208,7 @@ function Wizard() {
     setTried([false, false]);
     setEpfCheck(null);
     setPrefilledFor(undefined);
+    setPrefilledEmail(null);
   };
 
   const submit = async () => {

@@ -262,6 +262,56 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     expect(screen.getByRole("textbox", { name: "Work email" })).toHaveValue("jane@example.com");
   });
 
+  // Left after the NIC/passport is corrected to someone else, it would be the
+  // new hire's address: a leaver's counts as free.
+  describe("a former work email filled in for an earlier NIC/passport", () => {
+    const former = (firstName: string, formerWorkEmail: string) => ({
+      latestEmployment: { employeeId: "LK100001", firstName, lastName: "Silva", employeeStatus: "Left" },
+      isCurrentEmployee: false,
+      formerWorkEmail,
+    });
+    const someoneNew = { latestEmployment: null, isCurrentEmployee: false, formerWorkEmail: null };
+    const email = () => screen.getByRole("textbox", { name: "Work email" });
+    const toJobStepAs = async (returning: unknown) => {
+      net.returning = returning;
+      show(<SingleOnboardingPage />);
+      await fillPersonal();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      return user;
+    };
+    // The lookup answers for whichever NIC/passport it's asked about.
+    const correctNicTo = async (user: ReturnType<typeof userEvent.setup>, returning: unknown) => {
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      net.returning = returning;
+      type(/NIC\/Passport/, "200012345678");
+      await user.click(screen.getByRole("button", { name: "Next" }));
+    };
+
+    it("is taken back when the NIC/passport is corrected to someone new", async () => {
+      const user = await toJobStepAs(former("Ann", "ann@example.com"));
+      expect(email()).toHaveValue("ann@example.com");
+      await correctNicTo(user, someoneNew);
+      expect(email()).toHaveValue("");
+      expect(screen.queryByText(/This work email belonged to/)).toBeNull();
+    });
+
+    it("gives way to the next former employee's", async () => {
+      const user = await toJobStepAs(former("Ann", "ann@example.com"));
+      await correctNicTo(user, former("Bea", "bea@example.com"));
+      expect(email()).toHaveValue("bea@example.com");
+    });
+
+    it("is left alone once the admin has changed it", async () => {
+      const user = await toJobStepAs(former("Ann", "ann@example.com"));
+      await user.clear(email());
+      await user.type(email(), "ann.silva@example.com");
+      await user.tab();
+      await correctNicTo(user, someoneNew);
+      expect(email()).toHaveValue("ann.silva@example.com");
+    });
+  });
+
   // Failed, it would read as a new joiner: no notice, no former email filled in.
   it("says when it couldn't check for a returning employee, and asks again", async () => {
     net.returningFails = true;
@@ -397,6 +447,32 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
       expect(screen.getByRole("textbox", { name: "Work email" })).toHaveValue("jane@example.com");
       expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
 
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(await screen.findByRole("button", { name: "Create employee" })).toBeInTheDocument();
+    });
+
+    // Corrected from a former employee's NIC/passport, the email filled in
+    // for them is taken back, and seen to be.
+    it("holds the step once when an answer that only arrives now takes back a work email", async () => {
+      net.returning = {
+        latestEmployment: { employeeId: "LK100001", firstName: "Ann", lastName: "Silva", employeeStatus: "Left" },
+        isCurrentEmployee: false,
+        formerWorkEmail: "ann@example.com",
+      };
+      show(<SingleOnboardingPage />);
+      await fillPersonal();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await fillJob(user);
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      net.returningPending = true;
+      answersWith({ latestEmployment: null, isCurrentEmployee: false, formerWorkEmail: null });
+      type(/NIC\/Passport/, "200012345678");
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() => expect(screen.getByRole("textbox", { name: "Work email" })).toHaveValue(""));
+      expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
       await user.click(screen.getByRole("button", { name: "Next" }));
       expect(await screen.findByRole("button", { name: "Create employee" })).toBeInTheDocument();
     });
