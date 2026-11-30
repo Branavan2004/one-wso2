@@ -22,6 +22,9 @@ import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-q
 import { authedPatch } from "@api/http";
 import { useAccessToken } from "@hooks/useAccessToken";
 import { peopleServiceUrls } from "@config/apiConfig";
+import { LEADERSHIP_GROUPS_KEY } from "./useLeadershipGroups";
+import { CAREER_FUNCTIONS_KEY, DESIGNATIONS_KEY } from "./useMasterDataLists";
+import { HIERARCHY_KEY } from "./useOrgHierarchy";
 
 export interface ResignationPayload {
   finalDayInOffice: string;
@@ -39,7 +42,24 @@ export const EMPLOYEE_RECORD_KEYS = [
   ["people-ops", "employee-search"],
 ] as const;
 
+// The Master Data lists with "current employees" counts, which a job change,
+// a resignation or a joiner can move, and which block a Retire or Deactivate.
+// Only lists already loaded are fetched again.
+export const ORG_COUNT_KEYS = [
+  CAREER_FUNCTIONS_KEY,
+  DESIGNATIONS_KEY,
+  LEADERSHIP_GROUPS_KEY,
+  ["people-ops", "org-chart"],
+  HIERARCHY_KEY,
+] as const;
+
+/** Fetches the counts again in the background: they aren't on the page being saved. */
+export function refetchOrgCounts(qc: QueryClient): void {
+  for (const queryKey of ORG_COUNT_KEYS) void qc.refetchQueries({ queryKey });
+}
+
 export async function refetchEmployeeRecord(qc: QueryClient): Promise<void> {
+  refetchOrgCounts(qc);
   await Promise.all(EMPLOYEE_RECORD_KEYS.map((queryKey) => qc.refetchQueries({ queryKey })));
 }
 

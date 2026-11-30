@@ -35,8 +35,8 @@ import { LEADERSHIP_GROUPS_KEY } from "./useLeadershipGroups";
 import type { CareerFunction, CareerFunctionPatch, Designation, DesignationPatch } from "../masterdata/careerFunctions";
 import type { AttributePatch, LeadershipAttribute } from "../masterdata/leadershipAttributes";
 
-const CAREER_FUNCTIONS_KEY = [...ORG_REFERENCE_KEY, "career-functions", "with-inactive"] as const;
-const DESIGNATIONS_KEY = [...ORG_REFERENCE_KEY, "designations", "with-inactive"] as const;
+export const CAREER_FUNCTIONS_KEY = [...ORG_REFERENCE_KEY, "career-functions", "with-inactive"] as const;
+export const DESIGNATIONS_KEY = [...ORG_REFERENCE_KEY, "designations", "with-inactive"] as const;
 // Shared with the General information editor, which reads the same list.
 const ATTRIBUTES_KEY = [...LEADERSHIP_GROUPS_KEY, "with-inactive"] as const;
 

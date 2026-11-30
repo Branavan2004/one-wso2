@@ -25,6 +25,7 @@ import { useAccessToken } from "@hooks/useAccessToken";
 import { peopleServiceUrls } from "@config/apiConfig";
 import { isPeopleBackendConfigured } from "@features/my/api/useMeProfile";
 import type { CreateEmployeePayload, ReturningEmployee } from "../onboarding/onboarding";
+import { refetchOrgCounts } from "./useRecordResignation";
 
 /** Asked as the job details open; the NIC/Passport is on the step before. */
 export function useReturningEmployee(nicOrPassport: string, enabled: boolean) {
@@ -50,7 +51,10 @@ export function useCreateEmployee() {
   const qc = useQueryClient();
   return useMutation<unknown, Error, CreateEmployeePayload>({
     mutationFn: async (payload) => authedPost(peopleServiceUrls.employees, await getAccessToken(), payload),
-    onSuccess: () => Promise.all(EMPLOYEE_LISTS.map((queryKey) => qc.refetchQueries({ queryKey }))),
+    onSuccess: () => {
+      refetchOrgCounts(qc);
+      return Promise.all(EMPLOYEE_LISTS.map((queryKey) => qc.refetchQueries({ queryKey })));
+    },
   });
 }
 
@@ -76,6 +80,9 @@ export function useBulkOnboard() {
       const result = await authedPostForm<Partial<BulkResult>>(peopleServiceUrls.employeesBulk, await getAccessToken(), form);
       return { created: result?.created ?? 0, skipped: result?.skipped ?? 0 };
     },
-    onSuccess: () => Promise.all(EMPLOYEE_LISTS.map((queryKey) => qc.refetchQueries({ queryKey }))),
+    onSuccess: () => {
+      refetchOrgCounts(qc);
+      return Promise.all(EMPLOYEE_LISTS.map((queryKey) => qc.refetchQueries({ queryKey })));
+    },
   });
 }
