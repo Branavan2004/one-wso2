@@ -188,7 +188,8 @@ window.config = {
   // a new tab. Sales Pitstop goes in the Sales Pitstop group. Each also gets an
   // Ask Novera search result found by its App Marketplace name. Customer
   // Success holds only these links, and is offered once one of its apps has an
-  // address. An app left out shows nothing.
+  // address. An app left out shows nothing. The key can be set here or in
+  // public/other-apps.js, which loads after this file and wins if it sets it.
   // ONE_WSO2_OTHER_APP_URLS: {
   //   // People Ops
   //   "people-app": "<url>", "hr-site": "<url>",
