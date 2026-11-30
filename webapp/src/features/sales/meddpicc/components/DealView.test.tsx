@@ -288,7 +288,7 @@ describe("DealView", { timeout: 20000 }, () => {
   it("shows the server's own message for any other refusal", async () => {
     const user = userEvent.setup();
     vi.spyOn(mockMeddpiccClient, "rejectProposal").mockRejectedValueOnce(
-      new HttpError("/reject", 403, JSON.stringify({ message: "Only the Opportunity owner can reject a suggestion." })),
+      new HttpError("/reject", 403, JSON.stringify({ message: "Only the Opportunity owner or a Sales admin can reject a suggestion." })),
     );
     renderPanel("006MOCK0000BRWT");
     await screen.findByRole("heading", { name: "Brightwater – API Manager first sale" });
@@ -298,7 +298,7 @@ describe("DealView", { timeout: 20000 }, () => {
     await user.click(within(dialog).getByRole("radio", { name: "Other" }));
     await user.click(within(dialog).getByRole("button", { name: "Reject" }));
 
-    expect(await within(dialog).findByText("Only the Opportunity owner can reject a suggestion.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Only the Opportunity owner or a Sales admin can reject a suggestion.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
   });
 

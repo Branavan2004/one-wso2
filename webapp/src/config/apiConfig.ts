@@ -2735,6 +2735,9 @@ export const echoServiceUrls = {
   deals: `${echoBackendUrl}/deals`,
   deal: (opportunityId: string): string =>
     `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}`,
+  // What happened on the deal through Echo, newest first.
+  dealHistory: (opportunityId: string): string =>
+    `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}/history`,
   approve: (opportunityId: string): string =>
     `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}/approve`,
   rejectProposal: (opportunityId: string, fieldKey: string): string =>

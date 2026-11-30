@@ -76,6 +76,7 @@ import { KINDS } from "../util/timelineKinds";
 import { threadActivity, type ActivityThread } from "../util/activityThreads";
 import StagePath from "./StagePath";
 import DealChat, { type ChatEntry } from "./DealChat";
+import DealHistory from "./DealHistory";
 import { meetingPath, type DealTab } from "../../util/salesPaths";
 import {
   EMPTY_DRAFT,
@@ -314,7 +315,7 @@ export default function DealView({
     .find((entry) => entry.problem !== null);
 
   const approveHint = readOnly
-    ? "Only the Opportunity owner can approve."
+    ? "Only the Opportunity owner or a Sales admin can approve."
     : unmatched.length > 0
       ? `Pick the matching contact for ${unmatched.map((f) => f.label.toLowerCase()).join(", ")}, or mark it not known.`
       : contactProblem
@@ -504,7 +505,7 @@ export default function DealView({
         </Stack>
       </Box>
 
-      {/* ---- Tabs: the MEDDPICC work, and the deal's activity ---------------- */}
+      {/* ---- Tabs: the MEDDPICC work, the deal's activity, Echo's history, Ask AI ---- */}
       <Tabs
         value={tab}
         onChange={(_, next: DealTab) => onTabChange?.(next)}
@@ -530,6 +531,8 @@ export default function DealView({
           }
         />
         <Tab value="activity" label={`Activity (${activity.length})`} />
+        {/* What Echo did on the deal and what people did with it. */}
+        <Tab value="history" label="History" />
         <Tab
           value="ask"
           label={
@@ -546,8 +549,8 @@ export default function DealView({
           <Stack spacing={1.5} sx={{ minWidth: 0 }}>
             {readOnly && (
               <Alert severity="info">
-                You can view this opportunity. Only its Opportunity owner can approve, include calls or
-                move its stage.
+                You can view this opportunity. Only its Opportunity owner or a Sales admin can approve, include
+                calls or move its stage.
               </Alert>
             )}
 
@@ -828,6 +831,8 @@ export default function DealView({
             </Box>
           )}
         </Stack>
+      ) : tab === "history" ? (
+        <DealHistory opportunityId={deal.opportunityId} />
       ) : (
         <DealChat opportunityId={deal.opportunityId} entries={chat} onChange={setChat} />
       )}

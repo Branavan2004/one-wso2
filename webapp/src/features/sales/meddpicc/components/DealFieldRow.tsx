@@ -432,7 +432,7 @@ export default function DealFieldRow({
             )}
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
               {explain}
-              {/* Owners only, as Edit and Approve all are. */}
+              {/* The owner or a Sales admin, as for Edit and Approve all. */}
               {onReject && !readOnly && (
                 <Button
                   size="small"
