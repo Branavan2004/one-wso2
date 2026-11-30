@@ -57,6 +57,9 @@ Before opening a PR: `npx tsc -b && npm test && npm run lint`.
 
 Runtime config is read from `window.config`, set by `public/config.js`.
 [`public/config.js.example`](public/config.js.example) is the full, commented list of keys.
+`ONE_WSO2_OTHER_APP_URLS` can instead be set in [`public/other-apps.js`](public/other-apps.js),
+which loads after `config.js` and is replaced per environment at deploy time; the committed copy
+sets nothing.
 
 ### App-wide keys
 
@@ -128,6 +131,7 @@ mirrored in `tsconfig.app.json`):
 webapp/
 ├── public/
 │   ├── config.js.example    → runtime config template (copy to config.js)
+│   ├── other-apps.js        → other apps' addresses, replaced per environment
 │   └── favicon-mark-*.svg   → Choreo Labs mark, light and dark
 ├── src/
 │   ├── main.tsx             → React root
