@@ -27,6 +27,11 @@
 //     netsuite: "https://netsuite.example/",
 //   };
 //
+// Set only ONE_WSO2_OTHER_APP_URLS. Never replace window.config with a new
+// object (for example `window.config = { ONE_WSO2_OTHER_APP_URLS: … }`): that
+// drops every key config.js set, and the app fails on sign-in with nothing
+// pointing here.
+//
 // index.html loads it after config.js, so a value set here wins over one in
 // config.js. The keys are the app ids in src/constants/otherApps.ts; see
 // ONE_WSO2_OTHER_APP_URLS in config.js.example.
