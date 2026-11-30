@@ -227,6 +227,8 @@ declare global {
       ONE_WSO2_AUTH_WELL_KNOWN_URL?: string;
       // Backend that serves the customer-search endpoint used by the NDA page.
       ONE_WSO2_LEGAL_BACKEND_URL?: string;
+      // Novera, WSO2's digital assistant (the agent orchestrator's /chat).
+      ONE_WSO2_NOVERA_URL?: string;
       // Features built but not yet released — see @config/previewFeatures.
       // Absent or false hides the feature, so a deployment that says nothing
       // shows nothing. Typed loosely here and narrowed by `PreviewFeature` at

@@ -16,12 +16,15 @@
 
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   type FormEvent,
   type JSX,
 } from "react";
+// @mui/material is already a direct dependency (see WaffleOverlay).
+import ClickAwayListener from "@mui/material/ClickAwayListener";
 import {
   alpha,
   Box,
@@ -36,7 +39,7 @@ import {
 import { MenuIcon, SearchIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 import AppsGridIcon from "./AppsGridIcon";
 import BrandLockup, { BRAND_CLEAR_SPACE } from "./BrandLockup";
-import { Link as RouterLink, useLocation } from "react-router";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router";
 import { landingPath } from "@config/landingConfig";
 import PinnedTabs from "@features/pinned/components/PinnedTabs";
 import PinThisPageButton from "@features/pinned/components/PinThisPageButton";
@@ -45,6 +48,9 @@ import { usePinnedEntries } from "@features/pinned/usePinned";
 import { useUserInfo } from "@api/useUserInfo";
 import { capabilitiesFromPrivileges } from "@constants/appMenu";
 import AskNoveraPalette from "@components/ask-novera/AskNoveraPalette";
+import SearchSuggestions from "@components/ask-novera/SearchSuggestions";
+import { suggestionDomId, suggestionsFor, type Suggestion } from "@components/ask-novera/suggestionRows";
+import { useSearchResults } from "@components/ask-novera/useSearchResults";
 import ThemeSelect from "./ThemeSelect";
 import UserProfileMenu from "./UserProfileMenu";
 
@@ -96,20 +102,64 @@ export default function TopBar({
     [userInfo.data?.privileges],
   );
   const theme = useTheme();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [resultsOpen, setResultsOpen] = useState(false);
-  // A finished search does not linger: every navigation (opening a result, the
-  // One WSO2 logo, Back) empties the search bar and closes the results. Keyed on
-  // location.key, which changes on every navigation, even to the same page (the
-  // logo clicked while already home). Set during render, not in an effect, as
-  // React recommends for state derived from a prop or context change.
   const location = useLocation();
+  // On the results page the search bar shows the text it lists results for.
+  const queryFor = (loc: { pathname: string; search: string }) =>
+    loc.pathname === "/search" ? (new URLSearchParams(loc.search).get("q") ?? "") : "";
+  const [searchQuery, setSearchQuery] = useState(() => queryFor(location));
+  // The full-screen search, for phones only: there the search field is hidden
+  // and there is no room for a dropdown under it.
+  const [resultsOpen, setResultsOpen] = useState(false);
+  // Suggestions as you type: a dropdown under the search field, over the page,
+  // which stays where it is. activeIndex is the row ↑/↓ has highlighted (-1: none).
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const suggestionsId = useId();
+  const navigate = useNavigate();
+  // A finished search does not linger: every navigation (opening a result, the
+  // One WSO2 logo, Back) closes the suggestions and empties the search bar,
+  // except on the results page, whose search bar shows the text it lists results
+  // for. Keyed on location.key, which changes on every navigation, even to the
+  // same page (the logo clicked while already home). Set during render, not in an
+  // effect, as React recommends for state derived from a prop or context change.
   const [searchLocationKey, setSearchLocationKey] = useState(location.key);
   if (searchLocationKey !== location.key) {
     setSearchLocationKey(location.key);
-    setSearchQuery("");
+    setSearchQuery(queryFor(location));
     setResultsOpen(false);
+    setSuggestOpen(false);
+    setActiveIndex(-1);
   }
+
+  // The dropdown's rows: the Best Match app, its first related screens, then
+  // "Show all results" (the same search the results page runs).
+  const results = useSearchResults(searchQuery, userCaps);
+  const suggestions = useMemo<Suggestion[]>(
+    () => (results.trimmed ? suggestionsFor(results.primaryApp, results.subApps) : []),
+    [results.trimmed, results.primaryApp, results.subApps],
+  );
+  const showSuggestions = suggestOpen && suggestions.length > 0;
+
+  const closeSuggestions = (): void => {
+    setSuggestOpen(false);
+    setActiveIndex(-1);
+  };
+  // The results page, as Enter does with no row highlighted.
+  const showAllResults = (): void => {
+    const q = searchQuery.trim();
+    if (!q) return;
+    closeSuggestions();
+    navigate(`/search?q=${encodeURIComponent(q)}`);
+  };
+  const pickSuggestion = (s: Suggestion): void => {
+    if (!s.entry) {
+      showAllResults();
+      return;
+    }
+    closeSuggestions();
+    if (s.entry.isExternal) window.open(s.entry.href, "_blank", "noopener,noreferrer");
+    else navigate(s.entry.href);
+  };
   const [isFocused, setIsFocused] = useState(false);
   const [pillEl, setPillEl] = useState<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -134,14 +184,18 @@ export default function TopBar({
     return () => window.removeEventListener("keydown", handler);
   }, [theme.breakpoints.values.sm]);
 
+  // Enter: open the row ↑/↓ highlighted, or else the results page.
   const handleSearchSubmit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
-    setResultsOpen(true);
+    const highlighted = showSuggestions ? suggestions[activeIndex] : undefined;
+    if (highlighted) pickSuggestion(highlighted);
+    else showAllResults();
   };
 
   const handleClear = (): void => {
     setSearchQuery("");
     setResultsOpen(false);
+    closeSuggestions();
     inputRef.current?.focus();
   };
 
@@ -214,6 +268,8 @@ export default function TopBar({
           startAdornment. The TopBar search pill needs a 40px height, form-level submit
           handling, custom focus-ring glowing around the entire pill, and dynamic right-side
           swapping between the shortcut badge (⌘K) and clear button. */}
+          <ClickAwayListener onClickAway={closeSuggestions}>
+          <Box sx={{ display: "contents" }}>
           <Box
             ref={setPillEl}
             component="form"
@@ -257,20 +313,46 @@ export default function TopBar({
               onChange={(e) => {
                 const value = e.target.value;
                 setSearchQuery(value);
-                // Results as you type: the first character opens the results panel
-                // with the text so far; typing carries on in its search field.
-                if (value.trim()) setResultsOpen(true);
+                // Suggestions as you type, in the dropdown; typing stays here.
+                setSuggestOpen(Boolean(value.trim()));
+                setActiveIndex(-1);
               }}
-              onFocus={() => setIsFocused(true)}
+              onFocus={() => {
+                setIsFocused(true);
+                if (searchQuery.trim()) setSuggestOpen(true);
+              }}
               onBlur={() => setIsFocused(false)}
+              // A click back into the field (already focused) reopens the suggestions.
+              onClick={() => {
+                if (searchQuery.trim()) setSuggestOpen(true);
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  if (!suggestions.length) return;
+                  e.preventDefault();
+                  setSuggestOpen(true);
+                  const step = e.key === "ArrowDown" ? 1 : -1;
+                  setActiveIndex((i) =>
+                    // Nothing highlighted yet: ↓ picks the first row, ↑ the last one.
+                    i < 0 ? (step > 0 ? 0 : suggestions.length - 1) : (i + step + suggestions.length) % suggestions.length,
+                  );
+                } else if (e.key === "Escape") {
+                  // Clears and closes the suggestions; focus stays in the field, so typing can carry on.
                   setSearchQuery("");
                   setResultsOpen(false);
-                  inputRef.current?.blur();
+                  closeSuggestions();
                 }
               }}
-              inputProps={{ "aria-label": "Ask Novera" }}
+              inputProps={{
+                "aria-label": "Search apps",
+                role: "combobox",
+                "aria-autocomplete": "list",
+                "aria-expanded": showSuggestions,
+                "aria-controls": showSuggestions ? suggestionsId : undefined,
+                "aria-activedescendant":
+                  showSuggestions && activeIndex >= 0 ? suggestionDomId(suggestionsId, activeIndex) : undefined,
+              }}
               sx={{
                 flex: 1,
                 fontSize: 13.5,
@@ -308,6 +390,18 @@ export default function TopBar({
               </Box>
             )}
           </Box>
+          <SearchSuggestions
+            anchorEl={pillEl}
+            open={showSuggestions}
+            query={searchQuery}
+            suggestions={suggestions}
+            activeIndex={activeIndex}
+            listId={suggestionsId}
+            onHover={setActiveIndex}
+            onPick={pickSuggestion}
+          />
+          </Box>
+          </ClickAwayListener>
 
       {/* Takes the flexible middle slot, collapsing to a plain spacer when
           nothing is pinned. */}
@@ -341,7 +435,7 @@ export default function TopBar({
         <UserProfileMenu />
       </Header.Actions>
 
-      {/* Full-Screen Search Canvas Overlay */}
+      {/* Full-screen search, for phones (the search field above is hidden there) */}
       {resultsOpen && (
         <AskNoveraPalette
           anchorEl={pillEl}

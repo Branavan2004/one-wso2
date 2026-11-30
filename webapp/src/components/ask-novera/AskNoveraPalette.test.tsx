@@ -26,7 +26,7 @@ vi.hoisted(() => {
     ONE_WSO2_PREVIEW_FEATURES: { amplify: true, nda: true, swagStore: true, procurement: true, quickquote: true },
   } as Window["config"];
 });
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
@@ -303,43 +303,98 @@ describe("TopBar Search Integration", () => {
     expect(screen.getByPlaceholderText("Search apps")).toBeInTheDocument();
   });
 
-  it("opens the results with the Best Match app as you type in the TopBar search bar", async () => {
-    renderTopBar();
-    const user = userEvent.setup();
-    const input = screen.getByPlaceholderText("Search apps");
-    await user.type(input, "l");
-    await user.type(screen.getByPlaceholderText(/Search apps by name/), "eave");
-    expect(screen.getByRole("dialog", { name: "Ask Novera app search" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Me" })).toBeInTheDocument();
-  });
+  // Suggestions as you type: a dropdown under the search field, over the page.
+  const suggestionsList = () => screen.getByRole("listbox", { name: "Search suggestions" });
 
-  it("opens the results as you type, and clearing them returns to the page with an empty search bar", async () => {
+  it("shows suggestions in a dropdown as you type; the page is not covered", async () => {
     renderTopBar();
-    const user = userEvent.setup();
-    const input = screen.getByPlaceholderText("Search apps");
-    await user.type(input, "l");
-    // Results open on the first character; typing carries on in the panel's field.
-    const panelInput = screen.getByPlaceholderText(/Search apps by name/);
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(panelInput).toHaveValue("l");
-    await user.type(panelInput, "egal");
-    expect(panelInput).toHaveValue("legal");
-    expect(input).toHaveValue("legal");
-    // The panel's clear button: the panel closes and the top bar is empty.
-    await user.click(screen.getByRole("button", { name: "Clear query" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(input).toHaveValue("");
-  });
-
-  it("keeps typing after the first letter opens the results (focus lands in the panel's field)", async () => {
-    renderTopBar({ strict: true });
     const user = userEvent.setup();
     await user.click(screen.getByPlaceholderText("Search apps"));
-    // One continuous burst of keys, as a person types: none may be lost.
+    await user.keyboard("leave");
+    expect(within(suggestionsList()).getByText("Best Match")).toBeInTheDocument();
+    expect(within(suggestionsList()).getByText("Me")).toBeInTheDocument();
+    expect(within(suggestionsList()).getByText("Related results")).toBeInTheDocument();
+    // No full-screen search: the page behind stays as it is.
+    expect(screen.queryByRole("dialog", { name: "Ask Novera app search" })).not.toBeInTheDocument();
+  });
+
+  it("a Best Match outside any app shows its own icon and no App tag", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    // Settings & Preferences belongs to no Switch-app app.
+    await user.keyboard("preferences");
+    const best = within(suggestionsList()).getAllByRole("option")[0];
+    expect(best).toHaveTextContent("Settings & Preferences");
+    expect(within(best).queryByText("App")).not.toBeInTheDocument();
+  });
+
+  it("with nothing matched, says so and still offers Show all results", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.keyboard("zzqx");
+    expect(within(suggestionsList()).getByText(/No apps found matching “zzqx”/)).toBeInTheDocument();
+    const options = within(suggestionsList()).getAllByRole("option");
+    expect(options).toHaveLength(1);
+    expect(options[0]).toHaveTextContent("Show all results for “zzqx”");
+  });
+
+  it("an empty field opens nothing, on focus, with the arrow keys or with Enter", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    const input = screen.getByPlaceholderText("Search apps");
+    await user.click(input);
+    await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
+    expect(screen.queryByRole("listbox", { name: "Search suggestions" })).not.toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("dialog", { name: "Ask Novera app search" })).not.toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("the field is the app search's combobox, named Search apps", () => {
+    renderTopBar();
+    expect(screen.getByRole("combobox", { name: "Search apps" })).toBe(screen.getByPlaceholderText("Search apps"));
+  });
+
+  it("the listbox holds only list items; its section headings are not options", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.keyboard("leave");
+    const list = suggestionsList();
+    for (const child of Array.from(list.children)) expect(child.tagName).toBe("LI");
+    for (const heading of ["Best Match", "Related results"]) {
+      expect(within(list).getByText(heading)).toHaveAttribute("role", "presentation");
+    }
+    expect(within(list).queryByRole("option", { name: /Best Match|Related results/ })).not.toBeInTheDocument();
+  });
+
+  it("the dropdown follows the search field's width when the window resizes", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.keyboard("leave");
+    const popper = suggestionsList().closest<HTMLElement>("[role='tooltip']")!;
+    // jsdom has no layout: a 0-wide field gets the minimum width.
+    await waitFor(() => expect(popper.style.width).toBe("440px"));
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 620, 36));
+    try {
+      window.dispatchEvent(new Event("resize"));
+      await waitFor(() => expect(popper.style.width).toBe("620px"));
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  it("keeps typing in the top-bar search field (StrictMode)", async () => {
+    renderTopBar({ strict: true });
+    const user = userEvent.setup();
+    const input = screen.getByPlaceholderText("Search apps");
+    await user.click(input);
     await user.keyboard("legal");
-    const panelInput = screen.getByPlaceholderText(/Search apps by name/);
-    expect(panelInput).toHaveFocus();
-    expect(panelInput).toHaveValue("legal");
+    expect(input).toHaveValue("legal");
+    expect(input).toHaveFocus();
   });
 
   it('labels an app Best Match as "App"', async () => {
@@ -347,8 +402,84 @@ describe("TopBar Search Integration", () => {
     const user = userEvent.setup();
     await user.click(screen.getByPlaceholderText("Search apps"));
     await user.keyboard("legal");
-    const card = screen.getByRole("button", { name: "Open Legal" });
-    expect(within(card).getByText("App")).toBeInTheDocument();
+    const best = within(suggestionsList()).getAllByRole("option")[0];
+    expect(within(best).getByText("Legal")).toBeInTheDocument();
+    expect(within(best).getByText("App")).toBeInTheDocument();
+  });
+
+  it("Enter with nothing highlighted opens the results page", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.keyboard("leave{Enter}");
+    expect(mockNavigate).toHaveBeenCalledWith("/search?q=leave");
+  });
+
+  it("↓ and Enter open the highlighted suggestion", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.keyboard("leave{ArrowDown}");
+    expect(within(suggestionsList()).getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    expect(mockNavigate).toHaveBeenCalledWith("/me");
+  });
+
+  it("↑ with nothing highlighted picks the last row (Show all results)", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.keyboard("leave{ArrowUp}");
+    const options = within(suggestionsList()).getAllByRole("option");
+    expect(options.at(-1)).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    expect(mockNavigate).toHaveBeenCalledWith("/search?q=leave");
+  });
+
+  it("clicking a related screen opens it, and Show all results opens the results page", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.keyboard("leave");
+    await user.click(within(suggestionsList()).getAllByRole("option")[1]);
+    expect(mockNavigate).toHaveBeenCalledWith("/me/leave");
+
+    mockNavigate.mockClear();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.click(within(suggestionsList()).getByRole("option", { name: /Show all results for “leave”/ }));
+    expect(mockNavigate).toHaveBeenCalledWith("/search?q=leave");
+  });
+
+  it("deleting the text closes the suggestions", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    await user.click(screen.getByPlaceholderText("Search apps"));
+    await user.keyboard("x");
+    await user.keyboard("{Backspace}");
+    expect(screen.queryByRole("listbox", { name: "Search suggestions" })).not.toBeInTheDocument();
+  });
+
+  it("Escape closes the suggestions and empties the search bar", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    const input = screen.getByPlaceholderText("Search apps");
+    await user.click(input);
+    await user.keyboard("legal{Escape}");
+    expect(screen.queryByRole("listbox", { name: "Search suggestions" })).not.toBeInTheDocument();
+    expect(input).toHaveValue("");
+    // Focus stays in the field, so typing can carry on.
+    expect(input).toHaveFocus();
+  });
+
+  it("clears the search input when the clear button is clicked", async () => {
+    renderTopBar();
+    const user = userEvent.setup();
+    const input = screen.getByPlaceholderText("Search apps");
+    await user.click(input);
+    await user.keyboard("expenses");
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(input).toHaveValue("");
+    expect(screen.queryByRole("listbox", { name: "Search suggestions" })).not.toBeInTheDocument();
   });
 
   it("clicking the One WSO2 logo after a search empties the search bar", async () => {
@@ -357,34 +488,18 @@ describe("TopBar Search Integration", () => {
     const input = screen.getByPlaceholderText("Search apps");
     await user.click(input);
     await user.keyboard("legal");
-    await user.keyboard("{Escape}");
-    expect(input).toHaveValue("legal");
     await user.click(screen.getByRole("link", { name: "One App home" }));
     expect(input).toHaveValue("");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("listbox", { name: "Search suggestions" })).not.toBeInTheDocument();
   });
 
-  it("deleting the text in the panel also returns to the page", async () => {
-    renderTopBar();
-    const user = userEvent.setup();
-    await user.type(screen.getByPlaceholderText("Search apps"), "x");
-    await user.type(screen.getByPlaceholderText(/Search apps by name/), "{Backspace}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Search apps")).toHaveValue("");
-  });
-
-  it("clears search input when clear button is clicked", async () => {
-    renderTopBar();
-    const user = userEvent.setup();
-    const input = screen.getByPlaceholderText("Search apps");
-    await user.type(input, "e");
-    await user.type(screen.getByPlaceholderText(/Search apps by name/), "xpenses");
-    // Esc closes the results; the top bar keeps the text, and its own clear button empties it.
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(input).toHaveValue("expenses");
-    await user.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(input).toHaveValue("");
+  it("on the results page, the search bar shows the text the results are for", () => {
+    render(
+      <MemoryRouter initialEntries={["/search?q=legal"]}>
+        <TopBar collapsed={false} onToggleSidebar={vi.fn()} onToggleWaffle={vi.fn()} waffleOpen={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByPlaceholderText("Search apps")).toHaveValue("legal");
   });
 
   it("focuses search input when Cmd+K or Ctrl+K is pressed", async () => {

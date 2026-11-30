@@ -42,6 +42,14 @@ window.config = {
   // The LinkedIn company page, the privacy notice link and the allowed post-link origins are not set here:
   // amplify-api sends them in GET /me (Choreo configs WSO2ORGANIZATIONURN, PRIVACYNOTICEURL, CAMPAIGNLINKORIGINS).
 
+  // Novera, WSO2's assistant: the agent orchestrator (POST /chat, GET /health),
+  // called from the browser with the user's token. Shown only while `novera` is
+  // on in ONE_WSO2_PREVIEW_FEATURES below; the orchestrator must allow this
+  // origin (CORS) and accept the One WSO2 access token. If the host sends a
+  // Content-Security-Policy, add this URL's origin to its connect-src too:
+  // index.html sets none, so the browser would otherwise block the calls.
+  // ONE_WSO2_NOVERA_URL: "<your-agent-orchestrator-url>",
+
   // Subscriptions backend (PickMe Commute + LaaS opt-in/opt-out). The two
   // admin group names come from this backend's own /subscriptions/meta-info,
   // so there is no separate config key for them.
@@ -264,7 +272,7 @@ window.config = {
   // ONE_WSO2_PREVIEW_FEATURES: {
   //   infra: false, quickquote: false, nda: false, amplify: false,
   //   marketingCalendar: false, eventsLeadImport: false, swagStore: false,
-  //   procurement: false
+  //   procurement: false, novera: false
   // },
 
 };

@@ -215,37 +215,50 @@ export interface AppMatch {
   app: AppResult;
   /** All of its screens, the ones the text matched first (panel 2, "Related results"). */
   screens: AppResult[];
+  /** Its screens the text matched, best first (the results page lists these). */
+  matched: AppResult[];
+  /** The app's score: the best scoreEntry() of its name, screens and catalog entries. */
+  score: number;
+}
+
+/** Every app the text matches, and the catalog entries that belong to no app. */
+export interface AppRanking {
+  /** Matching Switch-app apps, best first; ties keep the Switch app order. */
+  apps: AppMatch[];
+  /** Catalog entries under no app (e.g. Settings & Preferences), best first. */
+  others: DirectoryEntry[];
+  /** The best score among `others` (0 when none). */
+  othersScore: number;
 }
 
 /**
- * The best-matching Switch-app app for `query` and its screens, or null when no
- * app matched, or when a catalog entry that belongs to no app (e.g. "Settings &
- * Preferences" at /settings) matches better than any app: the caller then falls
- * back to the upstream catalog search, which puts that entry first. Uses
- * scoreEntry() as it is.
+ * Every Switch-app app `query` matches, best first, with their screens; plus the
+ * catalog entries that belong to no app. The search's dropdown and results page
+ * both read this. Uses scoreEntry() as it is.
  */
-export function searchApps(query: string, userCaps?: Set<Capability>): AppMatch | null {
+export function rankApps(query: string, userCaps?: Set<Capability>): AppRanking {
   const normalized = query.trim().toLowerCase();
-  if (!normalized) return null;
+  if (!normalized) return { apps: [], others: [], othersScore: 0 };
   const ws = words(normalized);
   const caps = userCaps ?? new Set<Capability>(["employee"]);
 
   // Catalog entries scored once, credited to the app they belong to. Entries
-  // under no app keep their best score apart (see the fallback below).
+  // under no app are kept apart (see the fallback in searchApps).
   const catalogScore = new Map<string, number>();
-  let outsideAppsScore = 0;
+  const others: { entry: DirectoryEntry; score: number }[] = [];
   for (const entry of DIRECTORY_CATALOG) {
     if (!entry.hasWebApp || !isDirectoryEntryPermitted(entry, userCaps)) continue;
     const score = scoreEntry(entry, normalized, ws);
+    if (score <= 0) continue;
     const app = appOf(entry.href);
     if (!app) {
-      outsideAppsScore = Math.max(outsideAppsScore, score);
+      others.push({ entry, score });
       continue;
     }
     if (score > (catalogScore.get(app.key) ?? 0)) catalogScore.set(app.key, score);
   }
 
-  let best: { app: PerspectiveDef; target: Target; screens: AppResult[]; scored: Map<string, number>; score: number } | null = null;
+  const apps: AppMatch[] = [];
   for (const app of PERSPECTIVES) {
     if (!app.access) continue;
     const target = appTarget(app);
@@ -261,15 +274,35 @@ export function searchApps(query: string, userCaps?: Set<Capability>): AppMatch 
       score = Math.max(score, sScore);
     }
     score = Math.max(score, catalogScore.get(app.key) ?? 0);
+    if (score <= 0) continue;
 
-    // Strictly greater: a tie keeps the earlier app, i.e. the Switch app order.
-    if (score > 0 && (!best || score > best.score)) best = { app, target, screens, scored, score };
+    // Every screen, the ones the text matched first (best first), then the rest in menu order.
+    const byMatch = (a: AppResult, b: AppResult) => (scored.get(b.id) ?? 0) - (scored.get(a.id) ?? 0);
+    const sorted = [...screens].sort(byMatch);
+    apps.push({
+      app: appResult(app, target, screens),
+      screens: sorted,
+      matched: sorted.filter((s) => scored.has(s.id)),
+      score,
+    });
   }
-  // No app matched, or an entry outside every app matched better: fall back.
-  if (!best || outsideAppsScore > best.score) return null;
+  // Best first; Array.sort is stable, so a tie keeps the Switch app order.
+  apps.sort((a, b) => b.score - a.score);
+  others.sort((a, b) => b.score - a.score);
+  return { apps, others: others.map((o) => o.entry), othersScore: others[0]?.score ?? 0 };
+}
 
-  // Panel 2: every screen, the ones the text matched first (best first), then the rest in menu order.
-  const { scored } = best;
-  const screens = [...best.screens].sort((a, b) => (scored.get(b.id) ?? 0) - (scored.get(a.id) ?? 0));
-  return { app: appResult(best.app, best.target, best.screens), screens };
+/**
+ * The best-matching Switch-app app for `query` and its screens, or null when no
+ * app matched, or when a catalog entry that belongs to no app (e.g. "Settings &
+ * Preferences" at /settings) matches better than any app: the caller then falls
+ * back to the upstream catalog search, which puts that entry first. Uses
+ * scoreEntry() as it is.
+ */
+export function searchApps(query: string, userCaps?: Set<Capability>): AppMatch | null {
+  const { apps, othersScore } = rankApps(query, userCaps);
+  const best = apps[0];
+  // No app matched, or an entry outside every app matched better: fall back.
+  if (!best || othersScore > best.score) return null;
+  return best;
 }
