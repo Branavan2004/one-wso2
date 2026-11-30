@@ -53,7 +53,7 @@ const job: JobDraft = {
   teamId: 50,
   careerFunctionId: 80,
   designationId: 90,
-  managerEmail: "lead@wso2.com",
+  managerEmail: "lead@example.com",
 };
 
 describe("personal details", () => {
@@ -171,16 +171,18 @@ describe("who this is", () => {
   });
 
   it("names a returning employee's former work email", () => {
-    expect(
-      identityNotice({ latestEmployment: former, isCurrentEmployee: false, formerWorkEmail: "jane@wso2.com" }, "", null)?.message,
-    ).toBe("Returning employee: Jane Perera (LK100001). To rehire them, use a work email they held before — jane@wso2.com.");
+    const identity = { latestEmployment: former, isCurrentEmployee: false, formerWorkEmail: "jane@example.com" };
+    expect(identityNotice(identity, "", null)?.message).toBe(
+      "Returning employee: Jane Perera (LK100001). " +
+        "To rehire them, use a work email they held before — jane@example.com.",
+    );
   });
 
   it("says when a new person's work email is taken", () => {
     const records = [{ id: 1, employeeId: "LK100009", startDate: "2020-01-01", employeeStatus: "Active", firstName: "Sam", lastName: "Silva" }];
-    expect(identityNotice(null, "sam@wso2.com", records)).toEqual({
+    expect(identityNotice(null, "sam@example.com", records)).toEqual({
       severity: "warning",
-      message: "sam@wso2.com is already in use by Sam Silva (LK100009).",
+      message: "sam@example.com is already in use by Sam Silva (LK100009).",
     });
   });
 
@@ -193,7 +195,7 @@ describe("the request", () => {
   it("sends what was filled in, trimmed, and nothing for the rest", () => {
     const body = toCreatePayload(
       { ...person, personalEmail: " Jane@Mail.com " },
-      { ...job, additionalManagerEmails: ["lead@wso2.com", "B@wso2.com", "b@wso2.com"], employeeId: "FT1" },
+      { ...job, additionalManagerEmails: ["lead@example.com", "B@example.com", "b@example.com"], employeeId: "FT1" },
       nameOf,
     );
     expect(body).toMatchObject({
@@ -205,7 +207,7 @@ describe("the request", () => {
       employeeId: undefined,
       continuousServiceRecord: undefined,
       // The lead isn't their own additional lead, and nobody is listed twice.
-      additionalManagerEmails: ["b@wso2.com"],
+      additionalManagerEmails: ["b@example.com"],
     });
     expect(body.personalInfo).toMatchObject({ personalEmail: "jane@mail.com", fullName: "Jane Perera", emergencyContacts: [] });
   });

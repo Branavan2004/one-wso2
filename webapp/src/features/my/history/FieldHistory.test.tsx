@@ -28,7 +28,7 @@ const event = (overrides: Partial<HistoryEvent> = {}): HistoryEvent => ({
   currentValue: "Runtime",
   occurredOn: "2022-04-01 10:15:00",
   isSystem: false,
-  actionBy: "admin@wso2.com",
+  actionBy: "admin@example.com",
   ...overrides,
 });
 
@@ -53,7 +53,7 @@ describe("FieldHistory", () => {
     expect(screen.getByText("Team · 2 changes")).toBeInTheDocument();
     expect(screen.getByText("Platform")).toHaveStyle({ textDecoration: "line-through" });
     expect(screen.getByText("Gateway")).toBeInTheDocument();
-    expect(screen.getByText("1 Apr 2022 · by admin@wso2.com")).toBeInTheDocument();
+    expect(screen.getByText("1 Apr 2022 · by admin@example.com")).toBeInTheDocument();
   });
 
   it("shows a dash for a value that was cleared", async () => {
@@ -72,7 +72,7 @@ describe("FieldHistory", () => {
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Designation history" }));
-    expect(screen.getByText("Job role · 1 Apr 2022 · by admin@wso2.com")).toBeInTheDocument();
+    expect(screen.getByText("Job role · 1 Apr 2022 · by admin@example.com")).toBeInTheDocument();
   });
 
   it("opens the full history on request", async () => {

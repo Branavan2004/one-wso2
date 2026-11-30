@@ -37,7 +37,7 @@ const employee = (overrides: Partial<Employee> = {}): Employee =>
     employeeId: "LK0123",
     firstName: "Jane",
     lastName: "Doe",
-    workEmail: "jane@wso2.com",
+    workEmail: "jane@example.com",
     employeeThumbnail: null,
     designation: "Senior Software Engineer",
     businessUnit: "Engineering",
@@ -51,7 +51,7 @@ const userInfo: UserInfo = {
   employeeId: "LK0123",
   firstName: "Jane",
   lastName: "Doe",
-  workEmail: "jane@wso2.com",
+  workEmail: "jane@example.com",
   employeeThumbnail: null,
   designation: "Senior Software Engineer",
   privileges: [],
@@ -64,7 +64,7 @@ describe("ProfileHero", () => {
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("ID: LK0123")).toBeInTheDocument();
     expect(screen.getByText("Senior Software Engineer")).toBeInTheDocument();
-    expect(screen.getByText("jane@wso2.com")).toBeInTheDocument();
+    expect(screen.getByText("jane@example.com")).toBeInTheDocument();
     expect(screen.getByText("Engineering")).toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe("ProfileHero", () => {
 
     expect(screen.getByText("ID: LK0123")).toBeInTheDocument();
     expect(screen.getByText("Senior Software Engineer")).toBeInTheDocument();
-    expect(screen.getByText("jane@wso2.com")).toBeInTheDocument();
+    expect(screen.getByText("jane@example.com")).toBeInTheDocument();
   });
 
   it("greys out the QR code for someone with no house, and says why", async () => {

@@ -32,9 +32,9 @@ vi.mock("@hooks/useAsgardeoSub", async (importOriginal) => ({
 const { default: GeneralInfo } = await import("./GeneralInfo");
 
 const directory = [
-  { employeeId: "LK0001", firstName: "John", lastName: "Smith", workEmail: "john@wso2.com" },
-  { employeeId: "LK0002", firstName: "Asha", lastName: "Perera", workEmail: "asha@wso2.com" },
-  { employeeId: "LK0003", firstName: "Ravi", lastName: "Silva", workEmail: "ravi@wso2.com" },
+  { employeeId: "LK0001", firstName: "John", lastName: "Smith", workEmail: "john@example.com" },
+  { employeeId: "LK0002", firstName: "Asha", lastName: "Perera", workEmail: "asha@example.com" },
+  { employeeId: "LK0003", firstName: "Ravi", lastName: "Silva", workEmail: "ravi@example.com" },
 ];
 
 const employee = (overrides: Partial<Employee> = {}): Employee =>
@@ -42,7 +42,7 @@ const employee = (overrides: Partial<Employee> = {}): Employee =>
     employeeId: "LK0123",
     firstName: "Jane",
     lastName: "Doe",
-    workEmail: "jane@wso2.com",
+    workEmail: "jane@example.com",
     epf: "123",
     designation: "Senior Software Engineer",
     externalDesignation: null,
@@ -63,7 +63,7 @@ const employee = (overrides: Partial<Employee> = {}): Employee =>
     probationEndDate: null,
     agreementEndDate: null,
     finalDayOfEmployment: null,
-    managerEmail: "john@wso2.com",
+    managerEmail: "john@example.com",
     additionalManagerEmails: null,
     subordinateCount: 0,
     ...overrides,
@@ -184,14 +184,14 @@ describe("GeneralInfo", () => {
   });
 
   it("names the lead rather than showing their email", () => {
-    renderInfo(employee({ managerEmail: "john@wso2.com" }));
+    renderInfo(employee({ managerEmail: "john@example.com" }));
 
     expect(screen.getByText("John Smith")).toBeInTheDocument();
-    expect(screen.queryByText("john@wso2.com")).not.toBeInTheDocument();
+    expect(screen.queryByText("john@example.com")).not.toBeInTheDocument();
   });
 
   it("names each additional lead", () => {
-    renderInfo(employee({ additionalManagerEmails: "asha@wso2.com, ravi@wso2.com" }));
+    renderInfo(employee({ additionalManagerEmails: "asha@example.com, ravi@example.com" }));
 
     expect(screen.getByText("Asha Perera")).toBeInTheDocument();
     expect(screen.getByText("Ravi Silva")).toBeInTheDocument();
@@ -200,9 +200,9 @@ describe("GeneralInfo", () => {
   // The directory holds only current staff, so a lead who has since left
   // cannot be named — their address is still more than nothing.
   it("shows a lead who has left by their email", () => {
-    renderInfo(employee({ managerEmail: "gone@wso2.com" }));
+    renderInfo(employee({ managerEmail: "gone@example.com" }));
 
-    expect(screen.getByText("gone@wso2.com")).toBeInTheDocument();
+    expect(screen.getByText("gone@example.com")).toBeInTheDocument();
   });
 
   it("colours the status chip the way the header does", () => {

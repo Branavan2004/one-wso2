@@ -93,7 +93,7 @@ vi.mock("../api/useOrgChartEntities", () => ({
   useEmployeesBasicInfo: () =>
     network.leadsFail
       ? { data: undefined, isError: true }
-      : { data: [{ workEmail: "lead@wso2.com" }, { workEmail: "other@wso2.com" }] },
+      : { data: [{ workEmail: "lead@example.com" }, { workEmail: "other@example.com" }] },
 }));
 vi.mock("../api/useScheduledChanges", () => ({
   useScheduledChanges: () => ({ data: [{ changes: { job_role: "QA" } }] }),
@@ -113,7 +113,7 @@ const record = (overrides: Partial<Employee> = {}): Employee =>
     employeeId: "LK100003",
     firstName: "Jane",
     lastName: "Perera",
-    workEmail: "jane@wso2.com",
+    workEmail: "jane@example.com",
     epf: "EPF-1",
     employmentTypeId: 1,
     employmentType: "Permanent",
@@ -145,7 +145,7 @@ const record = (overrides: Partial<Employee> = {}): Employee =>
     secondaryJobTitle: null,
     jobRole: "Backend",
     externalDesignation: null,
-    managerEmail: "lead@wso2.com",
+    managerEmail: "lead@example.com",
     additionalManagerEmails: null,
     employeeStatus: "Active",
     subordinateCount: 0,
@@ -203,8 +203,8 @@ const earlier = (overrides: Partial<ServiceRecord> = {}): ServiceRecord => ({
   designation: "Engineer",
   company: "WSO2 - Sri Lanka",
   workLocation: "Sri Lanka",
-  managerEmail: "old-lead@wso2.com",
-  additionalManagerEmails: "a@wso2.com,b@wso2.com",
+  managerEmail: "old-lead@example.com",
+  additionalManagerEmails: "a@example.com,b@example.com",
   businessUnit: "Engineering",
   team: "Platform",
   subTeam: null,
@@ -473,8 +473,8 @@ describe("EditableGeneralInfo", () => {
         ["Company", "WSO2 - Sri Lanka"],
         ["Work location", "Sri Lanka"],
         ["Start date", "2 Jan 2018"],
-        ["Lead", "old-lead@wso2.com"],
-        ["Additional leads", "a@wso2.com, b@wso2.com"],
+        ["Lead", "old-lead@example.com"],
+        ["Additional leads", "a@example.com, b@example.com"],
         ["Business unit", "Engineering"],
         ["Team", "Platform"],
       ]);
@@ -509,7 +509,7 @@ describe("EditableGeneralInfo", () => {
       // A new address isn't looked up until it's left, and an incomplete one never.
       const email = screen.getByRole("textbox", { name: "Work email" });
       await user.clear(email);
-      await user.type(email, "jane.p@wso2.com");
+      await user.type(email, "jane.p@example.com");
       expect(screen.queryByText(NO_EARLIER)).toBeNull();
       await user.tab();
       expect(screen.getByText(NO_EARLIER)).toBeInTheDocument();

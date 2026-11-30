@@ -36,12 +36,12 @@ const change = (overrides: Partial<ScheduledChange> = {}): ScheduledChange => ({
   employeeId: 1,
   employeeIdentifier: "LK100003",
   effectiveDate: "2026-12-01",
-  changes: { team_id: 12, manager_email: "lead@wso2.com" },
+  changes: { team_id: 12, manager_email: "lead@example.com" },
   expected: {},
   status: "PENDING",
   appliedOn: null,
   failureReason: null,
-  createdBy: "admin@wso2.com",
+  createdBy: "admin@example.com",
   createdOn: "2026-11-20T10:00:00",
   ...overrides,
 });
@@ -67,7 +67,7 @@ describe("PendingChangesBanner", () => {
   it("says what will change, on which day, and who scheduled it", () => {
     show(false);
     expect(screen.getByText("Team, Lead changes on 1 Dec 2026")).toBeInTheDocument();
-    expect(screen.getByText("Scheduled by admin@wso2.com")).toBeInTheDocument();
+    expect(screen.getByText("Scheduled by admin@example.com")).toBeInTheDocument();
   });
 
   // Not left looking like nothing is scheduled.

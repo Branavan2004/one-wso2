@@ -90,7 +90,7 @@ const { NotificationsProvider } = await import("@context/notifications/Notificat
 const { default: TeamMemberPage } = await import("./TeamMemberPage");
 
 const directory = [
-  { employeeId: "LK100001", firstName: "John", lastName: "Smith", workEmail: "john@wso2.com" },
+  { employeeId: "LK100001", firstName: "John", lastName: "Smith", workEmail: "john@example.com" },
 ];
 
 const member = (overrides: Partial<Employee> = {}): Employee =>
@@ -98,7 +98,7 @@ const member = (overrides: Partial<Employee> = {}): Employee =>
     employeeId: "LK100003",
     firstName: "Jane",
     lastName: "Perera",
-    workEmail: "jane@wso2.com",
+    workEmail: "jane@example.com",
     epf: "4521",
     designation: "Senior Engineer",
     externalDesignation: null,
@@ -123,7 +123,7 @@ const member = (overrides: Partial<Employee> = {}): Employee =>
     resignationReason: null,
     finalDayInOffice: null,
     finalDayOfEmployment: null,
-    managerEmail: "john@wso2.com",
+    managerEmail: "john@example.com",
     managerName: "John Smith",
     additionalManagerEmails: null,
     subordinateCount: 0,
@@ -339,7 +339,7 @@ describe("TeamMemberPage history", () => {
               employmentType: "Permanent",
               startDate: "2021-03-07",
               endDate: null,
-              workEmail: "jane@wso2.com",
+              workEmail: "jane@example.com",
               continuousServiceRecord: null,
               promotions: [],
             },
@@ -462,7 +462,7 @@ describe("TeamMemberPage scheduled changes", () => {
               status: "PENDING",
               appliedOn: null,
               failureReason: null,
-              createdBy: "admin@wso2.com",
+              createdBy: "admin@example.com",
               createdOn: "2026-11-20T10:00:00",
             },
           ]

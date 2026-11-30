@@ -32,7 +32,7 @@ const period = (overrides: Partial<EmploymentPeriod> = {}): EmploymentPeriod => 
   employmentType: "Permanent",
   startDate: "2020-01-06",
   endDate: null,
-  workEmail: "jane@wso2.com",
+  workEmail: "jane@example.com",
   continuousServiceRecord: null,
   promotions: [],
   ...overrides,

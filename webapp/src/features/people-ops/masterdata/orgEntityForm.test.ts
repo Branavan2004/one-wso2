@@ -260,9 +260,9 @@ describe("filterOrgEntities", () => {
 // The People App lets every column of these tables sort from its header.
 describe("sortOrgEntities", () => {
   const rows = [
-    entity({ id: 1, name: "beta", headEmail: "zed@wso2.com", activeEmployeeCount: 3, isActive: true }),
+    entity({ id: 1, name: "beta", headEmail: "zed@example.com", activeEmployeeCount: 3, isActive: true }),
     entity({ id: 2, name: "Alpha", headEmail: "", activeEmployeeCount: 12, isActive: false }),
-    entity({ id: 3, name: "gamma", headEmail: "amy@wso2.com", activeEmployeeCount: 0, isActive: true }),
+    entity({ id: 3, name: "gamma", headEmail: "amy@example.com", activeEmployeeCount: 0, isActive: true }),
   ];
   const ids = (list: OrgChartEntity[]) => list.map((e) => e.id);
 
@@ -278,7 +278,7 @@ describe("sortOrgEntities", () => {
   // The column shows the head's name, so that's what it sorts by; nobody
   // heading it sorts last either way.
   it("sorts by the head's name, with no head last", () => {
-    const headName = (email: string) => (email === "zed@wso2.com" ? "Aaron Zed" : "Zoe Amy");
+    const headName = (email: string) => (email === "zed@example.com" ? "Aaron Zed" : "Zoe Amy");
     expect(ids(sortOrgEntities(rows, { key: "head", direction: "asc" }, headName))).toEqual([1, 3, 2]);
     expect(ids(sortOrgEntities(rows, { key: "head", direction: "desc" }, headName))).toEqual([3, 1, 2]);
   });

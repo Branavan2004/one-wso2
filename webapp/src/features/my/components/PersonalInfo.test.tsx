@@ -405,7 +405,7 @@ describe("PersonalInfo", () => {
   // people-app's limits, field by field: the longest value accepted, and the
   // message for one character more.
   describe.each([
-    { field: "Personal email", max: 254, fill: (n: number) => `${"a".repeat(n - 9)}@wso2.com` },
+    { field: "Personal email", max: 254, fill: (n: number) => `${"a".repeat(n - "@example.com".length)}@example.com` },
     { field: "Address line 1", max: 255, fill: (n: number) => "a".repeat(n) },
     { field: "Address line 2", max: 255, fill: (n: number) => "a".repeat(n) },
     { field: "City", max: 100, fill: (n: number) => "a".repeat(n) },

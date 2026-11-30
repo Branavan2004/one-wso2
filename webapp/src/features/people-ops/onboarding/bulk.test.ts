@@ -47,7 +47,9 @@ describe("a chosen file", () => {
   // spaces-only line isn't a row; a line of only commas is, though it's then
   // skipped as empty \u2014 so it doesn't count, but the rows after it move down one.
   it("counts its rows and names each, by the row number the backend uses", () => {
-    const csv = "\uFEFFfirstName,lastName,workEmail\nJane,Perera,jane@wso2.com\n\n,,\n   \nSam,,sam@wso2.com\nAli,Khan,ali@wso2.com\n\n";
+    const csv =
+      "\uFEFFfirstName,lastName,workEmail\nJane,Perera,jane@example.com\n\n,,\n   \n" +
+      "Sam,,sam@example.com\nAli,Khan,ali@example.com\n\n";
     expect(summarizeCsv(csv)).toEqual({ rowCount: 3, names: { 2: "Jane Perera", 4: "Sam", 5: "Ali Khan" } });
   });
 

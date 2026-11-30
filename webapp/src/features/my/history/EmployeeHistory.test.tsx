@@ -40,7 +40,7 @@ const period = (overrides: Partial<EmploymentPeriod> = {}): EmploymentPeriod => 
   employmentType: "Permanent",
   startDate: "2020-01-06",
   endDate: null,
-  workEmail: "jane@wso2.com",
+  workEmail: "jane@example.com",
   continuousServiceRecord: null,
   promotions: [],
   ...overrides,
@@ -199,10 +199,10 @@ describe("EmployeeHistory", () => {
   });
 
   it("says who made a change when the backend names them", () => {
-    loaded({ periods: [period()], events: [event({ actionBy: "hr@wso2.com" })] });
+    loaded({ periods: [period()], events: [event({ actionBy: "hr@example.com" })] });
     render(<EmployeeHistory employeeId="LK0123" />);
 
-    expect(screen.getByText("by hr@wso2.com")).toBeInTheDocument();
+    expect(screen.getByText("by hr@example.com")).toBeInTheDocument();
   });
 
   it("explains when promotions could not be fetched, without hiding the rest", () => {

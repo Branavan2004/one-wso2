@@ -21,7 +21,7 @@ vi.mock("../api/useOrgChartEntities", () => ({
   useEmployeesBasicInfo: () => ({
     data: [
       {
-        workEmail: "ada@wso2.com",
+        workEmail: "ada@example.com",
         firstName: "Ada",
         lastName: "Lovelace",
         employeeThumbnail: "https://photos.example/ada.jpg",
@@ -37,14 +37,14 @@ const { default: PersonCell } = await import("./PersonCell");
 
 describe("PersonCell", () => {
   it("names the person behind an email", () => {
-    render(<PersonCell email="ada@wso2.com" />);
+    render(<PersonCell email="ada@example.com" />);
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
   });
 
   // The photo host refuses a request that carries a Referer, and the avatar
   // then quietly falls back to initials.
   it("asks for the photo without a referrer, which the photo host requires", () => {
-    const { container } = render(<PersonCell email="ada@wso2.com" />);
+    const { container } = render(<PersonCell email="ada@example.com" />);
     expect(container.querySelector("img")).toHaveAttribute("referrerpolicy", "no-referrer");
   });
 });

@@ -106,7 +106,7 @@ const person = (id: string, first: string): Partial<Employee> => ({
   employeeId: id,
   firstName: first,
   lastName: "Perera",
-  workEmail: `${first.toLowerCase()}@wso2.com`,
+  workEmail: `${first.toLowerCase()}@example.com`,
   employeeThumbnail: null,
   team: "Platform",
   designation: "Engineer",

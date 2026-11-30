@@ -36,7 +36,7 @@ vi.mock("../api/useOrgChartEntities", () => ({
     roster.enabledSeen.push(enabled);
     return {
       data: roster.fetching ? undefined : [
-        { workEmail: "ada@wso2.com", firstName: "Ada", lastName: "Lovelace", employeeThumbnail: roster.thumbnail },
+        { workEmail: "ada@example.com", firstName: "Ada", lastName: "Lovelace", employeeThumbnail: roster.thumbnail },
       ],
       // A disabled query: pending, because it never resolves; not loading,
       // because it never fetches.
@@ -70,7 +70,7 @@ describe("when the staff list fails to load", () => {
 describe("photos", () => {
   it("asks for the chosen person's photo without a referrer", () => {
     roster.thumbnail = "https://photos.example/ada.jpg";
-    const { container } = show({ value: "ada@wso2.com" });
+    const { container } = show({ value: "ada@example.com" });
     expect(container.querySelector("img")).toHaveAttribute("referrerpolicy", "no-referrer");
   });
 

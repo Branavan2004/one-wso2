@@ -52,7 +52,7 @@ vi.mock("@features/my/api/useOrgReference", () => ({
         { id: 1, label: "Permanent" },
         { id: 4, label: "Internship" },
       ],
-      managers: [{ email: "lead@wso2.com" }],
+      managers: [{ email: "lead@example.com" }],
       isLoading: false,
       isError: lists.isError,
     };
@@ -157,7 +157,7 @@ describe("ReportFilterDialog org filters", () => {
   it("offers the managers from the shared list", async () => {
     show();
     await userEvent.setup().click(screen.getByRole("combobox", { name: "Manager email" }));
-    expect(await screen.findByRole("option", { name: "lead@wso2.com" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "lead@example.com" })).toBeInTheDocument();
   });
 });
 

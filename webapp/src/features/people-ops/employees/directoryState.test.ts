@@ -64,7 +64,7 @@ describe("the All Employees list in the address", () => {
       companyId: 1,
       officeId: 9,
       employmentTypeIds: [1, 4],
-      managerEmail: "lead@wso2.com",
+      managerEmail: "lead@example.com",
       gender: "Female",
       employeeStatuses: [EmployeeStatus.Active, EmployeeStatus.Left],
       excludeFutureStartDate: false,

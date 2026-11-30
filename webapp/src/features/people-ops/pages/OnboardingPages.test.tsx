@@ -80,7 +80,7 @@ vi.mock("../api/useEditorLists", async (importOriginal) => ({
   useEpfCheck: () => net.epfTaken,
 }));
 vi.mock("../api/useOrgChartEntities", () => ({
-  useEmployeesBasicInfo: () => ({ data: [{ workEmail: "lead@wso2.com" }] }),
+  useEmployeesBasicInfo: () => ({ data: [{ workEmail: "lead@example.com" }] }),
 }));
 vi.mock("../api/useOnboarding", () => ({
   useReturningEmployee: (_nic: string, enabled: boolean) =>
@@ -134,7 +134,7 @@ async function fillJob(user: ReturnType<typeof userEvent.setup>) {
   await pick("Career function", "Software");
   await pick("Designation", "Software Engineer (JB 7)");
   await user.click(screen.getByRole("combobox", { name: "Lead" }));
-  await user.click(screen.getByRole("option", { name: "lead@wso2.com" }));
+  await user.click(screen.getByRole("option", { name: "lead@example.com" }));
 }
 
 beforeEach(() => {
@@ -218,7 +218,7 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
       businessUnitId: 40,
       teamId: 50,
       designationId: 90,
-      managerEmail: "lead@wso2.com",
+      managerEmail: "lead@example.com",
       personalInfo: { nicOrPassport: "199012345678", fullName: "Jane Perera", gender: "Female" },
     });
     expect(await screen.findByText("Employee created successfully!")).toBeInTheDocument();
@@ -248,13 +248,13 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     net.returning = {
       latestEmployment: { employeeId: "LK100001", firstName: "Jane", lastName: "Perera", employeeStatus: "Left" },
       isCurrentEmployee: false,
-      formerWorkEmail: "jane@wso2.com",
+      formerWorkEmail: "jane@example.com",
     };
     show(<SingleOnboardingPage />);
     await fillPersonal();
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText(/Returning employee: Jane Perera \(LK100001\)/)).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Work email" })).toHaveValue("jane@wso2.com");
+    expect(screen.getByRole("textbox", { name: "Work email" })).toHaveValue("jane@example.com");
   });
 
   // Failed, it would read as a new joiner: no notice, no former email filled in.
@@ -280,7 +280,7 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     await fillJob(user);
     const email = screen.getByRole("textbox", { name: "Work email" });
-    await user.type(email, "jane@wso2.com");
+    await user.type(email, "jane@example.com");
     await user.tab();
     await user.click(screen.getByRole("checkbox", { name: /Relocation/ }));
 
@@ -288,7 +288,7 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     await user.tab();
     expect(screen.queryByRole("checkbox", { name: /Relocation/ })).toBeNull();
     // The same email back offers it again, unticked: nothing is linked unseen.
-    await user.type(email, "jane@wso2.com");
+    await user.type(email, "jane@example.com");
     await user.tab();
     expect(screen.getByRole("checkbox", { name: /Relocation/ })).not.toBeChecked();
 
@@ -305,7 +305,7 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     net.returning = {
       latestEmployment: { employeeId: "LK100001", firstName: "Jane", lastName: "Perera", employeeStatus: "Active" },
       isCurrentEmployee: true,
-      formerWorkEmail: "jane@wso2.com",
+      formerWorkEmail: "jane@example.com",
     };
     show(<SingleOnboardingPage />);
     await fillPersonal();

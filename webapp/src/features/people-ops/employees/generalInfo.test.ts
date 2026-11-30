@@ -42,7 +42,7 @@ import {
 const record = (overrides: Partial<Employee> = {}): Employee =>
   ({
     employeeId: "LK100003",
-    workEmail: "jane@wso2.com",
+    workEmail: "jane@example.com",
     epf: "EPF-1",
     employmentTypeId: 1,
     employmentType: "Permanent",
@@ -73,8 +73,8 @@ const record = (overrides: Partial<Employee> = {}): Employee =>
     secondaryJobTitle: null,
     jobRole: "Backend",
     externalDesignation: null,
-    managerEmail: "lead@wso2.com",
-    additionalManagerEmails: "a@wso2.com, b@wso2.com",
+    managerEmail: "lead@example.com",
+    additionalManagerEmails: "a@example.com, b@example.com",
     employeeStatus: "Active",
     finalDayInOffice: null,
     finalDayOfEmployment: null,
@@ -93,7 +93,7 @@ describe("starting an edit", () => {
     const d = draftFromEmployee(record({ officeId: null, unitId: null }));
     expect(d.officeId).toBe(NONE);
     expect(d.unitId).toBe(NONE);
-    expect(d.additionalManagerEmails).toEqual(["a@wso2.com", "b@wso2.com"]);
+    expect(d.additionalManagerEmails).toEqual(["a@example.com", "b@example.com"]);
   });
 });
 
@@ -232,7 +232,7 @@ describe("what gets sent", () => {
   const before = draftFromEmployee(record());
 
   it("sends only what changed, text trimmed and the work email lower-cased", () => {
-    expect(generalChanges(before, { ...before, jobRole: " Frontend ", workEmail: "Jane@WSO2.com" })).toEqual({
+    expect(generalChanges(before, { ...before, jobRole: " Frontend ", workEmail: "Jane@Example.com" })).toEqual({
       jobRole: "Frontend",
     });
   });
@@ -251,9 +251,9 @@ describe("what gets sent", () => {
   });
 
   it("doesn't count leads or attributes put in another order", () => {
-    expect(
-      generalChanges(before, { ...before, additionalManagerEmails: ["B@wso2.com", "a@wso2.com"], leadershipGroupIds: [1] }),
-    ).toEqual({});
+    const leads = ["B@example.com", "a@example.com"];
+    const reordered = { ...before, additionalManagerEmails: leads, leadershipGroupIds: [1] };
+    expect(generalChanges(before, reordered)).toEqual({});
   });
 
   it("removes a relocation link with the clear value", () => {
