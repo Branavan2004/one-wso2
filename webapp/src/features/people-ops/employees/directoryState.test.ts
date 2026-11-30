@@ -22,6 +22,8 @@ import {
   withoutFilter,
   directorySearchPayload,
   readDirectoryState,
+  recallSearch,
+  rememberSearch,
   writeDirectoryParams,
   type DirectoryState,
 } from "./directoryState";
@@ -72,8 +74,8 @@ describe("the All Employees list in the address", () => {
     sort: { field: "startDate", order: "DESC" },
   };
 
-  it("comes back exactly as it went in", () => {
-    expect(readDirectoryState(writeDirectoryParams(changed))).toEqual(changed);
+  it("comes back exactly as it went in, all but the search", () => {
+    expect(readDirectoryState(writeDirectoryParams(changed))).toEqual({ ...changed, search: "" });
   });
 
   it("keeps a cleared status list apart from the default one", () => {
@@ -97,15 +99,25 @@ describe("the All Employees list in the address", () => {
     expect(state.filters.employeeStatuses).toEqual(DEFAULT_DIRECTORY_STATE.filters.employeeStatuses);
   });
 
-  // Sent, the backend would refuse it and the whole list would fail to load.
-  it("drops a search the search box wouldn't send", () => {
-    const q = (term: string) => read(`q=${encodeURIComponent(term)}`);
-    expect(q("<jane>").search).toBe("");
-    expect(q("a".repeat(101)).search).toBe("");
-    expect("searchString" in directorySearchPayload(q("<jane>"))).toBe(false);
-    // Everything the box allows still comes through.
-    expect(q("o'neil+1@wso2.com").search).toBe("o'neil+1@wso2.com");
-    expect(q("a".repeat(100)).search).toBe("a".repeat(100));
+  // A search can hold a NIC, phone or personal email, which an address carries
+  // into browser history, shared links and server logs.
+  it("never writes the search into the address, nor reads one from it", () => {
+    const searched = { ...DEFAULT_DIRECTORY_STATE, search: "199012345678" };
+    expect(writeDirectoryParams(searched).has("q")).toBe(false);
+    expect(writeDirectoryParams(searched).toString()).not.toContain("199012345678");
+    const old = read("q=199012345678");
+    expect(old.search).toBe("");
+    expect("searchString" in directorySearchPayload(old)).toBe(false);
+  });
+});
+
+describe("the search, kept for the tab", () => {
+  it("is found again once remembered, and starts empty", () => {
+    rememberSearch("");
+    expect(recallSearch()).toBe("");
+    rememberSearch("perera");
+    expect(recallSearch()).toBe("perera");
+    rememberSearch("");
   });
 });
 

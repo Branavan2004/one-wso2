@@ -17,18 +17,19 @@
 // The All Employees list's state — search, filters, sort and page — and its
 // place in the address.
 //
-// It lives in the address rather than in component state (decision
-// 2026-11-23) so that Back from an employee's record returns to exactly the
-// list someone left, and a filtered list can be shared as a link. The People
-// App kept filters in Redux instead, which survived in-app navigation but not
-// a reload, and reset the page every visit.
+// Filters, sort and page live in the address rather than in component state,
+// so that Back from an employee's record returns to exactly the list someone
+// left, and a filtered list can be shared as a link. The search doesn't: it
+// can hold a NIC, phone number or personal email, which an address carries
+// into browser history, shared links and server logs. It's kept in memory
+// for as long as the tab is open (see rememberSearch), so Back still restores it.
 //
 // Only what differs from the defaults is written, so the plain list has a
 // plain address, and anything a stale or hand-edited link gets wrong is
 // dropped rather than sent: a bad id, page size or sort field would otherwise
 // become a request the backend refuses.
 
-import { isSortableField, validateSearchInput, type SortableField } from "@features/my/my-team/util/teamSearch";
+import { isSortableField, type SortableField } from "@features/my/my-team/util/teamSearch";
 import { EmployeeStatus, type EmployeeSearchPayload, type Filters } from "../api/peopleOpsTypes";
 
 export const DIRECTORY_PAGE_SIZES = [10, 25, 50] as const;
@@ -66,6 +67,22 @@ export const DEFAULT_DIRECTORY_STATE: DirectoryState = {
   pageSize: 10,
   sort: { field: "employeeId", order: "ASC" },
 };
+
+// The search last committed on the list, kept for as long as the tab is open:
+// leaving for a record and coming Back finds it again, and a reload starts
+// clean. A module variable rather than sessionStorage, which would also hold
+// it after the tab is reloaded.
+let lastSearch = "";
+
+/** The search the list last committed, or "" in a fresh tab. */
+export function recallSearch(): string {
+  return lastSearch;
+}
+
+/** Keeps the list's search for when it's opened again in this tab. */
+export function rememberSearch(search: string): void {
+  lastSearch = search;
+}
 
 // Single-id filters and the address key each is written under.
 const ID_PARAMS = [
@@ -128,13 +145,9 @@ export function readDirectoryState(params: URLSearchParams): DirectoryState {
   const sortField = params.get("sort");
   const dir = params.get("dir");
 
-  // A term the search box wouldn't send — a disallowed character, or too
-  // long — is dropped too: sent, the backend refuses it and the whole list
-  // fails to load. Only a hand-edited link can hold one.
-  const search = params.get("q") ?? "";
-
+  // The search never comes from the address: an old link's `q` is ignored.
   return {
-    search: validateSearchInput(search) === null ? search : "",
+    search: "",
     filters,
     page: page ? page - 1 : 0,
     pageSize: (DIRECTORY_PAGE_SIZES as readonly number[]).includes(size)
@@ -151,7 +164,6 @@ export function writeDirectoryParams(state: DirectoryState): URLSearchParams {
   const params = new URLSearchParams();
   const { filters } = state;
 
-  if (state.search) params.set("q", state.search);
   for (const [key, param] of ID_PARAMS) {
     const id = filters[key];
     if (typeof id === "number") params.set(param, String(id));

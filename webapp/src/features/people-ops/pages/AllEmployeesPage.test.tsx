@@ -18,6 +18,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Employee, EmployeeSearchPayload } from "../api/peopleOpsTypes";
+import { recallSearch, rememberSearch } from "../employees/directoryState";
 
 // People Ops admin, through the real capability mapping and gate.
 vi.mock("@api/useUserInfo", () => ({
@@ -119,6 +120,8 @@ beforeEach(() => {
   backend.payloads.length = 0;
   backend.rows = [person("LK100001", "Asha"), person("LK100002", "Ravi")];
   backend.total = 2;
+  // Kept for the tab's life, so each test starts from a fresh tab.
+  rememberSearch("");
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -176,8 +179,9 @@ describe("All Employees", () => {
     expect(screen.queryByText("record page")).toBeNull();
   });
 
-  it("reads a list from its address, so Back from a record returns to it", () => {
-    show("/people-ops/employees?q=perera&page=2&sort=startDate&dir=desc");
+  it("reads its page and sort from the address, and its search from this tab", () => {
+    rememberSearch("perera");
+    show("/people-ops/employees?page=2&sort=startDate&dir=desc");
     expect(lastPayload()).toMatchObject({
       searchString: "perera",
       pagination: { limit: 10, offset: 10 },
@@ -186,23 +190,52 @@ describe("All Employees", () => {
     expect(screen.getByLabelText("Search employees")).toHaveValue("perera");
   });
 
-  it("puts a search in the address once typing pauses", () => {
+  // A search can hold a NIC, phone or personal email, which an address carries
+  // into browser history, shared links and server logs.
+  it("searches once typing pauses, without putting the search in the address", () => {
+    vi.useFakeTimers();
+    show();
+    fireEvent.change(screen.getByLabelText("Search employees"), { target: { value: "199012345678" } });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(lastPayload().searchString).toBe("199012345678");
+    expect(where()).not.toContain("199012345678");
+    expect(where()).not.toContain("q=");
+  });
+
+  it("finds the search again on Back from a record", () => {
     vi.useFakeTimers();
     show();
     fireEvent.change(screen.getByLabelText("Search employees"), { target: { value: "asha" } });
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    expect(where()).toContain("q=asha");
+    fireEvent.click(screen.getByRole("link", { name: "Asha Perera" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByLabelText("Search employees")).toHaveValue("asha");
     expect(lastPayload().searchString).toBe("asha");
   });
 
-  // Only a hand-edited link holds one; the list opens as usual rather than failing.
-  it("opens the usual list from a link whose search the backend would refuse", () => {
-    show("/people-ops/employees?q=%3Cjane%3E");
+  // An old link from before the search left the address.
+  it("ignores a search left in an old link, and takes it out of the address", () => {
+    show("/people-ops/employees?q=199012345678&page=2");
     expect(screen.getByLabelText("Search employees")).toHaveValue("");
     expect(backend.payloads.some((p) => "searchString" in p)).toBe(false);
-    expect(screen.getByText("Asha Perera")).toBeInTheDocument();
+    expect(where()).not.toContain("q=");
+    expect(where()).toContain("page=2");
+  });
+
+  // The search waits for typing to pause; a sort clicked meanwhile stays.
+  it("keeps a sort made while the search was still waiting", () => {
+    vi.useFakeTimers();
+    show();
+    fireEvent.change(screen.getByLabelText("Search employees"), { target: { value: "asha" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start date" }));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(lastPayload()).toMatchObject({ searchString: "asha", sort: { sortField: "startDate", sortOrder: "ASC" } });
   });
 
   it("explains search text the backend would refuse, and doesn't send it", () => {
@@ -239,7 +272,8 @@ describe("All Employees", () => {
 
   it("counts the whole organisation, and what the filters leave", () => {
     backend.total = 2;
-    show("/people-ops/employees?q=perera");
+    rememberSearch("perera");
+    show();
     const counts = screen.getByRole("group", { name: "Counts" });
     expect(within(counts).getByText("940")).toBeInTheDocument();
     expect(within(counts).getByText("2")).toBeInTheDocument();
@@ -256,9 +290,11 @@ describe("All Employees", () => {
   it("offers to clear a search that found nobody", () => {
     backend.rows = [];
     backend.total = 0;
-    show("/people-ops/employees?q=nobody");
+    rememberSearch("nobody");
+    show();
     const empty = screen.getByText("No one matches this search.").parentElement as HTMLElement;
     fireEvent.click(within(empty).getByRole("button", { name: "Clear search" }));
-    expect(where()).not.toContain("q=");
+    expect(lastPayload().searchString).toBeUndefined();
+    expect(recallSearch()).toBe("");
   });
 });

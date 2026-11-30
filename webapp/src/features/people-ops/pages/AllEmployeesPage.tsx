@@ -58,6 +58,8 @@ import {
   activeDirectoryFilterCount,
   directorySearchPayload,
   readDirectoryState,
+  recallSearch,
+  rememberSearch,
   withoutFilter,
   writeDirectoryParams,
   type DirectoryState,
@@ -80,14 +82,26 @@ export default function AllEmployeesPage() {
 
 function Directory() {
   const [params, setParams] = useSearchParams();
-  const state = useMemo(() => readDirectoryState(params), [params]);
+  // The search is kept in memory, not the address — see directoryState.
+  const [search, setSearch] = useState(recallSearch);
+  const state = useMemo(() => ({ ...readDirectoryState(params), search }), [params, search]);
 
   // Replaced, not pushed: every keystroke, filter and page would otherwise be
   // its own Back step. Back from a record still lands here, on the latest.
-  const update = (patch: Partial<DirectoryState>, keepPage = false) =>
+  const update = (patch: Partial<DirectoryState>, keepPage = false) => {
+    if (patch.search !== undefined) {
+      rememberSearch(patch.search);
+      setSearch(patch.search);
+    }
     setParams(writeDirectoryParams({ ...state, ...patch, page: keepPage ? (patch.page ?? state.page) : 0 }), {
       replace: true,
     });
+  };
+
+  // An old link's `q` is never read; take it out of the address too.
+  useEffect(() => {
+    if (params.has("q")) setParams(writeDirectoryParams(readDirectoryState(params)), { replace: true });
+  }, [params, setParams]);
 
   // The box holds what's typed; the address takes it after the pause.
   const [searchInput, setSearchInput] = useState(state.search);
@@ -96,9 +110,11 @@ function Directory() {
     if (searchProblem !== null || searchInput.trim() === state.search.trim()) return;
     const timer = setTimeout(() => update({ search: searchInput.trim() }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-    // `update` closes over the current state and is recreated each render.
+    // `update` closes over the state it was made with, so the wait starts over
+    // whenever the list's state changes: a sort or filter chosen meanwhile is
+    // kept when the search commits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchInput, searchProblem, state.search]);
+  }, [searchInput, searchProblem, state]);
   const clearSearch = () => {
     setSearchInput("");
     update({ search: "" });
