@@ -40,6 +40,15 @@ describe("app search: screens inside a group", () => {
     expect(approve?.href).toBe("/finance/cc/approve");
   });
 
+  it("finds a group's first screen by its own name (pending submissions)", () => {
+    const match = searchApps("pending submissions", lead);
+    expect(match?.app.title).toBe("Finance");
+    // The group's card, which opens at that screen, comes first.
+    expect(match?.screens[0]).toMatchObject({ title: "Credit Card Expenses", href: "/finance/cc/new" });
+    // The group's own name still finds it.
+    expect(titles("credit card expenses", lead)[0]).toBe("Credit Card Expenses");
+  });
+
   it("puts the matching screen of a group first (trade references)", () => {
     expect(titles("trade references")[0]).toBe("Due Diligence › Trade References");
   });

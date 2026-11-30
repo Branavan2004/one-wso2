@@ -175,7 +175,12 @@ function screensOf(
   for (const section of app.sections ?? []) {
     const [first, ...rest] = visibleScreens(section, caps, userCaps);
     if (!first) continue;
-    out.push(screenResult(app, section, first.target));
+    const card = screenResult(app, section, first.target);
+    // A group's card opens at its first screen and shows the group's name
+    // ("Credit Card Expenses"); that screen's own name ("Pending Submissions")
+    // stays searchable through the card's keywords.
+    if (first.section !== section) card.keywords = [...card.keywords, first.section.label.toLowerCase()];
+    out.push(card);
     for (const screen of rest) {
       const result = screenResult(app, screen.section, screen.target, `${section.label} › ${screen.section.label}`);
       // Scored on the screen alone (its name, keywords, tags and hint), not its
