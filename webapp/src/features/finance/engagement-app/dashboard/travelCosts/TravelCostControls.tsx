@@ -21,7 +21,7 @@ import { eaSurfaceSx } from "../../components/eaStyles";
 import { FilterDate, FilterSelect } from "../../components/FilterFields";
 import { fmtDate } from "../../model/format";
 import { InfoHint } from "../dashboardParts";
-import { utcStamp } from "./costFormat";
+import { comparisonNotice, utcStamp } from "./costFormat";
 import { COST_SOURCE_LABEL, NOT_CONVERTED_INLINE_MAX, notConvertedList, notConvertedSummary, notConvertedText, USD_RATE_HINT_WITH_TRANSACTIONS } from "../travelCostText";
 import type { CostCtx } from "../widgets/types";
 import CostFilterDialog from "./CostFilterDialog";
@@ -58,6 +58,7 @@ const VIEW_MODES = [
 export default function TravelCostControls({ cost, today, canDownloadTransactions }: { cost: CostCtx; today: string; canDownloadTransactions: boolean }): JSX.Element {
   const { view, set } = cost;
   const data = cost.query.data;
+  const comparisonText = data ? comparisonNotice(data, (s) => COST_SOURCE_LABEL[s]) : undefined;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -216,9 +217,9 @@ export default function TravelCostControls({ cost, today, canDownloadTransaction
           Some figures are missing. {data.failedSources.map((s) => COST_SOURCE_LABEL[s]).join(" and ")} could not be read, so they are left out of every total.
         </Alert>
       ) : null}
-      {data?.comparisonFailedSources.length || data?.comparisonTruncated ? (
+      {comparisonText ? (
         <Alert severity="info" sx={{ mt: 1.5 }}>
-          Last year's figures are incomplete{data.comparisonFailedSources.length ? `, ${data.comparisonFailedSources.map((s) => COST_SOURCE_LABEL[s]).join(" and ")} could not be read for that period` : ""}, so no change against last year is shown.
+          {comparisonText}
         </Alert>
       ) : null}
       {data?.truncated ? (

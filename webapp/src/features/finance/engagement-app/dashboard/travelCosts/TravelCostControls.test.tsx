@@ -121,3 +121,16 @@ describe("TravelCostControls clear all", () => {
     expect(screen.queryByRole("button", { name: "Clear All" })).toBeNull();
   });
 });
+
+describe("TravelCostControls comparison banner", () => {
+  it("explains why the comparison is unavailable", () => {
+    const data = {
+      from: "2026-01-01", to: "2026-11-24", dataAsOf: "2026-11-24T08:15:00Z", failedSources: [], truncated: false, notConverted: [],
+      comparisonFailedSources: [], comparisonTruncated: false, comparisonRatesPending: false, comparisonUnavailable: "ratesPending",
+      kpis: { total: { value: 5, thin: false } },
+    };
+    const cost = { view: readCostView({}, "2026-11-24"), set: vi.fn(), drill: vi.fn(), params: {}, query: { data }, exportCsv: vi.fn() } as unknown as CostCtx;
+    render(<TravelCostControls cost={cost} today="2026-11-24" canDownloadTransactions={false} />);
+    expect(screen.getByText(/exchange rates are still loading/)).toBeTruthy();
+  });
+});
