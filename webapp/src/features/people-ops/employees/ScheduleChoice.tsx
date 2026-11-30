@@ -20,6 +20,7 @@
 
 import { Box, FormControlLabel, Radio, RadioGroup, TextField, Typography } from "@wso2/oxygen-ui";
 import { earliestEffectiveDate, type ScheduleSelection } from "./schedule";
+import { queuedChangeNote } from "./generalInfo";
 
 export default function ScheduleChoice({
   value,
@@ -34,6 +35,7 @@ export default function ScheduleChoice({
   disabled?: boolean;
 }) {
   const earliest = earliestEffectiveDate();
+  const note = queuedChangeNote(conflicts, value.mode);
   return (
     <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: "divider" }}>
       <Typography
@@ -80,10 +82,8 @@ export default function ScheduleChoice({
           />
         </Box>
       )}
-      {conflicts.length > 0 && (
-        <Typography sx={{ fontSize: 12.5, mt: 1.5, color: "warning.main", fontWeight: 500 }}>
-          {`${conflicts.join(", ")} ${conflicts.length === 1 ? "already has" : "already have"} a change scheduled. Both will apply, in date order.`}
-        </Typography>
+      {note && (
+        <Typography sx={{ fontSize: 12.5, mt: 1.5, color: "warning.main", fontWeight: 500 }}>{note}</Typography>
       )}
     </Box>
   );

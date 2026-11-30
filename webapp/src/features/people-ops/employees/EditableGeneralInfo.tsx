@@ -49,6 +49,7 @@ import {
   generalProblems,
   isBecomingLeaver,
   keptDates,
+  queuedChangeNote,
   scheduleConflicts,
   unschedulable,
   withClears,
@@ -228,6 +229,9 @@ function Editor({
   if (!editing) return <GeneralInfo employee={employee} fieldHistory={fieldHistory} action={toggle} />;
 
   const blockers = unschedulable(changes);
+  const conflicts = scheduleConflicts(changes, pending.data ?? []);
+  // Applied now, a queued change to the same field is skipped on its date.
+  const nowNote = schedulable ? null : queuedChangeNote(conflicts, "now");
   return (
     <Card variant="outlined" sx={{ p: 2, position: "relative" }}>
       <Box sx={{ position: "absolute", top: 8, right: 8, zIndex: 1 }}>{toggle}</Box>
@@ -312,15 +316,22 @@ function Editor({
           <ScheduleChoice
             value={schedule}
             onChange={setSchedule}
-            conflicts={scheduleConflicts(changes, pending.data ?? [])}
+            conflicts={conflicts}
             disabled={saving}
           />
         ) : (
-          blockers.length > 0 && (
-            <Typography sx={{ fontSize: 12.5, mt: 2, color: "text.secondary" }}>
-              {`This applies now — ${blockers.join(", ")} can't be scheduled for a later date.`}
-            </Typography>
-          )
+          <>
+            {blockers.length > 0 && (
+              <Typography sx={{ fontSize: 12.5, mt: 2, color: "text.secondary" }}>
+                {`This applies now — ${blockers.join(", ")} can't be scheduled for a later date.`}
+              </Typography>
+            )}
+            {nowNote && (
+              <Typography sx={{ fontSize: 12.5, mt: 1.5, color: "warning.main", fontWeight: 500 }}>
+                {nowNote}
+              </Typography>
+            )}
+          </>
         )}
       </ConfirmChangesDialog>
       <ConfirmationDialog content={discardAsk} onClose={() => setDiscardAsk(null)} />

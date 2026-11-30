@@ -27,6 +27,7 @@ import {
   generalChanges,
   generalProblems,
   keptDates,
+  queuedChangeNote,
   scheduleConflicts,
   withClears,
   setBusinessUnit,
@@ -379,5 +380,19 @@ describe("scheduling", () => {
   it("names the fields that already have a change queued", () => {
     const pending = [{ changes: { team_id: 12, unit_id: null } }] as unknown as ScheduledChange[];
     expect(scheduleConflicts({ teamId: 51, jobRole: "x" }, pending)).toEqual(["Team"]);
+  });
+
+  // The scheduler applies a queued change only while its fields hold what
+  // they held when it was scheduled, so only one of the two ever lands.
+  it("says which change a queued one loses to", () => {
+    expect(queuedChangeNote([], "now")).toBeNull();
+    expect(queuedChangeNote(["Team", "Job role"], "now")).toBe(
+      "Team, Job role already have changes scheduled. Changing them now means those changes will be skipped " +
+        "on their dates.",
+    );
+    expect(queuedChangeNote(["Team", "Job role"], "later")).toBe(
+      "Team, Job role already have changes scheduled. Only the earlier change will apply; " +
+        "the later one will be skipped.",
+    );
   });
 });

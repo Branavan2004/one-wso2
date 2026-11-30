@@ -174,6 +174,11 @@ const pick = async (field: string, choice: string) => {
   await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: choice }));
 };
 
+const QUEUED_NOW =
+  "Job role already has a change scheduled. Changing it now means that change will be skipped on its date.";
+const QUEUED_LATER =
+  "Job role already has a change scheduled. Only the earlier change will apply; the later one will be skipped.";
+
 const dialogGone = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
 beforeEach(() => {
@@ -263,8 +268,12 @@ describe("EditableGeneralInfo", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     const dialog = screen.getByRole("dialog", { name: "Confirm update" });
-    expect(within(dialog).getByText("Job role already has a change scheduled. Both will apply, in date order.")).toBeInTheDocument();
+    // The scheduler skips a queued change whose field has changed since, so
+    // only one of the two lands.
+    expect(within(dialog).getByText(QUEUED_NOW)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("radio", { name: "Apply on a date" }));
+    expect(within(dialog).getByText(QUEUED_LATER)).toBeInTheDocument();
+    expect(within(dialog).queryByText(QUEUED_NOW)).toBeNull();
     expect(within(dialog).getByRole("button", { name: "Update" })).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText("Effective date"), { target: { value: "2099-01-15" } });
     await user.click(within(dialog).getByRole("button", { name: "Update" }));
@@ -272,6 +281,24 @@ describe("EditableGeneralInfo", () => {
     expect(network.schedule).toHaveBeenCalledWith({ effectiveDate: "2099-01-15", changes: { jobRole: "Frontend" } });
     expect(network.jobInfo).not.toHaveBeenCalled();
     expect(await screen.findByText("Change scheduled for 15 Jan 2099.")).toBeInTheDocument();
+  });
+
+  // There's no date to choose, but the queued change is still skipped.
+  it("says a queued change will be skipped when the edit can only apply now", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const jobRole = screen.getByRole("textbox", { name: "Job role" });
+    await user.clear(jobRole);
+    await user.type(jobRole, "Frontend");
+    await user.click(screen.getByRole("combobox", { name: "Leadership attributes" }));
+    await user.click(screen.getByRole("option", { name: "Senior Leadership" }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Confirm update" });
+    expect(within(dialog).queryByRole("radio", { name: "Apply on a date" })).toBeNull();
+    expect(within(dialog).getByText(QUEUED_NOW)).toBeInTheDocument();
   });
 
   // The People App offered it, and the backend refused.

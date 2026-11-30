@@ -692,8 +692,24 @@ export function unschedulable(changes: JobInfoChanges): string[] {
 }
 
 /**
- * The fields in this edit that already have a change queued. Not a block —
- * both apply, in date order — but worth knowing before adding another.
+ * What becomes of the queued change, said in the confirmation. The scheduler
+ * applies a change only while its fields still hold what they held when it
+ * was scheduled, so whichever lands first wins and the other is skipped
+ * (reported as superseded in its summary email).
+ */
+export function queuedChangeNote(fields: string[], mode: "now" | "later"): string | null {
+  if (fields.length === 0) return null;
+  const one = fields.length === 1;
+  const queued = `${fields.join(", ")} ${one ? "already has a change" : "already have changes"} scheduled.`;
+  return mode === "now"
+    ? `${queued} Changing ${one ? "it" : "them"} now means ${one ? "that change" : "those changes"} will be skipped ` +
+        `on ${one ? "its date" : "their dates"}.`
+    : `${queued} Only the earlier change will apply; the later one will be skipped.`;
+}
+
+/**
+ * The fields in this edit that already have a change queued. Not a block, but
+ * only one of the two will apply (queuedChangeNote).
  */
 export function scheduleConflicts(changes: JobInfoChanges, pending: ScheduledChange[]): string[] {
   const queued = new Set(pending.flatMap((change) => Object.keys(change.changes ?? {})));
