@@ -204,10 +204,9 @@ export function addMonths(iso: string, months: number): string | null {
 /**
  * A new employment type, and what it takes with it. A date the new type
  * doesn't use goes — unless it's one the record already holds (`saved`):
- * that's kept, and said so, because the backend can't clear an agreement end
- * date and an admin may still want either date. The confirmation offers to
- * clear each one it can (see keptDates). An internship always gets its
- * agreement end date six months on.
+ * that's kept, and said so, because an admin may still want either date. The
+ * confirmation offers to clear each one (see keptDates). An internship always
+ * gets its agreement end date six months on.
  */
 export function setEmploymentType(
   d: GeneralDraft,
@@ -489,7 +488,7 @@ export function generalProblems(before: GeneralDraft, after: GeneralDraft, ctx: 
   }
   if (!(after.careerFunctionId > 0)) p.careerFunctionId = "Career function is required";
   if (!(after.designationId > 0)) p.designationId = "Designation is required";
-  // The backend can't clear one yet (see AGREEMENT_END_CLEARABLE).
+  // Only for a backend before 1.4.3, which couldn't clear one (see AGREEMENT_END_CLEARABLE).
   if (!AGREEMENT_END_CLEARABLE && before.agreementEndDate && !after.agreementEndDate) {
     p.agreementEndDate = "An agreement end date can't be removed, only changed";
   }
@@ -666,7 +665,8 @@ const SCHEDULABLE_COLUMNS: Partial<Record<keyof JobInfoChanges, string>> = {
 // NULL when it stores one. Any other scheduled "" is stored as it is.
 //
 // Office and unit "None" (NONE, -1) are schedulable too: People App backend
-// 1.4.3 stores a scheduled -1 for either as NULL. Before 1.4.3 the -1 was
+// 1.4.3 stores a scheduled -1 for either as NULL, and its scheduler writes an
+// earlier-queued -1 as NULL too. Before 1.4.3 the -1 was
 // written as is on the effective date and failed the foreign key — so this
 // release must follow that backend's (as AGREEMENT_END_CLEARABLE does).
 const SCHEDULABLE_CLEARS = new Set<keyof JobInfoChanges>([
