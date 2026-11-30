@@ -442,6 +442,45 @@ describe("EditableGeneralInfo", () => {
     });
   });
 
+  // A saved link the lookup doesn't list, such as an earlier employment that
+  // wasn't Permanent, stays unless the edit changes what it rests on. The
+  // backend re-checks it only then too.
+  describe("a relocation link already on the record", () => {
+    const linked = { continuousServiceRecord: 7 } as Partial<Employee>;
+    const setJobRole = async (user: ReturnType<typeof userEvent.setup>) => {
+      const jobRole = screen.getByRole("textbox", { name: "Job role" });
+      await user.clear(jobRole);
+      await user.type(jobRole, "Frontend");
+    };
+
+    it("is kept when the edit changes neither the work email nor the start date", async () => {
+      showRecord(linked);
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      await setJobRole(user);
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+      await user.click(within(screen.getByRole("dialog", { name: "Confirm update" })).getByRole("button", { name: "Update" }));
+
+      expect(network.jobInfo).toHaveBeenCalledWith({ jobRole: "Frontend" });
+    });
+
+    it("is dropped when the work email changes and the lookup doesn't list it under the new one", async () => {
+      showRecord(linked);
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      const email = screen.getByRole("textbox", { name: "Work email" });
+      await user.clear(email);
+      await user.type(email, "jane.perera@example.com");
+      await user.tab();
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+      await user.click(within(screen.getByRole("dialog", { name: "Confirm update" })).getByRole("button", { name: "Update" }));
+
+      expect(network.jobInfo).toHaveBeenCalledWith(
+        expect.objectContaining({ workEmail: "jane.perera@example.com", continuousServiceRecord: -1 }),
+      );
+    });
+  });
+
   // Failed, the Lead and Additional leads lists would just be empty.
   it("says when the lead list couldn't be loaded", async () => {
     network.leadsFail = true;

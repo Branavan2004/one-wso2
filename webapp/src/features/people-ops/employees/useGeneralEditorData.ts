@@ -26,7 +26,7 @@ import { isEmailAddress } from "@features/my/util/emailAddress";
 import type { OrgOption } from "@features/my/api/orgTypes";
 import { useEmployeesBasicInfo } from "../api/useOrgChartEntities";
 import { isEligiblePriorEmployment, useEditorLists, useServiceRecords, type ServiceRecord } from "../api/useEditorLists";
-import { NONE, type ChangeNames, type GeneralDraft, type ProblemContext } from "./generalInfo";
+import { NONE, draftFromEmployee, type ChangeNames, type GeneralDraft, type ProblemContext } from "./generalInfo";
 
 export interface GeneralEditorData {
   options: {
@@ -73,6 +73,8 @@ export interface GeneralEditorData {
    * refused: there's no whole work email to check it against (the backend
    * refuses a link without one), or the earlier employments under the email
    * don't include it (the start date moved before it, or the email changed).
+   * A link the record already holds is never stale while the work email and
+   * start date are unchanged.
    */
   staleLink: boolean;
   /** Every employment under the work email, eligible or not — onboarding names who holds it. */
@@ -182,10 +184,21 @@ export function useGeneralEditorData(
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
   const lookedUpThisEmail = lookupEmail.trim().toLowerCase() === draft.workEmail.trim().toLowerCase();
   const priorEmploymentsSettled = records.isSuccess && lookedUpThisEmail;
+  // A link the record already holds is re-checked only when this edit changes
+  // what it rests on, the work email or the start date, as the backend
+  // re-checks it. The lookup lists only Permanent employments under the
+  // current email, so it can miss a link that's still valid.
+  const saved = draftFromEmployee(employee);
+  const keepsSavedLink =
+    draft.continuousServiceRecord != null &&
+    draft.continuousServiceRecord === saved.continuousServiceRecord &&
+    draft.workEmail.trim().toLowerCase() === saved.workEmail.trim().toLowerCase() &&
+    draft.startDate === saved.startDate;
   // Without the email, the Relocation option isn't shown — a link kept then
   // would be sent unseen, and refused at create.
   const staleLink =
     draft.continuousServiceRecord != null &&
+    !keepsSavedLink &&
     (!isEmailAddress(draft.workEmail.trim()) ||
       (priorEmploymentsSettled && !priorEmployments.some((r) => r.id === draft.continuousServiceRecord)));
 
