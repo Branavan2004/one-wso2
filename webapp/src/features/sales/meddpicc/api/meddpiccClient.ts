@@ -25,6 +25,7 @@ import type {
   ApproveRequest,
   ApproveResult,
   DealDetail,
+  DealHistory,
   DealList,
   GatesResponse,
   IncludeCallsRequest,
@@ -53,6 +54,8 @@ export interface MeddpiccClient {
   deals(query: DealsQuery): Promise<DealList>;
   /** `refresh` reads the deal from Salesforce again instead of the backend's snapshot. */
   deal(opportunityId: string, options?: { refresh?: boolean }): Promise<DealDetail>;
+  /** What happened on the deal through Echo, newest first. */
+  history(opportunityId: string): Promise<DealHistory>;
   approve(opportunityId: string, request: ApproveRequest): Promise<ApproveResult>;
   /** Turns down one field's pending Proposal. Writes nothing to Salesforce; answers the new DealDetail. */
   rejectProposal(opportunityId: string, fieldKey: string, request: RejectProposalRequest): Promise<DealDetail>;
@@ -92,6 +95,8 @@ export function httpMeddpiccClient(getAccessToken: () => Promise<string>): Meddp
         undefined,
         echoRead,
       ),
+    history: async (opportunityId) =>
+      authedGet<DealHistory>(echoServiceUrls.dealHistory(opportunityId), await getAccessToken(), undefined, echoRead),
     approve: async (opportunityId, request) => {
       const url = echoServiceUrls.approve(opportunityId);
       return required(url, await authedPost<ApproveResult>(url, await getAccessToken(), request));

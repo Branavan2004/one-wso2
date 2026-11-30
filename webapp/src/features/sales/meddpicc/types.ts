@@ -375,6 +375,71 @@ export interface RejectProposalRequest {
   note: string | null;
 }
 
+// ---- GET /deals/{opportunityId}/history ------------------------------------
+
+/** What happened on a deal through Echo. */
+export type HistoryEventType =
+  | "CALL_ANALYSED"
+  | "ANALYSIS_FAILED"
+  | "SUGGESTED"
+  | "SUGGESTION_CHANGED"
+  | "SUGGESTION_WITHDRAWN"
+  | "APPROVED"
+  | "REJECTED"
+  | "STAGE_MOVED"
+  | "CALL_INCLUDED";
+
+/** A call an event came from or was about. */
+export interface HistoryCall {
+  meetingId: number;
+  title: string;
+  start: string;
+}
+
+/** One field of an Approve all: what Salesforce had, what Echo proposed, what was written. */
+export interface HistoryField {
+  fieldKey: string;
+  fieldLabel: string;
+  before: FieldValue | RoleProposalValue;
+  proposed: FieldValue | RoleProposalValue;
+  final: FieldValue | RoleProposalValue;
+  /** "written", or "skipped:<reason>". */
+  outcome: string;
+}
+
+/** One thing that happened on a deal. Only the fields its type uses are set; the rest are null. */
+export interface HistoryEvent {
+  type: HistoryEventType;
+  at: string;
+  /** Who did it; null when Echo did it on its own. */
+  by: string | null;
+  fieldKey: string | null;
+  fieldLabel: string | null;
+  /** The suggested value, or for REJECTED the value turned down. */
+  value: FieldValue | RoleProposalValue;
+  /** For SUGGESTION_CHANGED, the suggestion it replaced. */
+  previous: FieldValue | RoleProposalValue;
+  confidence: number | null;
+  calls: HistoryCall[] | null;
+  /** For APPROVED, each field of the Approve all. */
+  fields: HistoryField[] | null;
+  /** For REJECTED, the reason code. */
+  reason: string | null;
+  note: string | null;
+  /** APPROVED: OK | REJECTED | FAILED. STAGE_MOVED: MOVED | INCOMPLETE | REFUSED | FAILED. */
+  result: string | null;
+  message: string | null;
+  fromStage: string | null;
+  toStage: string | null;
+}
+
+/** A deal's history, newest first; `truncated` when older events were left out. */
+export interface DealHistory {
+  opportunityId: string;
+  events: HistoryEvent[];
+  truncated: boolean;
+}
+
 // ---- POST /deals/{opportunityId}/move-stage --------------------------------
 
 export interface MoveStageRequest {
