@@ -15,6 +15,7 @@
 // under the License.
 
 import { describe, expect, it, vi } from "vitest";
+import type { Capability } from "@constants/appMenu";
 
 // Set before the app code loads, as config.js does: the Switch-app list reads
 // the preview flags and the linked apps' addresses once, when it loads.
@@ -27,6 +28,26 @@ vi.hoisted(() => {
 });
 
 import { searchApps } from "./appSearch";
+
+const lead = new Set<Capability>(["employee", "lead"]);
+const titles = (query: string, caps?: Set<Capability>) => searchApps(query, caps)?.screens.map((s) => s.title) ?? [];
+
+describe("app search: screens inside a group", () => {
+  it("offers a group's later screen when the text matches it (credit card approvals)", () => {
+    const match = searchApps("credit card approvals", lead);
+    expect(match?.app.title).toBe("Finance");
+    const approve = match?.screens.find((s) => s.title === "Credit Card Expenses › Approve Submissions");
+    expect(approve?.href).toBe("/finance/cc/approve");
+  });
+
+  it("puts the matching screen of a group first (trade references)", () => {
+    expect(titles("trade references")[0]).toBe("Due Diligence › Trade References");
+  });
+
+  it("does not list every screen of a group just because the text names the app", () => {
+    expect(titles("legal").some((t) => t.includes("›"))).toBe(false);
+  });
+});
 
 describe("app search: linked apps inside a group", () => {
   it("lists a group of linked apps, opening its address in a new tab", () => {

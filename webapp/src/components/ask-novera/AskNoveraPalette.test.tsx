@@ -211,7 +211,8 @@ describe("AskNoveraPalette", () => {
     ["amplify", "Amplify", "Celebrate"],
     ["amplidy", "Amplify", "Celebrate"], // typo tolerance (scoreEntry edit distance)
     ["til", "Knowledge", "Today I Learned"],
-    ["repository requests", "Digital Operations", "Repo Management"],
+    // The matching screen inside the Repo Management group, not the group's first screen.
+    ["repository requests", "Digital Operations", "Repo Management › My Requests"],
     ["github settings", "Digital Operations", "GitHub Settings"], // domain-gated: shown to everyone, as upstream
     ["claim approval", "Finance", "Claim Approval"],
     ["ad campaigns", "Marketing Ops", "Ad Campaigns"],

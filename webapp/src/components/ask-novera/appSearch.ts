@@ -101,6 +101,20 @@ function sectionTarget(section: PerspectiveSection, caps: Set<Capability>, userC
   return null;
 }
 
+/** Every screen a section leads to that the caller may see, in menu order: the
+ * section itself, or each screen of a group (and of groups inside it). */
+function visibleScreens(
+  section: PerspectiveSection,
+  caps: Set<Capability>,
+  userCaps?: Set<Capability>,
+): { section: PerspectiveSection; target: Target }[] {
+  if (!section.children?.length) {
+    const target = sectionTarget(section, caps, userCaps);
+    return target ? [{ section, target }] : [];
+  }
+  return section.children.flatMap((child) => visibleScreens(child, caps, userCaps));
+}
+
 // Where the app opens: its route, or its external link (CSM).
 function appTarget(app: PerspectiveDef): Target | null {
   if (app.externalUrl) return { href: app.externalUrl, isExternal: true };
@@ -118,12 +132,17 @@ function appOf(href: string): PerspectiveDef | undefined {
 const words = (normalized: string) => normalized.split(/[^a-z0-9_-]+/).filter(Boolean);
 
 /** A screen of `app` as a result card; its hint is the matching catalog entry's, if any. */
-function screenResult(app: PerspectiveDef, section: PerspectiveSection, target: Target): AppResult {
+function screenResult(
+  app: PerspectiveDef,
+  section: PerspectiveSection,
+  target: Target,
+  title: string = section.label,
+): AppResult {
   const entry = DIRECTORY_CATALOG.find((e) => e.href === target.href);
   return {
     id: `${app.key}:${section.id}`,
-    title: section.label,
-    label: `Open ${section.label}`,
+    title,
+    label: `Open ${title}`,
     hint: entry?.hint ?? "",
     href: target.href,
     icon: (section.icon as AppResult["icon"] | undefined) ?? app.icon,
@@ -136,11 +155,34 @@ function screenResult(app: PerspectiveDef, section: PerspectiveSection, target: 
 }
 
 /** The screens of `app` the caller may see (see screenVisible), each with where it opens. */
-function screensOf(app: PerspectiveDef, caps: Set<Capability>, userCaps?: Set<Capability>): AppResult[] {
+/**
+ * The screens of `app` the caller may see (see screenVisible), each with where
+ * it opens: one per rail item, a group opening at its first screen.
+ *
+ * A group's other screens are listed too when the text matches them, as
+ * "Group › Screen", so a screen that is not a group's first stays reachable
+ * from the search: "credit card approvals" offers Credit Card Expenses ›
+ * Approve Submissions, not only the group's first screen, Pending Submissions.
+ */
+function screensOf(
+  app: PerspectiveDef,
+  caps: Set<Capability>,
+  userCaps: Set<Capability> | undefined,
+  normalized: string,
+  ws: string[],
+): AppResult[] {
   const out: AppResult[] = [];
   for (const section of app.sections ?? []) {
-    const target = sectionTarget(section, caps, userCaps);
-    if (target) out.push(screenResult(app, section, target));
+    const [first, ...rest] = visibleScreens(section, caps, userCaps);
+    if (!first) continue;
+    out.push(screenResult(app, section, first.target));
+    for (const screen of rest) {
+      const result = screenResult(app, screen.section, screen.target, `${section.label} › ${screen.section.label}`);
+      // Scored on the screen alone (its name, keywords, tags and hint), not its
+      // app's name as category: typing "legal" must not list every screen of
+      // every Legal group.
+      if (scoreEntry({ ...result, category: "" }, normalized, ws) > 0) out.push(result);
+    }
   }
   return out;
 }
@@ -203,7 +245,7 @@ export function searchApps(query: string, userCaps?: Set<Capability>): AppMatch 
     if (!app.access) continue;
     const target = appTarget(app);
     if (!target) continue;
-    const screens = screensOf(app, caps, userCaps);
+    const screens = screensOf(app, caps, userCaps, normalized, ws);
 
     // The app's own name; then each screen (its name plus its catalog entry's keywords and tags).
     let score = scoreEntry({ title: app.label, category: app.label, tags: [], keywords: [app.key], hint: "" }, normalized, ws);
