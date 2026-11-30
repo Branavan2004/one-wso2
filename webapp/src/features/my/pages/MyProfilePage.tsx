@@ -122,7 +122,7 @@ export default function MyProfilePage() {
         )}
       </CollapsibleSection>
 
-      <CollapsibleSection title="Groups and roles" rememberAs="me-groups">
+      <CollapsibleSection title="Identity Provider Groups" rememberAs="me-groups">
         <GroupMemberships />
       </CollapsibleSection>
 
