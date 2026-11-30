@@ -85,6 +85,12 @@ function sectionTarget(section: PerspectiveSection, caps: Set<Capability>, userC
   if (section.externalUrl) {
     return screenVisible(section, section.externalUrl, caps, userCaps) ? { href: section.externalUrl, isExternal: true } : null;
   }
+  // A linked app inside a group (otherApps.ts rowFor) is a row that opens its
+  // address in a new tab: only `onSelect` and `outboundUrl`, no `path` or
+  // `externalUrl`. It is the same kind of target as `externalUrl`.
+  if (section.outboundUrl) {
+    return screenVisible(section, section.outboundUrl, caps, userCaps) ? { href: section.outboundUrl, isExternal: true } : null;
+  }
   if (section.path) {
     return screenVisible(section, section.path, caps, userCaps) ? { href: section.path, isExternal: false } : null;
   }
