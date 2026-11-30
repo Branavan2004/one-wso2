@@ -2879,3 +2879,17 @@ export const swagStoreServiceUrls = {
     categories: `${swagStoreBackendUrl}/admin/categories`,
   },
 };
+
+// Novera, WSO2's digital assistant: the agent orchestrator, called directly
+// with the user's token. Independent of every One WSO2 app backend.
+export const noveraUrl: string = (window.config?.ONE_WSO2_NOVERA_URL ?? "").replace(/\/+$/, "");
+
+export function isNoveraConfigured(): boolean {
+  return Boolean(noveraUrl);
+}
+
+export const noveraUrls = {
+  // POST { message, session_id?, context: { channel, timezone } }
+  chat: `${noveraUrl}/chat`,
+  health: `${noveraUrl}/health`,
+};
