@@ -15,7 +15,7 @@
 // under the License.
 
 import { useState } from "react";
-import { Alert, Box, Button } from "@wso2/oxygen-ui";
+import { Alert, Box, Button, Tooltip } from "@wso2/oxygen-ui";
 import { ArrowLeftIcon } from "@wso2/oxygen-ui-icons-react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useMeProfile, useMePersonalInfo } from "@features/my/api/useMeProfile";
@@ -36,6 +36,7 @@ import PendingChangesBanner from "../components/PendingChangesBanner";
 import ResignEmployeeDialog from "../employees/ResignEmployeeDialog";
 import EditableResignationDetails from "../employees/EditableResignationDetails";
 import EditableGeneralInfo from "../employees/EditableGeneralInfo";
+import { OPEN_SECTION_EDITING } from "../employees/sectionLock";
 import SectionHeader from "../components/SectionHeader";
 import { ALL_EMPLOYEES_PATH, EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
 
@@ -148,9 +149,22 @@ export default function EmployeeDetailPage() {
           {cameFromAList ? "Back" : "Back to all employees"}
         </Button>
         {canResign && (
-          <Button size="small" variant="outlined" color="error" onClick={() => setResignOpen(true)}>
-            Resign
-          </Button>
+          // Held back while a section is edited: its editor keeps the record as
+          // it was, and saving it after a resignation would undo the
+          // resignation (the status back to Active).
+          <Tooltip title={editingSection !== null ? OPEN_SECTION_EDITING : ""}>
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                color="error"
+                disabled={editingSection !== null}
+                onClick={() => setResignOpen(true)}
+              >
+                Resign
+              </Button>
+            </span>
+          </Tooltip>
         )}
       </Box>
 

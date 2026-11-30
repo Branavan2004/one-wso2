@@ -23,6 +23,7 @@ export interface SectionLock {
 }
 
 export const OTHER_SECTION_EDITING = "Finish editing the other section first";
+export const OPEN_SECTION_EDITING = "Finish editing the open section first";
 
 /**
  * A card's "being edited" flag, reported to the page's section lock as it

@@ -342,6 +342,18 @@ describe("EmployeeDetailPage", () => {
       expect(screen.getByText("Recording these details marks Jane Perera as a leaver.")).toBeInTheDocument();
     });
 
+    // An open General information editor keeps the record as it was; saved
+    // after a resignation, it would set the status back to Active.
+    it("waits while a section is being edited", () => {
+      viewer.privileges = [987, 999];
+      show();
+      const resign = screen.getByRole("button", { name: "Resign" });
+      fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+      expect(resign).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel edit" }));
+      expect(resign).toBeEnabled();
+    });
+
     it("is not offered to Employee View", () => {
       show();
       expect(screen.queryByRole("button", { name: "Resign" })).toBeNull();
