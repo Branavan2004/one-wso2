@@ -35,6 +35,11 @@
     </style>
     <!-- Runtime config injected at deploy time. See public/config.js.example. -->
     <script src="/config.js"></script>
+    <!-- The other apps' addresses, which a deployment may keep apart from
+         config.js. After config.js and before the bundle: it sets
+         window.config.ONE_WSO2_OTHER_APP_URLS, which the bundle reads at load.
+         See public/other-apps.js. -->
+    <script src="/other-apps.js"></script>
     <!-- Paints the theme's background before the bundle loads, so dark mode
          doesn't flash white on every full load. After config.js: it reads
          ONE_WSO2_THEME. A file rather than inline: the CSP blocks inline
