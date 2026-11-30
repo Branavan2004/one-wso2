@@ -162,7 +162,7 @@ describe("employment types", () => {
     expect(draft).toMatchObject({ probationEndDate: "2021-09-07", agreementEndDate: "2027-01-01" });
     expect(keptDates(d, draft, nameOf)).toEqual([
       { field: "probationEndDate", label: "probation end date", date: "2021-09-07", clearable: true },
-      // Needs People App backend 1.4.2.
+      // Needs People App backend 1.4.3.
       { field: "agreementEndDate", label: "agreement end date", date: "2027-01-01", clearable: true },
     ]);
     expect(withClears({ employmentTypeId: 5 }, ["probationEndDate"])).toEqual({ employmentTypeId: 5, probationEndDate: "" });
@@ -208,7 +208,7 @@ describe("employment types", () => {
     expect(generalChanges(permanent, back)).toEqual({});
   });
 
-  // People App backend 1.4.2 clears one on "".
+  // People App backend 1.4.3 clears one on "".
   it("lets an agreement end date be emptied, which clears it", () => {
     expect(generalProblems(d, { ...d, agreementEndDate: "" }).agreementEndDate).toBeUndefined();
     expect(generalChanges(d, { ...d, agreementEndDate: "" })).toEqual({ agreementEndDate: "" });
@@ -363,13 +363,13 @@ describe("scheduling", () => {
     expect(canSchedule({ epf: "" })).toBe(false);
   });
 
-  // The backend turns these into NULL (agreement end date: People App backend 1.4.2).
+  // The backend turns these into NULL (agreement end date: People App backend 1.4.3).
   it("is offered for a cleared probation or agreement end date", () => {
     expect(canSchedule({ probationEndDate: "" })).toBe(true);
     expect(canSchedule({ agreementEndDate: "" })).toBe(true);
   });
 
-  // A team move for next month clears the unit; backend 1.4.2 stores the
+  // A team move for next month clears the unit; backend 1.4.3 stores the
   // scheduled "None" as NULL instead of writing -1 on the day.
   it("is offered for a move that clears the office or unit", () => {
     expect(canSchedule({ teamId: 51, subTeamId: 61, unitId: NONE })).toBe(true);

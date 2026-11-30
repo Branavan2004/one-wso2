@@ -243,11 +243,11 @@ export function setEmploymentType(
 /**
  * Whether an admin can clear a saved agreement end date — now, or on a date.
  *
- * Needs People App backend 1.4.2 or later. Before it, the backend checked the
+ * Needs People App backend 1.4.3 or later. Before it, the backend checked the
  * field against a full date, refusing "" before its own "empty clears it" code
  * ran (types.bal, UpdateEmployeeJobInfoPayload.agreementEndDate), and a
  * scheduled "" wasn't turned into a clear (utils.bal, toSchedulableColumns).
- * 1.4.2 treats it as the probation end date was already treated, so this
+ * 1.4.3 treats it as the probation end date was already treated, so this
  * release must follow that backend's.
  */
 export const AGREEMENT_END_CLEARABLE = true;
@@ -664,7 +664,7 @@ const SCHEDULABLE_COLUMNS: Partial<Record<keyof JobInfoChanges, string>> = {
 // NULL when it stores one. Any other scheduled "" is stored as it is.
 //
 // Office and unit "None" (NONE, -1) are schedulable too: People App backend
-// 1.4.2 stores a scheduled -1 for either as NULL. Before 1.4.2 the -1 was
+// 1.4.3 stores a scheduled -1 for either as NULL. Before 1.4.3 the -1 was
 // written as is on the effective date and failed the foreign key — so this
 // release must follow that backend's (as AGREEMENT_END_CLEARABLE does).
 const SCHEDULABLE_CLEARS = new Set<keyof JobInfoChanges>([
