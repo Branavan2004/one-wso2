@@ -253,6 +253,17 @@ export function identityNotice(
     };
   }
   if (former && returning?.formerWorkEmail) {
+    // The backend refuses a rehire under any other email, or none — at Create.
+    // Only their latest is known here, and an earlier one they held is
+    // accepted too, so another is warned about rather than blocked.
+    if (workEmail.toLowerCase() !== returning.formerWorkEmail.trim().toLowerCase()) {
+      return {
+        severity: "warning",
+        message:
+          `Returning employee: ${nameAndId(former)}. Create will be refused unless they're rehired under a ` +
+          `work email they held before, such as ${returning.formerWorkEmail}.`,
+      };
+    }
     return {
       severity: "info",
       message: `Returning employee: ${nameAndId(former)}. To rehire them, use a work email they held before — ${returning.formerWorkEmail}.`,

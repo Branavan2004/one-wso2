@@ -172,10 +172,26 @@ describe("who this is", () => {
 
   it("names a returning employee's former work email", () => {
     const identity = { latestEmployment: former, isCurrentEmployee: false, formerWorkEmail: "jane@example.com" };
-    expect(identityNotice(identity, "", null)?.message).toBe(
-      "Returning employee: Jane Perera (LK100001). " +
+    expect(identityNotice(identity, "Jane@Example.com", null)).toEqual({
+      severity: "info",
+      message:
+        "Returning employee: Jane Perera (LK100001). " +
         "To rehire them, use a work email they held before — jane@example.com.",
-    );
+    });
+  });
+
+  // The backend refuses a rehire under an email they didn't hold, or none, at
+  // Create; an earlier one they held is accepted, so it's a warning.
+  it("warns when a returning employee's email isn't the one they held", () => {
+    const identity = { latestEmployment: former, isCurrentEmployee: false, formerWorkEmail: "jane@example.com" };
+    const warning = {
+      severity: "warning",
+      message:
+        "Returning employee: Jane Perera (LK100001). Create will be refused unless they're rehired under a " +
+        "work email they held before, such as jane@example.com.",
+    };
+    expect(identityNotice(identity, "jane.perera@example.com", null)).toEqual(warning);
+    expect(identityNotice(identity, "", null)).toEqual(warning);
   });
 
   it("says when a new person's work email is taken", () => {

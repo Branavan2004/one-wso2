@@ -262,6 +262,26 @@ describe("Single onboarding", { timeout: 20_000 }, () => {
     expect(screen.getByRole("textbox", { name: "Work email" })).toHaveValue("jane@example.com");
   });
 
+  // Refused at Create otherwise, after the whole form; not blocked, as an
+  // earlier email they held is accepted too.
+  it("warns, without blocking, when a returning employee's email is changed", async () => {
+    net.returning = {
+      latestEmployment: { employeeId: "LK100001", firstName: "Jane", lastName: "Perera", employeeStatus: "Left" },
+      isCurrentEmployee: false,
+      formerWorkEmail: "jane@example.com",
+    };
+    show(<SingleOnboardingPage />);
+    await fillPersonal();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await fillJob(user);
+    await user.clear(screen.getByRole("textbox", { name: "Work email" }));
+    await user.tab();
+    expect(screen.getByText(/Create will be refused unless they're rehired under a work email/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("button", { name: "Create employee" })).toBeInTheDocument();
+  });
+
   // Left after the NIC/passport is corrected to someone else, it would be the
   // new hire's address: a leaver's counts as free.
   describe("a former work email filled in for an earlier NIC/passport", () => {
