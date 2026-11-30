@@ -24,7 +24,6 @@ const failed = new Error("Network error");
 let activeCycles: { data?: ParCycle[]; error: Error | null; isLoading: boolean };
 let forms: { showsPar2: boolean; isLoading: boolean; error: Error | null };
 
-vi.mock("@config/previewFeatures", () => ({ isPreviewEnabled: () => true }));
 vi.mock("./useParData", () => ({
   useActiveParCycle: () => activeCycles,
   useParHasLead: () => ({ hasLead: true, isLoading: false }),

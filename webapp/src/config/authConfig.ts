@@ -101,11 +101,6 @@ declare global {
       // backend doesn't send its own. Optional — when neither is set, the
       // picker button still renders but the token request fails.
       ONE_WSO2_PAR_GOOGLE_OAUTH_CLIENT_ID?: string;
-      // The PAR rating names that trigger the Top 5%/20% checkbox and the
-      // evidence-attachment requirement. Optional — see apiConfig.ts's
-      // top5p20pEnabledRating/evidenceEnabledRating for why.
-      ONE_WSO2_PAR_TOP5P20P_ENABLED_RATING?: string;
-      ONE_WSO2_PAR_EVIDENCE_ENABLED_RATING?: string;
       // Base URL for the digiops-hr banking-app backend. Optional — when
       // absent, the Bank accounts card in Connected apps shows a
       // "not configured" state.

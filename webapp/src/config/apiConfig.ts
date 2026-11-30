@@ -236,15 +236,6 @@ export const parBackendUrl: string =
 export const googleOAuthClientId: string =
   window.config?.ONE_WSO2_PAR_GOOGLE_OAUTH_CLIENT_ID ?? "";
 
-// The ratings that unlock Top 5%/20% and need evidence, for deployments
-// where `par2` is off: there the cycle doesn't carry its own rating rules
-// (see ratingRulesFor in features/par/util/parLeadership.ts). They go with
-// the flag.
-export const top5p20pEnabledRating: string =
-  window.config?.ONE_WSO2_PAR_TOP5P20P_ENABLED_RATING ?? "Successful";
-export const evidenceEnabledRating: string =
-  window.config?.ONE_WSO2_PAR_EVIDENCE_ENABLED_RATING ?? "Needs Improvements";
-
 export const parServiceUrls = {
   // GET /employees/{workEmail} — par-app's OWN employee record, distinct
   // from people-app's. Carries `leadEmail: string?` — the exact field

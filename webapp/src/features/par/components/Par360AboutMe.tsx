@@ -17,7 +17,6 @@
 import { useState, type ReactNode } from "react";
 import { Box, Skeleton, Stack, Typography, type Theme } from "@wso2/oxygen-ui";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { useParEmployeeInfo, useParRating } from "../api/useParData";
 import { useRequestReviewers, useReviewers } from "../api/usePar360";
 import { useReviewCount } from "../api/useReview360";
@@ -52,8 +51,7 @@ export default function Par360AboutMe({
   const reviewers = useReviewers(cycle.parCycleId, workEmail);
   const requestReviewers = useRequestReviewers(cycle.parCycleId, workEmail);
   const leadShared = rating.data?.parLeadStatus === "SHARED";
-  // As the tracker counts: Leadership 360° only with its preview on.
-  const leader = Boolean(rating.data?.parIsLeadershipEmployee) && isPreviewEnabled("leadership360");
+  const leader = Boolean(rating.data?.parIsLeadershipEmployee);
   // A leader's count is the responses to the cycle's Leadership 360° survey; anyone can give it unasked.
   const surveys = useLeadership360Surveys(leader);
   const leadershipResults = useLeadership360Results(

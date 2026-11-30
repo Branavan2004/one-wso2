@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import type { ParCycle, ParRating } from "./types";
 import { landingStep } from "../util/parHome";
@@ -61,20 +61,11 @@ const cycle = {
   parF2FDeadline: FUTURE,
 } as ParCycle;
 
-const originalConfig = window.config;
-const leadership360 = (on: boolean) => {
-  window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { leadership360: on } } as Window["config"];
-};
-
 beforeEach(() => {
   // Shared their self-review, asked no one, and got 3 offered unasked.
   rating = { parEmployeeStatus: "SHARED", parLeadStatus: "PENDING", parF2fStatus: "PENDING" };
   count = done({ received: 3 });
   results = done([{ responseCount: 0 }]);
-});
-
-afterEach(() => {
-  window.config = originalConfig;
 });
 
 describe("useHomeInput", () => {
@@ -99,7 +90,6 @@ describe("useHomeInput", () => {
   });
 
   it("says when a leader's Leadership 360° results couldn't be loaded", () => {
-    leadership360(true);
     rating = { ...rating, parIsLeadershipEmployee: true };
     results = failing();
     const { result } = renderHook(() => useHomeInput(cycle, "me@example.com"));
@@ -107,7 +97,6 @@ describe("useHomeInput", () => {
   });
 
   it("reads a leader's results with no responses as none, not as a failure", () => {
-    leadership360(true);
     rating = { ...rating, parIsLeadershipEmployee: true };
     const { result } = renderHook(() => useHomeInput(cycle, "me@example.com"));
     expect(result.current.failed).toBeUndefined();

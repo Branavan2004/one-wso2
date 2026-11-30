@@ -19,7 +19,6 @@ import { useAsgardeo } from "@asgardeo/react";
 import { authedDelete, authedGet, authedPost, authedPut, defaultQueryRetry, HttpError } from "@api/http";
 import { useAccessToken } from "@hooks/useAccessToken";
 import { parBackendUrl, parServiceUrls } from "@config/apiConfig";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { digiopsHeaders } from "@features/my/util/digiopsHeaders";
 import type { FormAnswers } from "./leadership360Types";
 import type {
@@ -70,11 +69,10 @@ export function useParShowsPar2(parCycleId: number | undefined): {
   retry: () => void;
   retrying: boolean;
 } {
-  const enabled = isPreviewEnabled("par2");
-  const forms = useParCycleForms(enabled ? parCycleId : undefined);
-  const asked = enabled && Boolean(parCycleId);
+  const forms = useParCycleForms(parCycleId);
+  const asked = Boolean(parCycleId);
   return {
-    showsPar2: enabled && forms.hasStructured360,
+    showsPar2: forms.hasStructured360,
     isLoading: asked && forms.isLoading,
     error: asked && forms.data === undefined ? forms.error : null,
     retry: () => void forms.refetch(),

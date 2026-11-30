@@ -238,15 +238,15 @@ describe("an employee with an active lead but no open PAR cycle", () => {
     hasNoActiveCycle();
   });
 
-  it("sees only the PAR History tab", async () => {
+  it("sees Provide Feedback, since 360° feedback runs all year, and History", async () => {
     show();
-    await screen.findByRole("tab", { name: "PAR History" });
-    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    await screen.findByRole("tab", { name: "History" });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Provide Feedback", "History"]);
   });
 
-  it("lands on PAR History, so the group URL is never blank", async () => {
+  it("lands on Provide Feedback, so the group URL is never blank", async () => {
     show();
-    expect(await screen.findByTestId("url")).toHaveTextContent("/me/performance/history");
+    expect(await screen.findByTestId("url")).toHaveTextContent("/me/performance/give-feedback");
   });
 
   it("is redirected to PAR History when deep-linking straight to a cycle-scoped tab", async () => {
@@ -337,38 +337,23 @@ describe("when the open cycle can't be loaded", () => {
   });
 
   it("says so too when it can't tell whether the cycle uses the PAR 2.0 forms", async () => {
-    const saved = window.config;
-    window.config = { ...(saved ?? {}), ONE_WSO2_PREVIEW_FEATURES: { par2: true } } as Window["config"];
-    try {
-      hasLead("lead@wso2.com");
-      hasActiveCycle();
-      cycleForms.error = new Error("Network down");
-      show("/me/performance/give-feedback");
-      expect(await screen.findByText(/Couldn't load your PAR cycle/)).toBeInTheDocument();
-      expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("tab-body")).not.toBeInTheDocument();
-    } finally {
-      window.config = saved;
-    }
+    hasLead("lead@wso2.com");
+    hasActiveCycle();
+    cycleForms.error = new Error("Network down");
+    show("/me/performance/give-feedback");
+    expect(await screen.findByText(/Couldn't load your PAR cycle/)).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("tab-body")).not.toBeInTheDocument();
   });
 });
 
 describe("a PAR 2.0 cycle", () => {
   function withPar2(run: () => Promise<void>) {
     return async () => {
-      const saved = window.config;
-      window.config = {
-        ...(saved ?? {}),
-        ONE_WSO2_PREVIEW_FEATURES: { par2: true, leadership360: true },
-      } as Window["config"];
-      try {
-        hasActiveCycle();
-        cycleForms.isSuccess = true;
-        cycleForms.data = ["SELF_REVIEW", "PEER_360"];
-        await run();
-      } finally {
-        window.config = saved;
-      }
+      hasActiveCycle();
+      cycleForms.isSuccess = true;
+      cycleForms.data = ["SELF_REVIEW", "PEER_360"];
+      await run();
     };
   }
 

@@ -36,7 +36,6 @@ import {
 } from "@wso2/oxygen-ui";
 import { PlusIcon } from "@wso2/oxygen-ui-icons-react";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { useMeProfile } from "@features/my/api/useMeProfile";
 import { useLeaveEmployees } from "@features/leave/api/useLeaveData";
 import { employeeDisplayName } from "@features/leave/util/employeeName";
@@ -124,7 +123,7 @@ export default function ParLead360ReviewsTab({
           />
         </Box>
       )}
-      {leadership && isPreviewEnabled("leadership360") && (
+      {leadership && (
         <Leadership360ResultsCard
           view="REPORTS"
           leaderEmail={employeeEmail}

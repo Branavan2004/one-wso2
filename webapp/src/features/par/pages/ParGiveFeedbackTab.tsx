@@ -92,12 +92,12 @@ export default function ParGiveFeedbackTab() {
   const requests = useReviewRequests(cycle?.parCycleId, workEmail);
   const reviewers = useReviewers(parts.hasLead ? parts.cycle?.parCycleId : undefined, workEmail);
   const parLeadEmail = useParEmployeeInfo(workEmail, Boolean(parts.cycle) && parts.hasLead).data?.leadEmail;
-  const survey = useCurrentLeadership360Survey(parts.leadership);
-  const surveys = useLeadership360Surveys(parts.leadership);
-  const openSurvey = parts.leadership ? (survey.data ?? undefined) : undefined;
+  const survey = useCurrentLeadership360Survey();
+  const surveys = useLeadership360Surveys();
+  const openSurvey = survey.data ?? undefined;
   const surveyId = openSurvey?.survey.surveyId;
   const mine = useMyLeadership360Feedback(surveyId);
-  const leaders = useLeadership360Leaders(parts.leadership);
+  const leaders = useLeadership360Leaders();
   const decline = useSubmitReview(cycle?.parCycleId);
   const discard = useDiscardReviewForm(cycle?.parCycleId);
   const discardLeadership = useDiscardLeadership360Draft(surveyId, workEmail);
@@ -175,9 +175,9 @@ export default function ParGiveFeedbackTab() {
         ? { kind: "LEADERSHIP", leader: leaderOf(item) }
         : { kind: "PAR", email: item.email, name: item.name ?? item.email },
     );
-  const loading = requests.isLoading || (parts.leadership && (leaders.isLoading || mine.isLoading));
+  const loading = requests.isLoading || leaders.isLoading || mine.isLoading;
   // Without the leadership team, a request for Leadership 360° feedback would open the PAR form.
-  const leadersFailed = parts.leadership && leaders.isError && !leaders.data;
+  const leadersFailed = leaders.isError && !leaders.data;
 
   return (
     <Stack spacing={2} sx={{ pt: 0.5 }}>

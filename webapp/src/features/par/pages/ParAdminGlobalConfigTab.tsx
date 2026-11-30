@@ -15,22 +15,11 @@
 // under the License.
 
 import { useState } from "react";
-import {
-  Alert,
-  Autocomplete,
-  Button,
-  Card,
-  Chip,
-  Skeleton,
-  Stack,
-  TextField,
-  Typography,
-} from "@wso2/oxygen-ui";
+import { Alert, Button, Card, Skeleton, Stack, Typography } from "@wso2/oxygen-ui";
 import { describeError } from "@api/errors";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { useParGlobalConfig } from "../api/useParAdmin";
 import { useUpdateParGlobalConfig } from "../api/useParMutations";
 import ParRatingSettingsFields from "../components/ParRatingSettingsFields";
@@ -45,23 +34,17 @@ import {
 // Ports GlobalSettings.tsx: the org-wide defaults ParCycleCreationDialog.tsx
 // prefills new cycles from. Editing here never touches a cycle already
 // created — only what the next one starts with. Field set and validation
-// mirror that dialog's: where `par2` is on, the ratings and their rules, and
-// the departments that need no evidence; elsewhere the two questions and the
-// two rating lists. A save sends only those, and the backend keeps the rest as
+// mirror that dialog's: the ratings and their rules, and the departments that
+// need no evidence. A save sends only those, and the backend keeps the rest as
 // it is.
 export default function ParAdminGlobalConfigTab() {
   const globalConfig = useParGlobalConfig();
   const updateConfig = useUpdateParGlobalConfig();
   const { showSuccess, showError } = useNotifications();
 
-  const [employeeQuestion, setEmployeeQuestion] = useState("");
-  const [reviewQuestion, setReviewQuestion] = useState("");
-  const [ratings, setRatings] = useState<string[]>([]);
-  const [reviewRatings, setReviewRatings] = useState<string[]>([]);
   const [ratingSettings, setRatingSettings] = useState<RatingSettings>(ratingSettingsFrom(undefined));
   const [noEvidence, setNoEvidence] = useState<string[]>([]);
   const [seeded, setSeeded] = useState(false);
-  const par2 = isPreviewEnabled("par2");
   const [confirmContent, setConfirmContent] = useState<ConfirmationContent | null>(null);
 
   // Seed once per fetch so a background refetch doesn't stomp an
@@ -69,10 +52,6 @@ export default function ParAdminGlobalConfigTab() {
   // this same data.
   if (globalConfig.isSuccess && !seeded) {
     setSeeded(true);
-    setEmployeeQuestion(globalConfig.data.employeeParQuestion);
-    setReviewQuestion(globalConfig.data.threeSixtyReviewQuestion);
-    setRatings(globalConfig.data.parRatings);
-    setReviewRatings(globalConfig.data.threeSixtyReviewRatings);
     setRatingSettings(ratingSettingsFrom(globalConfig.data));
     setNoEvidence(globalConfig.data.evidenceExemptDepartments ?? []);
   }
@@ -95,25 +74,15 @@ export default function ParAdminGlobalConfigTab() {
   const savedNoEvidence = globalConfig.data.evidenceExemptDepartments ?? [];
 
   const reset = () => {
-    setEmployeeQuestion(globalConfig.data.employeeParQuestion);
-    setReviewQuestion(globalConfig.data.threeSixtyReviewQuestion);
-    setRatings(globalConfig.data.parRatings);
-    setReviewRatings(globalConfig.data.threeSixtyReviewRatings);
     setRatingSettings(savedRatingSettings);
     setNoEvidence(savedNoEvidence);
   };
 
-  const isValid = par2
-    ? ratingSettingsProblem(ratingSettings) === null
-    : employeeQuestion.trim() && reviewQuestion.trim() && ratings.length > 0 && reviewRatings.length > 0;
+  const isValid = ratingSettingsProblem(ratingSettings) === null;
 
-  const hasChanged = par2
-    ? JSON.stringify(ratingSettings) !== JSON.stringify(savedRatingSettings) ||
-      JSON.stringify(noEvidence) !== JSON.stringify(savedNoEvidence)
-    : employeeQuestion !== globalConfig.data.employeeParQuestion ||
-      reviewQuestion !== globalConfig.data.threeSixtyReviewQuestion ||
-      JSON.stringify(ratings) !== JSON.stringify(globalConfig.data.parRatings) ||
-      JSON.stringify(reviewRatings) !== JSON.stringify(globalConfig.data.threeSixtyReviewRatings);
+  const hasChanged =
+    JSON.stringify(ratingSettings) !== JSON.stringify(savedRatingSettings) ||
+    JSON.stringify(noEvidence) !== JSON.stringify(savedNoEvidence);
 
   const handleSubmit = () => {
     setConfirmContent({
@@ -121,14 +90,7 @@ export default function ParAdminGlobalConfigTab() {
       text: "This will change the defaults used for new PAR cycles — existing cycles are not affected.",
       confirmAction: () => {
         updateConfig.mutate(
-          par2
-            ? { ...ratingSettings, evidenceExemptDepartments: noEvidence }
-            : {
-                employeeParQuestion: employeeQuestion.trim(),
-                threeSixtyReviewQuestion: reviewQuestion.trim(),
-                parRatings: ratings,
-                threeSixtyReviewRatings: reviewRatings,
-              },
+          { ...ratingSettings, evidenceExemptDepartments: noEvidence },
           {
             onSuccess: () => showSuccess("Global PAR configurations updated"),
             onError: (err) => showError(describeError(err)),
@@ -138,23 +100,6 @@ export default function ParAdminGlobalConfigTab() {
     });
   };
 
-  const ratingsField = (label: string, value: string[], setValue: (v: string[]) => void, ariaLabel: string) => (
-    <Autocomplete
-      multiple
-      freeSolo
-      options={[]}
-      value={value}
-      onChange={(_e, newValue) => setValue(newValue as string[])}
-      renderTags={(tagValue, getTagProps) =>
-        tagValue.map((option, index) => {
-          const { key, ...tagProps } = getTagProps({ index });
-          return <Chip key={key} variant="outlined" label={option} {...tagProps} />;
-        })
-      }
-      renderInput={(params) => <TextField {...params} label={label} size="small" aria-label={ariaLabel} />}
-    />
-  );
-
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
@@ -162,47 +107,20 @@ export default function ParAdminGlobalConfigTab() {
       </Typography>
 
       <Card variant="outlined" sx={{ borderRadius: 2, p: 2.5 }}>
-        {par2 ? (
-          <Stack spacing={2}>
-            <ParRatingSettingsFields
-              value={ratingSettings}
-              onChange={setRatingSettings}
-              suggestions={allRatings(savedRatingSettings)}
-              disabled={updateConfig.isPending}
-            />
-            <ParDepartmentSettingsFields
-              evidenceRating={ratingSettings.evidenceEnabledRating}
-              noEvidence={noEvidence}
-              onNoEvidenceChange={setNoEvidence}
-              disabled={updateConfig.isPending}
-            />
-          </Stack>
-        ) : (
-          <Stack spacing={2.5}>
-            <TextField
-              label="Employee PAR question"
-              size="small"
-              fullWidth
-              multiline
-              minRows={3}
-              aria-label="Employee PAR question"
-              value={employeeQuestion}
-              onChange={(e) => setEmployeeQuestion(e.target.value)}
-            />
-            <TextField
-              label="360° feedback question"
-              size="small"
-              fullWidth
-              multiline
-              minRows={3}
-              aria-label="360 feedback question"
-              value={reviewQuestion}
-              onChange={(e) => setReviewQuestion(e.target.value)}
-            />
-            {ratingsField("PAR ratings", ratings, setRatings, "PAR ratings")}
-            {ratingsField("360° feedback ratings", reviewRatings, setReviewRatings, "360 feedback ratings")}
-          </Stack>
-        )}
+        <Stack spacing={2}>
+          <ParRatingSettingsFields
+            value={ratingSettings}
+            onChange={setRatingSettings}
+            suggestions={allRatings(savedRatingSettings)}
+            disabled={updateConfig.isPending}
+          />
+          <ParDepartmentSettingsFields
+            evidenceRating={ratingSettings.evidenceEnabledRating}
+            noEvidence={noEvidence}
+            onNoEvidenceChange={setNoEvidence}
+            disabled={updateConfig.isPending}
+          />
+        </Stack>
         {updateConfig.isError && (
           <Alert severity="error" sx={{ mt: 2.5 }}>
             {describeError(updateConfig.error)}

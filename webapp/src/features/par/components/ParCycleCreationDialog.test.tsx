@@ -64,12 +64,7 @@ vi.mock("./ParDateField", () => ({
 
 const { default: ParCycleCreationDialog } = await import("./ParCycleCreationDialog");
 
-const originalConfig = window.config;
-const setPar2 = (on: boolean) => {
-  window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { par2: on } } as Window["config"];
-};
 afterEach(() => {
-  window.config = originalConfig;
   configQuery = loaded;
   mutate.mockReset();
 });
@@ -86,17 +81,11 @@ function fillNameAndDates() {
     ["PAR F2F deadline", "2027-07-25"],
   ];
   for (const [label, value] of dates) fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  // Asked only with par2 off: a PAR 2.0 cycle's Top 5%/20% deadline is its lead deadline.
-  const top5 = screen.queryByLabelText("Top 5%/20% rating submission");
-  if (top5) fireEvent.change(top5, { target: { value: "2027-07-20" } });
-  // Asked only with par2 on.
-  const hardDeadline = screen.queryByLabelText("Hard lead deadline");
-  if (hardDeadline) fireEvent.change(hardDeadline, { target: { value: "2027-07-18" } });
+  fireEvent.change(screen.getByLabelText("Hard lead deadline"), { target: { value: "2027-07-18" } });
 }
 
 describe("ParCycleCreationDialog", () => {
-  it("creates a PAR 2.0 cycle with its ratings and rules, and asks nothing PAR 1.0, with par2 on", () => {
-    setPar2(true);
+  it("creates a PAR 2.0 cycle with its ratings and rules, and asks nothing PAR 1.0", () => {
     render(<ParCycleCreationDialog open onClose={vi.fn()} />);
     expect(screen.queryByText(/Use PAR 2\.0 forms/)).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Employee PAR question" })).not.toBeInTheDocument();
@@ -123,8 +112,7 @@ describe("ParCycleCreationDialog", () => {
     });
   });
 
-  it("gives a department its own self-review deadline, before the lead deadline, with par2 on", () => {
-    setPar2(true);
+  it("gives a department its own self-review deadline, before the lead deadline", () => {
     render(<ParCycleCreationDialog open onClose={vi.fn()} />);
     fillNameAndDates();
     fireEvent.click(screen.getByRole("button", { name: "Add a department's deadline" }));
@@ -148,7 +136,6 @@ describe("ParCycleCreationDialog", () => {
   });
 
   it("can't start once a rating a rule uses is removed", () => {
-    setPar2(true);
     render(<ParCycleCreationDialog open onClose={vi.fn()} />);
     fillNameAndDates();
     expect(screen.getByRole("button", { name: "Start Cycle" })).toBeEnabled();
@@ -160,8 +147,7 @@ describe("ParCycleCreationDialog", () => {
     expect(screen.getByRole("button", { name: "Start Cycle" })).toBeDisabled();
   });
 
-  it("says when the configurations can't load, offers a retry, and can't start, with par2 on", () => {
-    setPar2(true);
+  it("says when the configurations can't load, offers a retry, and can't start", () => {
     const refetch = vi.fn();
     configQuery = { isSuccess: false, isError: true, error: new Error("Network down"), refetch, isFetching: false };
     render(<ParCycleCreationDialog open onClose={vi.fn()} />);
@@ -174,8 +160,7 @@ describe("ParCycleCreationDialog", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it("asks for a hard lead deadline after the lead deadline, with par2 on", () => {
-    setPar2(true);
+  it("asks for a hard lead deadline after the lead deadline", () => {
     render(<ParCycleCreationDialog open onClose={vi.fn()} />);
     fillNameAndDates();
     fireEvent.change(screen.getByLabelText("Hard lead deadline"), { target: { value: "2027-07-15" } });
@@ -186,38 +171,12 @@ describe("ParCycleCreationDialog", () => {
     fireEvent.click(within(screen.getByRole("dialog", { name: "Start PAR Cycle" })).getByRole("button", { name: "Confirm" }));
     expect(mutate.mock.calls[0][0].parLeadHardDeadline).toBe("2027-07-18");
   });
-
-  it("keeps the questions and both rating lists, with par2 off", () => {
-    setPar2(false);
-    render(<ParCycleCreationDialog open onClose={vi.fn()} />);
-    expect(screen.queryByText(/Use PAR 2\.0 forms/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("PAR creation date")).not.toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Employee PAR question" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "PAR ratings" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "360° feedback ratings" })).toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "Leadership group" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Hard lead deadline")).not.toBeInTheDocument();
-
-    fillNameAndDates();
-    fireEvent.click(screen.getByRole("button", { name: "Start Cycle" }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Start PAR Cycle" })).getByRole("button", { name: "Confirm" }));
-    const [payload] = mutate.mock.calls[0];
-    expect(payload.par2Forms).toBeUndefined();
-    expect(payload).not.toHaveProperty("parLeadHardDeadline");
-    expect(payload.parCycleConfigurations).toEqual({
-      employeeParQuestion: "What went well?",
-      threeSixtyReviewQuestion: "What could be better?",
-      parRatings: ["Successful", "Needs Improvements", "Step Up"],
-      threeSixtyReviewRatings: ["Satisfactory", "Unsatisfactory"],
-    });
-  });
 });
 
 describe("ParCycleCreationDialog: a PAR 2.0 cycle's date order", () => {
   const start = () => screen.getByRole("button", { name: "Start Cycle" });
 
-  it("asks for each date after the one before it, with par2 on", () => {
-    setPar2(true);
+  it("asks for each date after the one before it", () => {
     render(<ParCycleCreationDialog open onClose={vi.fn()} />);
     fillNameAndDates();
     expect(start()).toBeEnabled();
@@ -242,30 +201,15 @@ describe("ParCycleCreationDialog: a PAR 2.0 cycle's date order", () => {
     expect(screen.queryByText(/Must be later than/)).not.toBeInTheDocument();
     expect(start()).toBeEnabled();
   });
-
-  it("keeps a PAR 1.0 cycle to today's checks, with par2 off", () => {
-    setPar2(false);
-    render(<ParCycleCreationDialog open onClose={vi.fn()} />);
-    fillNameAndDates();
-    fireEvent.change(screen.getByLabelText("Deadline for 360° feedback"), { target: { value: "2027-07-01" } });
-    expect(screen.queryByText(/Must be later than/)).not.toBeInTheDocument();
-  });
 });
 
 describe("ParCycleCreationDialog: the Top 5%/20% deadline", () => {
-  it("isn't asked for a PAR 2.0 cycle, and is sent as the lead deadline, with par2 on", () => {
-    setPar2(true);
+  it("isn't asked for a PAR 2.0 cycle, and is sent as the lead deadline", () => {
     render(<ParCycleCreationDialog open onClose={vi.fn()} />);
     expect(screen.queryByLabelText("Top 5%/20% rating submission")).not.toBeInTheDocument();
     fillNameAndDates();
     fireEvent.click(screen.getByRole("button", { name: "Start Cycle" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Start PAR Cycle" })).getByRole("button", { name: "Confirm" }));
     expect(mutate.mock.calls[0][0].parSpecialRatingDeadline).toBe("2027-07-15");
-  });
-
-  it("is asked for a PAR 1.0 cycle, with par2 off", () => {
-    setPar2(false);
-    render(<ParCycleCreationDialog open onClose={vi.fn()} />);
-    expect(screen.getByLabelText("Top 5%/20% rating submission")).toBeInTheDocument();
   });
 });
