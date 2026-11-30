@@ -31,7 +31,7 @@ import {
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useDealHistory } from "../api/useMeddpiccData";
 import type { FieldValue, HistoryCall, HistoryEvent, HistoryEventType, HistoryField, RoleProposalValue } from "../types";
-import { confidenceWord, formatFieldValue, rejectReasonLabel } from "../util/meddpiccFormat";
+import { confidenceWord, formatFieldValue, rejectReasonLabel, sameValue } from "../util/meddpiccFormat";
 import { formatDateTime, parseUtc } from "../../util/salesTime";
 import { meetingPath } from "../../util/salesPaths";
 
@@ -139,11 +139,11 @@ function ConfidenceChip({ confidence }: { confidence: number | null }) {
   );
 }
 
-const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
 /** One field of an Approve all: Salesforce's value before, what was written, and how it got there. */
 function ApprovedField({ field }: { field: HistoryField }) {
   const written = field.outcome === "written";
+  // A role is the same person by Contact: Echo's proposal names a suggested Contact, what was
+  // written names the Contact itself, so the two never read alike word for word.
   const edited = written && !sameValue(field.proposed, field.final);
   const skipReason = field.outcome.startsWith("skipped:") ? field.outcome.slice("skipped:".length) : null;
   return (

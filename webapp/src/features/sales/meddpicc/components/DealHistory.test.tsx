@@ -137,20 +137,26 @@ describe("DealHistory", { timeout: 20000 }, () => {
       opportunityId: BRWT,
       truncated: true,
       events: [
-        event({ type: "STAGE_MOVED", at: "2026-11-24T12:00:00Z", by: "am@wso2.com", fromStage: "Qualify", toStage: "Develop", result: "MOVED" }),
-        event({ type: "STAGE_MOVED", at: "2026-11-24T11:00:00Z", by: "am@wso2.com", fromStage: "Develop", toStage: "Commit", result: "REFUSED", message: "Close date is required." }),
+        event({ type: "STAGE_MOVED", at: "2026-11-24T12:00:00Z", by: "am@example.com", fromStage: "Qualify", toStage: "Develop", result: "MOVED" }),
+        event({ type: "STAGE_MOVED", at: "2026-11-24T11:00:00Z", by: "am@example.com", fromStage: "Develop", toStage: "Commit", result: "REFUSED", message: "Close date is required." }),
         event({
-          type: "APPROVED", at: "2026-11-24T10:00:00Z", by: "admin@wso2.com", result: "OK",
+          type: "APPROVED", at: "2026-11-24T10:00:00Z", by: "admin@example.com", result: "OK",
           fields: [
             { fieldKey: "paperProcess", fieldLabel: "Paper process", before: null, proposed: ["PO Required"], final: ["PO Required"], outcome: "written" },
             { fieldKey: "kubernetes", fieldLabel: "Kubernetes", before: "No", proposed: "Yes", final: "Partly", outcome: "written" },
+            // A role approved as suggested: the same Contact, though the two shapes differ.
+            {
+              fieldKey: "champion", fieldLabel: "Champion", before: null, outcome: "written",
+              proposed: { name: "Priya Ranjan", title: "Director", suggestedContactId: "003AA000001aBcDEF1", candidates: [] },
+              final: { contactId: "003AA000001aBcDEF1", name: "Priya Ranjan" },
+            },
             { fieldKey: "metrics", fieldLabel: "Metrics", before: "x", proposed: "x", final: "x", outcome: "skipped:unchanged" },
           ],
         }),
-        event({ type: "APPROVED", at: "2026-11-24T09:00:00Z", by: "am@wso2.com", result: "REJECTED", message: "FIELD_CUSTOM_VALIDATION_EXCEPTION", fields: [] }),
+        event({ type: "APPROVED", at: "2026-11-24T09:00:00Z", by: "am@example.com", result: "REJECTED", message: "FIELD_CUSTOM_VALIDATION_EXCEPTION", fields: [] }),
         event({ type: "SUGGESTION_CHANGED", at: "2026-11-21T09:00:00Z", fieldKey: "decisionProcess", fieldLabel: "Decision process", previous: ["RFP"], value: ["RFI", "POC"], confidence: 0.85, calls: [call] }),
         event({ type: "SUGGESTION_WITHDRAWN", at: "2026-11-21T08:00:00Z", fieldKey: "competition", fieldLabel: "Competition" }),
-        event({ type: "CALL_INCLUDED", at: "2026-11-20T11:00:00Z", by: "am@wso2.com", calls: [call] }),
+        event({ type: "CALL_INCLUDED", at: "2026-11-20T11:00:00Z", by: "am@example.com", calls: [call] }),
         event({ type: "ANALYSIS_FAILED", at: "2026-11-20T10:30:00Z", calls: [call], message: "The transcript was empty." }),
       ],
     });
@@ -159,16 +165,18 @@ describe("DealHistory", { timeout: 20000 }, () => {
     expect(await screen.findByText(/Showing the latest 8 events/)).toBeInTheDocument();
     const list = rows();
     expect(list).toHaveLength(8);
-    expect(list[0]).toHaveTextContent(/am@wso2\.com moved the stage\s*Qualify\s*Develop/);
+    expect(list[0]).toHaveTextContent(/am@example\.com moved the stage\s*Qualify\s*Develop/);
     expect(list[1]).toHaveTextContent("tried to move the stage");
     expect(within(list[1]).getByText("Close date is required.")).toBeInTheDocument();
 
-    expect(list[2]).toHaveTextContent("admin@wso2.com approved 2 fields into Salesforce");
-    expect(within(list[2]).getByText("edited")).toBeInTheDocument();
+    expect(list[2]).toHaveTextContent("admin@example.com approved 3 fields into Salesforce");
+    // Only Kubernetes was changed before approving; the Champion is the Contact Echo suggested.
+    expect(within(list[2]).getAllByText("edited")).toHaveLength(1);
+    expect(within(list[2]).getByText("Priya Ranjan")).toBeInTheDocument();
     expect(within(list[2]).getByText("not written (unchanged)")).toBeInTheDocument();
     expect(within(list[2]).getByText("PO Required")).toBeInTheDocument();
 
-    expect(list[3]).toHaveTextContent("Salesforce refused am@wso2.com's approval");
+    expect(list[3]).toHaveTextContent("Salesforce refused am@example.com's approval");
     expect(within(list[3]).getByText("FIELD_CUSTOM_VALIDATION_EXCEPTION")).toBeInTheDocument();
 
     expect(list[4]).toHaveTextContent("Echo changed its suggestion for Decision process: RFP");
@@ -180,7 +188,7 @@ describe("DealHistory", { timeout: 20000 }, () => {
     );
 
     expect(list[5]).toHaveTextContent("Echo withdrew its suggestion for Competition");
-    expect(list[6]).toHaveTextContent("am@wso2.com added Brightwater discovery to this opportunity");
+    expect(list[6]).toHaveTextContent("am@example.com added Brightwater discovery to this opportunity");
     expect(list[7]).toHaveTextContent("Echo couldn't analyse Brightwater discovery");
     expect(within(list[7]).getByText("The transcript was empty.")).toBeInTheDocument();
   });

@@ -69,7 +69,7 @@ export function resetMockStore(): void {
 }
 
 /** Who the demo's signed-in user is, in the history. */
-export const MOCK_USER_EMAIL = "you@wso2.com";
+export const MOCK_USER_EMAIL = "you@example.com";
 
 const STAGES = MOCK_GATES.stages;
 const FIELDS = MOCK_GATES.fields;
