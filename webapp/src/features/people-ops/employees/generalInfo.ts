@@ -493,8 +493,10 @@ export function generalProblems(before: GeneralDraft, after: GeneralDraft, ctx: 
   if (!AGREEMENT_END_CLEARABLE && before.agreementEndDate && !after.agreementEndDate) {
     p.agreementEndDate = "An agreement end date can't be removed, only changed";
   }
-  if (after.secondaryJobTitle.trim().length > 20) {
-    p.secondaryJobTitle = "Secondary job title must be at most 20 characters";
+  // The column's size and the backend's limit. The People App's onboarding
+  // form said 20, which blocked every edit of a record with a longer title.
+  if (after.secondaryJobTitle.trim().length > 100) {
+    p.secondaryJobTitle = "Secondary job title must be at most 100 characters";
   }
   if (after.jobRole.trim().length > 100) p.jobRole = "Job role must be at most 100 characters";
   if (after.externalDesignation.trim().length > 100) {

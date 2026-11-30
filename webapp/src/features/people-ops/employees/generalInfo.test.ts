@@ -289,6 +289,16 @@ describe("what's wrong", () => {
     });
   });
 
+  // The column and the backend take 100; a cap of 20 left records with a
+  // longer title unable to save any edit.
+  it("takes a secondary job title up to the backend's 100 characters", () => {
+    const longTitle = { ...before, secondaryJobTitle: "a".repeat(100) };
+    expect(generalProblems(longTitle, { ...longTitle, jobRole: "QA" }).secondaryJobTitle).toBeUndefined();
+    expect(generalProblems(before, { ...before, secondaryJobTitle: "a".repeat(101) }).secondaryJobTitle).toBe(
+      "Secondary job title must be at most 100 characters",
+    );
+  });
+
   // The backend can't clear a sub team; the People App left the old one in place.
   it("won't let a sub team be removed", () => {
     const moved = setTeam(before, 51);
