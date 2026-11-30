@@ -59,7 +59,9 @@ Runtime config is read from `window.config`, set by `public/config.js`.
 [`public/config.js.example`](public/config.js.example) is the full, commented list of keys.
 `ONE_WSO2_OTHER_APP_URLS` can instead be set in [`public/other-apps.js`](public/other-apps.js),
 which loads after `config.js` and is replaced per environment at deploy time; the committed copy
-sets nothing.
+sets nothing. A replacement sets only `window.config.ONE_WSO2_OTHER_APP_URLS` and never replaces
+`window.config` with a new object, which would drop every key `config.js` set. Serve it with the same caching
+as `config.js`, so a changed link reaches browsers without a redeploy.
 
 ### App-wide keys
 
