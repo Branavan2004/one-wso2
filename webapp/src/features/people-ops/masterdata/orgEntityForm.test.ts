@@ -23,7 +23,7 @@ import {
   toUpdatePayload,
   validateOrgEntityForm,
 } from "@features/people-ops/masterdata/orgEntityForm";
-import { filterOrgEntities } from "@features/people-ops/masterdata/orgEntityFilter";
+import { filterOrgEntities, sortOrgEntities } from "@features/people-ops/masterdata/orgEntityFilter";
 import type { OrgChartEntity } from "@features/people-ops/api/peopleOpsTypes";
 
 function entity(overrides: Partial<OrgChartEntity> = {}): OrgChartEntity {
@@ -147,10 +147,10 @@ describe("deactivationBlockedReason", () => {
 
   it("explains the block and agrees with itself on plurals", () => {
     expect(deactivationBlockedReason(entity({ activeEmployeeCount: 1 }))).toContain(
-      "1 active employee ",
+      "1 active employee or new joiner ",
     );
     expect(deactivationBlockedReason(entity({ activeEmployeeCount: 4 }))).toContain(
-      "4 active employees ",
+      "4 active employees or new joiners ",
     );
   });
 });
@@ -254,5 +254,40 @@ describe("filterOrgEntities", () => {
       // Grace heads an inactive entity; a name match must not override that.
       expect(filterOrgEntities(rows, "Hopper", "active", headName)).toEqual([]);
     });
+  });
+});
+
+// The People App lets every column of these tables sort from its header.
+describe("sortOrgEntities", () => {
+  const rows = [
+    entity({ id: 1, name: "beta", headEmail: "zed@example.com", activeEmployeeCount: 3, isActive: true }),
+    entity({ id: 2, name: "Alpha", headEmail: "", activeEmployeeCount: 12, isActive: false }),
+    entity({ id: 3, name: "gamma", headEmail: "amy@example.com", activeEmployeeCount: 0, isActive: true }),
+  ];
+  const ids = (list: OrgChartEntity[]) => list.map((e) => e.id);
+
+  it("sorts by name, ignoring case", () => {
+    expect(ids(sortOrgEntities(rows, { key: "name", direction: "asc" }))).toEqual([2, 1, 3]);
+    expect(ids(sortOrgEntities(rows, { key: "name", direction: "desc" }))).toEqual([3, 1, 2]);
+  });
+
+  it("sorts by active employees as numbers", () => {
+    expect(ids(sortOrgEntities(rows, { key: "employees", direction: "asc" }))).toEqual([3, 1, 2]);
+  });
+
+  // The column shows the head's name, so that's what it sorts by; nobody
+  // heading it sorts last either way.
+  it("sorts by the head's name, with no head last", () => {
+    const headName = (email: string) => (email === "zed@example.com" ? "Aaron Zed" : "Zoe Amy");
+    expect(ids(sortOrgEntities(rows, { key: "head", direction: "asc" }, headName))).toEqual([1, 3, 2]);
+    expect(ids(sortOrgEntities(rows, { key: "head", direction: "desc" }, headName))).toEqual([3, 1, 2]);
+  });
+
+  it("sorts active before inactive", () => {
+    expect(ids(sortOrgEntities(rows, { key: "status", direction: "asc" }))).toEqual([1, 3, 2]);
+  });
+
+  it("leaves the list as it came without a sort", () => {
+    expect(ids(sortOrgEntities(rows, null))).toEqual([1, 2, 3]);
   });
 });

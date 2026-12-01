@@ -31,29 +31,32 @@ import { REPORTS_EYEBROW } from "../reports/reportRoutes";
 // definition in the past for anyone who has left, so it could only ever be a
 // no-op here.
 //
-// "Include marked leavers" IS offered, but off by default and worded for this
-// report. The backend widens the status filter to `Left OR Marked leaver`,
-// which here means resignations that haven't taken effect yet — someone who
-// resigned but is still working their notice. Worth being able to see; wrong
-// to include silently in a count of who has left.
+// "Include marked leavers" is offered, worded for this report ("Include people
+// serving notice"), and on by default, as in the People App. The backend
+// widens the status filter to `Left OR Marked leaver`, which here means
+// resignations that haven't taken effect yet — someone who resigned but is
+// still working their notice. People Ops counts a resignation from the moment
+// it's recorded; turning it off narrows the report to people who have
+// actually left.
 export default function ResignationsReportPage() {
   return (
     <PeopleOpsShell
       eyebrow={REPORTS_EYEBROW}
+      access="readAnyEmployee"
       title="Resignations"
-      subtitle="Everyone who has left, with their resignation dates and reasons. Preview here, then export the full dataset as CSV."
+      subtitle="Everyone who has resigned, including people still serving their notice, with their resignation dates and reasons. Preview here, then export the full dataset as CSV."
     >
       <EmployeeReportTable
         employeeStatus={EmployeeStatus.Left}
         countChipLabel="Total resigned"
         downloadFilenamePrefix="resigned-employees"
         showExcludeFutureFilter={false}
-        // Offered but OFF by default. Turning it on widens the status filter
-        // to "Marked leaver", i.e. people who have resigned but are still
-        // working their notice — a resignation that hasn't taken effect yet.
-        // Useful to see, but it would be wrong to fold silently into a
-        // report whose headline count answers "how many people have left".
+        // ON by default, as in the People App: People Ops counts a resignation
+        // from the moment it is recorded, so people still working their notice
+        // ("Marked leaver") are in the total and the CSV. Turning it off
+        // narrows the report to people who have actually left.
         showIncludeMarkedLeaversFilter
+        defaultIncludeMarkedLeavers
         markedLeaversLabel="Include people serving notice"
         previewAlertText={
           <>

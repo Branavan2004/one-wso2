@@ -45,9 +45,10 @@ export interface MeProfile {
 // caller's own identity is what the backend authorizes against; only the
 // employee record being displayed changes.
 //
-// Access is the backend's call: GET /employees/{id} and /personal-info allow
-// an ADMIN caller to read anyone, and 403 otherwise. Passing an id here is
-// therefore a request, not a grant.
+// Access is the backend's call: GET /employees/{id} serves admin, Employee
+// View and Resignation for anyone, a lead for their team, and everyone for
+// themselves; /personal-info drops the lead case. Anything else is a 403.
+// Passing an id here is therefore a request, not a grant.
 export function useMeProfile(employeeId?: string, enabled = true) {
   const { isSignedIn } = useAsgardeo();
   const getAccessToken = useAccessToken();

@@ -29,6 +29,7 @@ import AuthDebugPanel from "@features/debug/AuthDebugPanel";
 import AppShellLayout from "@layouts/AppShellLayout";
 import IdleTimeoutProvider from "@context/idle-timeout/IdleTimeoutProvider";
 import SessionExpiryWatcher from "@components/session-expiry/SessionExpiryWatcher";
+import PageErrorBoundary from "@components/error-boundary/PageErrorBoundary";
 import { isFullPageLocation, isRaillessLocation } from "@layouts/fullPageRoutes";
 
 const SIDEBAR_COLLAPSED_KEY = "one-wso2.sidebar.collapsed";
@@ -146,7 +147,11 @@ export default function AppLayout(): JSX.Element {
               p: 3,
             }}
           >
-            <Outlet />
+            {/* A crash in one page stays in this area; the top bar and the rail
+                keep working, and moving to another page clears it. */}
+            <PageErrorBoundary resetKey={location.pathname}>
+              <Outlet />
+            </PageErrorBoundary>
           </Box>
           <AppFooter />
         </AppShellLayout>

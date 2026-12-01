@@ -136,7 +136,8 @@ function OrgEntityDialogBody({
           sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pb: 1 }}
         >
           <Typography component="span" variant="h6">
-            {isEdit ? `Edit ${label}` : `Add ${label}`}
+            {/* Names what's being edited, as the People App does. */}
+            {isEdit && entity ? `Edit ${label}: ${entity.name}` : `Add ${label}`}
           </Typography>
           <IconButton size="small" onClick={onClose} disabled={submitting} aria-label="Close">
             <XIcon size={18} />

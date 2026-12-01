@@ -75,11 +75,17 @@ import { isEngagementAppBackendConfigured } from "@config/apiConfig";
 import { isPreviewEnabled } from "@config/previewFeatures";
 import AppLayout from "@layouts/AppLayout";
 import ActiveEmployeesReportPage from "@features/people-ops/pages/ActiveEmployeesReportPage";
+import GroupRedirect from "@features/people-ops/components/GroupRedirect";
 import ResignationsReportPage from "@features/people-ops/pages/ResignationsReportPage";
 import OrgStructurePage from "@features/people-ops/pages/OrgStructurePage";
+import CareerFunctionsPage from "@features/people-ops/pages/CareerFunctionsPage";
+import LeadershipAttributesPage from "@features/people-ops/pages/LeadershipAttributesPage";
+import SingleOnboardingPage from "@features/people-ops/pages/SingleOnboardingPage";
+import BulkOnboardingPage from "@features/people-ops/pages/BulkOnboardingPage";
 import MySubscriptionsPage from "@features/subscriptions/pages/MySubscriptionsPage";
 import ManageSubscriptionsPage from "@features/subscriptions/pages/ManageSubscriptionsPage";
 import EmployeeDetailPage from "@features/people-ops/pages/EmployeeDetailPage";
+import AllEmployeesPage from "@features/people-ops/pages/AllEmployeesPage";
 import MyProfilePage from "@features/my/pages/MyProfilePage";
 import ParGroupPage, {
   ParGroupIndex,
@@ -329,8 +335,6 @@ export default function App() {
             <Route path="assigned" element={<InfraReviewAssignedTab />} />
             <Route path="all" element={<InfraReviewAllTab />} />
           </Route>
-          {/* My Team — placeholder for now; the real subordinates view is on
-              hold this iteration (mirrors people-app's lead-only nav item). */}
           {/* My Team — a lead's reporting chain, ported from people-app. */}
           <Route path="me/my-team" element={<MyTeamPage />} />
           <Route path="me/my-team/:employeeId" element={<TeamMemberPage />} />
@@ -980,10 +984,25 @@ export default function App() {
             <Route path="by-cycle" element={<CycleHistoryTab />} />
             <Route path="people-hr-archive" element={<PeopleHrArchiveTab />} />
           </Route>
-          {/* People Ops reports. Admin-only, but enforced by the backend and
-              explained by PeopleOpsShell — there is no route-level guard, so
-              a non-admin reaching this URL gets the shell's "no access"
-              message rather than a blank page. */}
+          {/* People Ops reports. Open to admin, Employee View and Resignation
+              (people-app's allowRoles), enforced by the backend and explained
+              by PeopleOpsShell — there is no route-level guard, so anyone
+              else reaching this URL gets the shell's "no access" message
+              rather than a blank page. */}
+          {/* A group's own address opens its first page, as the People App's
+              did — so an old People App link maps straight across. */}
+          <Route
+            path="people-ops/reports"
+            element={<GroupRedirect to="/people-ops/reports/active-employees" />}
+          />
+          <Route
+            path="people-ops/master-data"
+            element={<GroupRedirect to="/people-ops/master-data/org-structure" />}
+          />
+          <Route
+            path="people-ops/onboarding"
+            element={<GroupRedirect to="/people-ops/onboarding/single" />}
+          />
           <Route
             path="people-ops/reports/active-employees"
             element={<ActiveEmployeesReportPage />}
@@ -992,14 +1011,29 @@ export default function App() {
             path="people-ops/reports/resignations"
             element={<ResignationsReportPage />}
           />
-          {/* Master Data → Org Structure. The four org-chart entity tabs;
-              the hierarchy drill-down is still to come. */}
+          {/* Master Data → Org Structure: the hierarchy drill-down and the
+              four org-chart entity tabs. */}
           <Route
             path="people-ops/master-data/org-structure"
             element={<OrgStructurePage />}
           />
-          {/* One employee's record, reached from a report row. Same admin
-              gate; the backend allows an admin to read any employee. */}
+          {/* Master Data → Career Functions (with their designations) and
+              Leadership Attributes, as in the People App. Admin only. */}
+          <Route
+            path="people-ops/master-data/career-functions"
+            element={<CareerFunctionsPage />}
+          />
+          <Route
+            path="people-ops/master-data/leadership-attributes"
+            element={<LeadershipAttributesPage />}
+          />
+          {/* The organisation's employee list — people-app's Employees › All —
+              and one employee's record, reached from it or a report row. Same
+              gate as the reports; the backend lets those roles read anyone. */}
+          <Route path="people-ops/employees" element={<AllEmployeesPage />} />
+          {/* Onboarding: one employee through the wizard, or a CSV of them. */}
+          <Route path="people-ops/onboarding/single" element={<SingleOnboardingPage />} />
+          <Route path="people-ops/onboarding/bulk" element={<BulkOnboardingPage />} />
           <Route
             path="people-ops/employees/:employeeId"
             element={<EmployeeDetailPage />}

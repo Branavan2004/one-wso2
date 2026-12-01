@@ -22,6 +22,7 @@ import {
   TableBody,
   TableCell,
   TableHead,
+  TablePagination,
   TableRow,
   TableSortLabel,
   Tooltip,
@@ -31,12 +32,12 @@ import { useNavigate } from "react-router";
 import type { JSX, ReactNode } from "react";
 // Shared table furniture, currently living in the CRM Upload feature. Hoisting
 // it to src/components/ is a separate mechanical change — seven files consume it.
-import { Empty, Panel, PagingFooter } from "@features/marketing-ops/crm-upload/components/CrmUi";
+import { Empty, Panel } from "@features/marketing-ops/crm-upload/components/CrmUi";
 import { NUMERIC, TH } from "@features/marketing-ops/crm-upload/components/crmStyles";
 import type { Employee, EmployeeSort } from "../../api/types";
 import { employeeStatusMeta } from "../util/employeeStatus";
 import { cameThrough, isAdditionalReport, viaLabel } from "../util/reportingLine";
-import { formatStartDate, type SortableField } from "../util/teamSearch";
+import { TEAM_PAGE_SIZES, formatStartDate, type SortableField } from "../util/teamSearch";
 import EmployeeAvatar from "./EmployeeAvatar";
 
 /**
@@ -241,9 +242,12 @@ export default function MyTeamTable({
   sort,
   isFetching,
   hasFilters,
+  searchOnly,
   onSort,
   onPageChange,
+  onPageSizeChange,
   onClearFilters,
+  onClearSearch,
 }: {
   employees: Employee[];
   viewerEmail?: string;
@@ -252,10 +256,21 @@ export default function MyTeamTable({
   pageSize: number;
   sort: EmployeeSort;
   isFetching: boolean;
+  /** Anything at all is narrowing the list, the search included. */
   hasFilters: boolean;
+  /**
+   * The search is the ONLY thing narrowing it. "Clear filters" keeps the
+   * search, so then it would have nothing to clear — the empty state offers to
+   * clear the search instead.
+   */
+  searchOnly: boolean;
   onSort: (field: SortableField) => void;
+  /** 1-based, as the page is everywhere on My Team. */
   onPageChange: (page: number) => void;
+  /** One of TEAM_PAGE_SIZES. */
+  onPageSizeChange: (pageSize: number) => void;
   onClearFilters: () => void;
+  onClearSearch: () => void;
 }): JSX.Element {
   const navigate = useNavigate();
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -349,10 +364,10 @@ export default function MyTeamTable({
             ) : hasFilters ? (
               <Box sx={{ textAlign: "center", py: 4 }}>
                 <Typography sx={{ fontSize: 13, color: "text.disabled", mb: 1.5 }}>
-                  No one matches these filters.
+                  {searchOnly ? "No one matches this search." : "No one matches these filters."}
                 </Typography>
-                <Button size="small" variant="outlined" onClick={onClearFilters}>
-                  Clear filters
+                <Button size="small" variant="outlined" onClick={searchOnly ? onClearSearch : onClearFilters}>
+                  {searchOnly ? "Clear search" : "Clear filters"}
                 </Button>
               </Box>
             ) : (
@@ -362,17 +377,18 @@ export default function MyTeamTable({
           </Box>
       </Panel>
 
-      {/* Outside the Panel on purpose: PagingFooter carries its own top margin
-          and no horizontal padding, so nested inside a bordered, overflow-hidden
-          panel its first character sits flush against the border. The existing
-          consumer places it below the panel too. */}
+      {/* All Employees' pager, so the two employee lists page alike: rows a
+          page (10 / 25 / 50), "1–10 of N", previous and next. It counts pages
+          from 0; My Team from 1. */}
       {total > 0 && (
-        <PagingFooter
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          pageCount={pageCount}
-          onPageChange={onPageChange}
+        <TablePagination
+          component="div"
+          count={total}
+          page={Math.min(page, pageCount) - 1}
+          rowsPerPage={pageSize}
+          rowsPerPageOptions={[...TEAM_PAGE_SIZES]}
+          onPageChange={(_, next) => onPageChange(next + 1)}
+          onRowsPerPageChange={(event) => onPageSizeChange(Number(event.target.value))}
         />
       )}
     </>

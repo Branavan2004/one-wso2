@@ -19,13 +19,12 @@
 // object — an Active report with no status filter would not be an Active
 // report.
 //
-// Extracted from the table component because the two reports now differ in a
-// way that is easy to break silently: both offer "include marked leavers",
-// but Active defaults it ON (people serving notice are still staff) and
-// Resignations defaults it OFF (they have not left yet). Getting that
-// backwards changes a headline count without any visible error.
+// Both reports offer "include marked leavers" and both default it ON, as the
+// People App does: on Active, people serving notice are still staff; on
+// Resignations, People Ops counts a resignation from the moment it's recorded.
+// Getting a default wrong changes a headline count without any visible error.
 
-import type { EmployeeStatus, Filters } from "../api/peopleOpsTypes";
+import { EmployeeStatus, type Filters } from "../api/peopleOpsTypes";
 
 export interface BaselineOptions {
   employeeStatus: EmployeeStatus;
@@ -48,4 +47,24 @@ export function baselineFiltersFor({
     base.includeMarkedLeavers = true;
   }
   return base;
+}
+
+/**
+ * The filters actually sent, for the preview AND the CSV.
+ *
+ * Future joiners hold the New joiner status until their start date, so the
+ * Active report — filtered to Active — can only include them by asking for
+ * that status as well. With "Exclude future joiners" off this adds a status
+ * list, which the backend takes over the single status; turning the switch
+ * off used to change nothing at all. The single status stays: the CSV export
+ * reads it for the file's name and layout. People serving notice stay in or
+ * out with their own toggle.
+ */
+export function requestFiltersFor(applied: Filters): Filters {
+  if (applied.employeeStatus !== EmployeeStatus.Active) return applied;
+  if (applied.excludeFutureStartDate === true) return applied;
+  if ((applied.employeeStatuses?.length ?? 0) > 0) return applied;
+  const statuses = [EmployeeStatus.Active, EmployeeStatus.NewJoiner];
+  if (applied.includeMarkedLeavers === true) statuses.push(EmployeeStatus.MarkedLeaver);
+  return { ...applied, employeeStatuses: statuses };
 }

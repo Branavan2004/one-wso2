@@ -24,6 +24,9 @@ export enum EmployeeStatus {
   Active = "Active",
   Left = "Left",
   MarkedLeaver = "Marked leaver",
+  // Accepted offers whose start date hasn't come; the scheduler moves them to
+  // Active on the day. The Active report reaches them only by asking for this.
+  NewJoiner = "New joiner",
 }
 
 // A row of POST /employees/search. Every nullable field here is genuinely
@@ -74,6 +77,25 @@ export interface Employee {
   unitId: number | null;
   house: string | null;
   houseId: number | null;
+  /** Active leadership attribute names, comma-joined by the backend. */
+  leadershipGroups: string | null;
+  // Personal details. Sent only to the org-wide roles (admin, Employee View,
+  // Resignation) — which are the only ones who can open these reports — and
+  // shown only when someone picks those columns.
+  nicOrPassport?: string | null;
+  dateOfBirth?: string | null;
+  nationality?: string | null;
+  personalEmail?: string | null;
+  personalPhone?: string | null;
+  residentNumber?: string | null;
+  addressLine1?: string | null;
+  addressLine2?: string | null;
+  city?: string | null;
+  stateOrProvince?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+  /** Active contacts flattened by the backend: "name - relationship - mobile; …". */
+  emergencyContacts?: string | null;
 }
 
 export interface FilteredEmployeesResponse {
@@ -84,11 +106,15 @@ export interface FilteredEmployeesResponse {
 // The filter set both the preview search and the CSV generator accept.
 // Every key is optional; an omitted key means "don't filter on this".
 //
-// Two pairs are mutually exclusive by backend contract — set one or the
-// other, never both:
+// Two pairs overlap, a single value and a list. When the list isn't empty, the
+// backend uses it and ignores the single value (its documented rule), along
+// with includeMarkedLeavers, which only goes with the single status:
 //   employmentTypeId  ⟷ employmentTypeIds
 //   employeeStatus    ⟷ employeeStatuses
-// The filter drawer clears the sibling whenever it sets one of these.
+// The filter drawer clears the sibling whenever it sets one of these. The
+// reports send both statuses on purpose (see requestFiltersFor): the list
+// picks the rows, and the CSV export still reads the single status for the
+// file's name and layout.
 export interface Filters {
   businessUnitId?: number;
   teamId?: number;
@@ -102,6 +128,8 @@ export interface Filters {
   employmentTypeIds?: number[];
   managerEmail?: string;
   gender?: string;
+  /** People holding EVERY one of these attributes (the backend ANDs them). */
+  leadershipGroupIds?: number[];
   employeeStatus?: EmployeeStatus;
   employeeStatuses?: EmployeeStatus[];
   directReports?: boolean;
@@ -130,8 +158,8 @@ export interface EmployeeSearchPayload {
   pagination: Pagination;
   sort: Sort;
   // Restricts results to the caller's own reports. The reports always send
-  // false: they are org-wide by definition, and the backend only serves the
-  // org-wide form to ADMIN callers.
+  // false: they are org-wide by definition, and the backend serves the
+  // org-wide form to admin, Employee View and Resignation (canReadAnyEmployee).
   leadOnly?: boolean;
 }
 
@@ -207,6 +235,34 @@ export interface EmploymentType {
   isActive: boolean;
 }
 
+// GET /employees/{id}/scheduled-changes — a General information change queued
+// for a later date. `changes` is keyed by DATABASE column (team_id,
+// manager_email, …); the banner turns those into labels.
+export interface ScheduledChange {
+  id: number;
+  employeeId: number;
+  /** The employee ID as people say it; checked against the one asked for. */
+  employeeIdentifier?: string;
+  /** YYYY-MM-DD, a calendar day where the employee works. */
+  effectiveDate: string;
+  changes: Record<string, unknown>;
+  expected: Record<string, unknown>;
+  status: string;
+  appliedOn: string | null;
+  failureReason: string | null;
+  createdBy: string;
+  createdOn: string;
+}
+
+// GET /leadership-groups. Without includeInactive (admin only) it returns the
+// active attributes, which is all a filter should offer.
+export interface LeadershipGroup {
+  id: number;
+  name: string;
+  /** Only with `?includeInactive=true` does a retired one come back. */
+  isActive?: boolean;
+}
+
 export interface Manager {
   employeeId: string;
   workEmail: string;
@@ -231,7 +287,7 @@ export interface OrgChartEntity {
   headEmail: string;
   isActive: boolean;
   /**
-   * Employees currently assigned. Non-zero blocks deactivation: the backend
+   * Active employees and new joiners currently assigned. Non-zero blocks deactivation: the backend
    * rejects it with a 400, and the edit dialog disables the toggle so the
    * refusal is visible before anyone tries.
    */
@@ -351,6 +407,6 @@ export interface EmployeeBasicInfo {
   externalDesignation?: string | null;
 }
 
-// The genders the backend recognises for the gender filter. Mirrors
-// people-app's EmployeeGenders constant.
-export const EMPLOYEE_GENDERS = ["Male", "Female", "Other"] as const;
+// The genders the backend stores — people-app's EmployeeGenders, and the
+// personal_info column's default 'Not Specified'. "Other" is not one of them.
+export const EMPLOYEE_GENDERS = ["Male", "Female", "Not Specified"] as const;

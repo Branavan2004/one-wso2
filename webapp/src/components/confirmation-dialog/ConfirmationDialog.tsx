@@ -26,6 +26,9 @@ export interface ConfirmationContent {
   confirmLabel?: string;
   /** Defaults to "secondary" (every existing caller's current look). */
   confirmColor?: "primary" | "secondary" | "error";
+  /** Defaults to "Cancel" — override where backing out has a clearer name
+   * (e.g. "Keep changes" on a discard prompt). */
+  cancelLabel?: string;
 }
 
 /**
@@ -50,7 +53,7 @@ export default function ConfirmationDialog({
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
         <Button size="small" onClick={onClose}>
-          Cancel
+          {content.cancelLabel ?? "Cancel"}
         </Button>
         <Button
           size="small"

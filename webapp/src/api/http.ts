@@ -342,6 +342,15 @@ export async function authedPost<T>(
   });
 }
 
+// Authed POST of a multipart form — a file upload. No Content-Type of our
+// own: the browser writes it, with the boundary the body needs. Same
+// response and error semantics as authedPost.
+export async function authedPostForm<T>(url: string, accessToken: string, form: FormData): Promise<T | null> {
+  const res = await fetchWithReauth(url, { method: "POST", headers: buildHeaders(), body: form }, accessToken);
+  if (!res.ok) await throwFromError(url, res, "authedPostForm");
+  return readJsonOrNull<T>(res, url);
+}
+
 // Authed POST with a JSON body whose RESPONSE is plain text, not JSON —
 // currently the People Ops CSV report generator, which streams a whole
 // filtered dataset back as text/csv. Kept separate from authedPost rather

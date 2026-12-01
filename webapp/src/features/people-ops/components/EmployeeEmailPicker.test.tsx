@@ -18,25 +18,31 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 // This picker takes an `enabled` prop, so its query is often switched off —
 // which is exactly the case React Query leaves `pending` for good. Reading that
 // flag showed a spinner forever in the one situation where nothing was ever
 // going to arrive.
-const roster = { fetching: false, enabledSeen: [] as boolean[] };
+const roster = {
+  fetching: false,
+  failed: false,
+  enabledSeen: [] as boolean[],
+  thumbnail: null as string | null,
+};
 
 vi.mock("../api/useOrgChartEntities", () => ({
   useEmployeesBasicInfo: (enabled = true) => {
     roster.enabledSeen.push(enabled);
     return {
       data: roster.fetching ? undefined : [
-        { workEmail: "ada@wso2.com", firstName: "Ada", lastName: "Lovelace", employeeThumbnail: null },
+        { workEmail: "ada@example.com", firstName: "Ada", lastName: "Lovelace", employeeThumbnail: roster.thumbnail },
       ],
       // A disabled query: pending, because it never resolves; not loading,
       // because it never fetches.
       isPending: roster.fetching || !enabled,
       isLoading: roster.fetching && enabled,
-      isError: false,
+      isError: roster.failed,
     };
   },
 }));
@@ -46,6 +52,35 @@ const { default: EmployeeEmailPicker } = await import("./EmployeeEmailPicker");
 beforeEach(() => {
   roster.fetching = false;
   roster.enabledSeen.length = 0;
+  roster.thumbnail = null;
+  roster.failed = false;
+});
+
+// An empty picker reads as "nobody works here" unless it says why.
+describe("when the staff list fails to load", () => {
+  it("says so under the field", () => {
+    roster.failed = true;
+    show();
+    expect(screen.getByText(/Couldn't load the staff list/)).toBeInTheDocument();
+  });
+});
+
+// The photo host refuses a request that carries a Referer, and an avatar then
+// quietly falls back to initials.
+describe("photos", () => {
+  it("asks for the chosen person's photo without a referrer", () => {
+    roster.thumbnail = "https://photos.example/ada.jpg";
+    const { container } = show({ value: "ada@example.com" });
+    expect(container.querySelector("img")).toHaveAttribute("referrerpolicy", "no-referrer");
+  });
+
+  it("asks for each option's photo without a referrer", async () => {
+    roster.thumbnail = "https://photos.example/ada.jpg";
+    show();
+    await userEvent.setup().click(screen.getByRole("combobox", { name: /Employee/ }));
+    const option = await screen.findByRole("option", { name: /Ada Lovelace/ });
+    expect(option.querySelector("img")).toHaveAttribute("referrerpolicy", "no-referrer");
+  });
 });
 
 const show = (props: Record<string, unknown> = {}) =>

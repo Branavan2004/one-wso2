@@ -74,6 +74,8 @@ export default function PersonCell({ email, placeholder = "—" }: PersonCellPro
     <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
       <Avatar
         src={person?.employeeThumbnail ?? undefined}
+        // The photo host refuses a request that carries a Referer.
+        imgProps={{ referrerPolicy: "no-referrer" }}
         sx={{ width: 24, height: 24, fontSize: 10, fontWeight: 700, flexShrink: 0 }}
       >
         {initials}

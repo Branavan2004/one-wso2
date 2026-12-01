@@ -18,8 +18,8 @@
 // kinds. All four share one shape and one pair of endpoints, differing only
 // in URL, so one hook family serves all of them and the screen passes a kind.
 //
-// Separate from useOrgMasterData despite hitting the same collection URLs,
-// and deliberately so: that hook feeds the report filter dropdowns and wants
+// Separate from useOrgReference despite hitting the same collection URLs,
+// and deliberately so: that hook feeds the filter dropdowns and wants
 // only ACTIVE entities, normalised to {id, label}. This one manages them, so
 // it asks for inactive rows too and keeps every field. Sharing a cache entry
 // would have one screen's needs silently change the other's contents.
@@ -36,6 +36,8 @@ import {
 import { useAccessToken } from "@hooks/useAccessToken";
 import { peopleBackendUrl, peopleServiceUrls } from "@config/apiConfig";
 import { foldIdentityError, useAsgardeoSub } from "@hooks/useAsgardeoSub";
+import { ORG_REFERENCE_KEY } from "@features/my/api/useOrgReference";
+import { HIERARCHY_KEY } from "./useOrgHierarchy";
 import type {
   CreateOrgChartEntityPayload,
   EmployeeBasicInfo,
@@ -177,9 +179,9 @@ export function useEmployeesBasicInfo(enabled = true) {
 }
 
 // Refresh everything derived from a kind after a write: this screen's own
-// list, and the report filter dropdowns, which read the same entities through
-// useOrgMasterData under a different key and would otherwise show a stale name
-// for up to 30 minutes.
+// list, and the filter dropdowns on My Team and the reports, which read the
+// same entities under a different key and would otherwise show a stale name
+// for hours.
 //
 // This AWAITS a refetch of the visible list rather than firing an
 // invalidation and moving on. The app sets `refetchOnMount: false` globally
@@ -189,13 +191,17 @@ export function useEmployeesBasicInfo(enabled = true) {
 // still up while the table reloads, so it closes onto fresh data instead of
 // flashing the old row for a moment.
 //
-// The filter dropdowns are a plain invalidate: they are usually not mounted,
-// nobody is waiting on them, and they will refetch when next opened.
+// The other copies — the shared lists behind My Team's and the reports'
+// filters (useOrgReference, under ORG_REFERENCE_KEY) and the Hierarchy tab —
+// are refetched too, not merely invalidated, and for the same reason: with
+// refetchOnMount off, a stale copy that isn't on screen would be shown as it
+// was when next opened. Nobody waits on them, so they aren't awaited.
 function useRefreshOrgData(kind: OrgEntityKind) {
   const qc = useQueryClient();
   return async () => {
     await qc.refetchQueries({ queryKey: ["people-ops", "org-chart", kind] });
-    void qc.invalidateQueries({ queryKey: ["people-ops", "org"] });
+    void qc.refetchQueries({ queryKey: ORG_REFERENCE_KEY });
+    void qc.refetchQueries({ queryKey: HIERARCHY_KEY });
   };
 }
 
@@ -221,7 +227,7 @@ export function useCreateOrgChartEntity(kind: OrgEntityKind) {
 // PATCH an existing entity. Callers send only what changed.
 //
 // Deactivation (isActive: false) is refused with a 400 when the entity still
-// has employees assigned; the message says how many. The dialog disables the
+// has Active or New joiner employees assigned. The dialog disables the
 // toggle in that case, so this path is the backstop for a count that changed
 // between load and save rather than the normal way anyone meets that rule.
 export function useUpdateOrgChartEntity(kind: OrgEntityKind) {

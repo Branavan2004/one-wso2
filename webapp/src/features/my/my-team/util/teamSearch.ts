@@ -25,6 +25,7 @@ import type {
   EmployeeSort,
   EmployeeStatusFilter,
 } from "../../api/types";
+import { formatProfileDate } from "../../api/derive";
 
 /**
  * Applied filter state.
@@ -67,16 +68,23 @@ export const DEFAULT_FILTERS: AppliedFilters = {
   employmentTypeId: null,
   managerEmail: null,
   gender: null,
-  // Hides people who have left, matching the source's default.
-  employeeStatuses: ["Active", "Marked leaver"],
+  // people-app's current-employee scope: everyone but those who have left.
+  // New joiner is included so that turning "Exclude future joiners" off is
+  // enough to show them; while it is on, the backend drops them by status.
+  employeeStatuses: ["Active", "Marked leaver", "New joiner"],
   directReports: false,
   excludeFutureStartDate: true,
 };
 
 export const DEFAULT_SORT: EmployeeSort = { sortField: "employeeId", sortOrder: "ASC" };
 
-/** Fixed, as every table in this app is. */
-export const PAGE_SIZE = 25;
+/**
+ * Rows a page, chosen below the table: the same choice as All Employees, so
+ * the two employee lists page alike. The People App
+ * offered 5–25, starting at 10.
+ */
+export const TEAM_PAGE_SIZES = [10, 25, 50] as const;
+export const PAGE_SIZE = 10;
 
 /** Server limits, from the backend's Pagination record. */
 const MIN_LIMIT = 1;
@@ -168,8 +176,7 @@ function sameStatuses(a: readonly string[], b: readonly string[]): boolean {
  *
  * The page is DERIVED from this rather than reset by an effect: when the key
  * changes, the page falls back to 1 on its own. Sort and page size are included
- * on purpose — the source app reset the page for filters but not for page size,
- * which is how a high page plus a larger size could request rows past the end.
+ * on purpose, so any change to what's being viewed starts from the top.
  *
  * Canonicalised so equivalent states produce equal keys: object keys sorted, and
  * statuses sorted so reordering chips does not throw you back to page 1.
@@ -202,6 +209,13 @@ export type SearchInputProblem = "length" | "format" | null;
  * becomes a request. The source app silently swallowed the offending keystroke,
  * leaving no way to tell why the field would not accept it.
  */
+/** What to tell the reader about a search problem — one wording for every employee search. */
+export function searchProblemMessage(problem: SearchInputProblem): string | null {
+  if (problem === "length") return "Search is limited to 100 characters.";
+  if (problem === "format") return "Letters, numbers, spaces and @ . _ - ' + only.";
+  return null;
+}
+
 export function validateSearchInput(value: string): SearchInputProblem {
   if (value.length > SEARCH_MAX_LENGTH) return "length";
   if (!SEARCH_PATTERN.test(value)) return "format";
@@ -262,27 +276,9 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * "7 Mar 2021", or "-".
- *
- * Parsed by components rather than by `new Date("YYYY-MM-DD")`, which is read as
- * UTC midnight and renders as the previous day in any negative offset.
+ * "7 Mar 2021", or "-" — the My Team table's placeholder. The parsing, and the
+ * refusal of dates that cannot exist, live in formatProfileDate.
  */
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 export function formatStartDate(raw: string | null | undefined): string {
-  if (typeof raw !== "string") return "-";
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw.trim());
-  if (!m) return "-";
-  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const name = MONTHS[month - 1];
-  if (!name) return "-";
-  // The day was previously unchecked, so "2021-02-31" rendered as "31 Feb 2021"
-  // and "…-00" as "0 Feb 2021" — a date presented as fact that cannot exist.
-  // Round-tripping through Date is what catches it: Date rolls overflow forward
-  // instead of rejecting it, so comparing the parts back is the actual test.
-  const d = new Date(year, month - 1, day);
-  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
-    return "-";
-  }
-  return `${day} ${name} ${year}`;
+  return formatProfileDate(raw, "-");
 }

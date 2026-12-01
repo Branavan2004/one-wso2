@@ -81,6 +81,57 @@ describe("once /user-info has answered", () => {
     userInfo.data = { privileges: [] };
     expect(gate().isAdmin).toBe(false);
   });
+
+  // people-app's canReadAnyEmployee (backend service.bal): admin, Employee
+  // View or Resignation. The reports and employee records are open to all
+  // three there; admin alone is still what Master Data needs.
+  it.each([
+    ["admin", ADMIN],
+    ["Employee View", 989],
+    ["Resignation", 985],
+  ])("lets %s read any employee", (_role, privilege) => {
+    userInfo.data = { privileges: [987, privilege] };
+    expect(gate().canReadAnyEmployee).toBe(true);
+  });
+
+  it.each([
+    ["an employee", 987],
+    ["a lead", 993],
+    ["Service Desk", 991],
+    ["QR Export", 983],
+  ])("does not let %s read any employee", (_role, privilege) => {
+    userInfo.data = { privileges: [987, privilege] };
+    expect(gate().canReadAnyEmployee).toBe(false);
+  });
+
+  // The backend's PATCH /resignation: admin or Resignation — Employee View
+  // reads records but changes nothing.
+  it.each([
+    ["admin", ADMIN, true],
+    ["Resignation", 985, true],
+    ["Employee View", 989, false],
+    ["a lead", 993, false],
+  ])("lets %s record a resignation: %s", (_role, privilege, allowed) => {
+    userInfo.data = { privileges: [987, privilege] };
+    expect(gate().canRecordResignation).toBe(allowed);
+  });
+
+  // GET /employees/{id}/qr-code: admin, Service Desk and QR Export for anyone.
+  it.each([
+    ["admin", ADMIN, true],
+    ["Service Desk", 991, true],
+    ["QR Export", 983, true],
+    ["Employee View", 989, false],
+    ["Resignation", 985, false],
+  ])("lets %s view anyone's QR code: %s", (_role, privilege, allowed) => {
+    userInfo.data = { privileges: [987, privilege] };
+    expect(gate().canViewAnyQr).toBe(allowed);
+  });
+
+  it("does not make Employee View or Resignation an admin", () => {
+    userInfo.data = { privileges: [987, 989, 985] };
+    expect(gate().isAdmin).toBe(false);
+  });
 });
 
 // A failed check is not the same as a decided "you are not an admin", and the

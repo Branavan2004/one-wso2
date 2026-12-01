@@ -31,11 +31,21 @@ export interface ColumnDef {
   key: string;
   /** Human-readable label, shown in the column selector and as the table header. */
   label: string;
+  /**
+   * The preview's header instead, where the preview shows something other
+   * than the CSV does — as the People App's headings said.
+   */
+  previewLabel?: string;
   /** Display group — mirrors the People App Onboard page's section names. */
   group: string;
+  /**
+   * A personal-details column: offered on every report but never selected by
+   * default, so an export carries someone's NIC or address only when asked.
+   */
+  personal?: boolean;
 }
 
-/** The 26 columns available on every employee report type. */
+/** The columns available on every employee report type, all selected by default. */
 export const EMPLOYEE_COLUMNS: ColumnDef[] = [
   // Identity
   { key: "employeeId", label: "Employee Id", group: "Identity" },
@@ -59,6 +69,8 @@ export const EMPLOYEE_COLUMNS: ColumnDef[] = [
   { key: "subTeam", label: "Sub Team", group: "Organisation" },
   { key: "unit", label: "Unit", group: "Organisation" },
   { key: "house", label: "House", group: "Organisation" },
+  // One Yes/No column per active attribute in the CSV; names in the table.
+  { key: "leadershipGroups", label: "Leadership Attributes", group: "Organisation" },
   // Dates & Service
   { key: "startDate", label: "Start Date", group: "Dates & Service" },
   { key: "continuousServiceDate", label: "Continuous Service Date", group: "Dates & Service" },
@@ -68,7 +80,31 @@ export const EMPLOYEE_COLUMNS: ColumnDef[] = [
   // Management
   { key: "reportsTo", label: "Reports To", group: "Management" },
   { key: "leadEmail", label: "Lead Email", group: "Management" },
-  { key: "additionalManager", label: "Additional Manager", group: "Management" },
+  // The preview lists emails, the CSV names: the People App's heading said so,
+  // and someone comparing the two then knows why.
+  {
+    key: "additionalManager",
+    label: "Additional Manager",
+    previewLabel: "Additional Manager (Emails)",
+    group: "Management",
+  },
+];
+
+/** Personal details — offered on both reports, never selected by default (as in People App). */
+export const PERSONAL_COLUMNS: ColumnDef[] = [
+  { key: "nicOrPassport", label: "NIC/Passport", group: "Personal", personal: true },
+  { key: "dateOfBirth", label: "Date of Birth", group: "Personal", personal: true },
+  { key: "nationality", label: "Nationality", group: "Personal", personal: true },
+  { key: "personalEmail", label: "Personal Email", group: "Personal", personal: true },
+  { key: "personalPhone", label: "Personal Phone", group: "Personal", personal: true },
+  { key: "residentNumber", label: "Resident Number", group: "Personal", personal: true },
+  { key: "addressLine1", label: "Address Line 1", group: "Personal", personal: true },
+  { key: "addressLine2", label: "Address Line 2", group: "Personal", personal: true },
+  { key: "city", label: "City", group: "Personal", personal: true },
+  { key: "stateOrProvince", label: "State/Province", group: "Personal", personal: true },
+  { key: "postalCode", label: "Postal Code", group: "Personal", personal: true },
+  { key: "country", label: "Country", group: "Personal", personal: true },
+  { key: "emergencyContacts", label: "Emergency Contacts", group: "Personal", personal: true },
 ];
 
 /** The 4 extra columns that only make sense on the Resignations report. */
@@ -82,11 +118,16 @@ export const RESIGNATION_EXTRA_COLUMNS: ColumnDef[] = [
 /** The full ordered column list for a report type. */
 export function getColumnsForStatus(isResignation: boolean): ColumnDef[] {
   return isResignation
-    ? [...EMPLOYEE_COLUMNS, ...RESIGNATION_EXTRA_COLUMNS]
-    : EMPLOYEE_COLUMNS;
+    ? [...EMPLOYEE_COLUMNS, ...RESIGNATION_EXTRA_COLUMNS, ...PERSONAL_COLUMNS]
+    : [...EMPLOYEE_COLUMNS, ...PERSONAL_COLUMNS];
 }
 
-/** Every canonical key in default order — the "all selected" initial state. */
+/**
+ * The keys selected when a report opens, in order. Personal columns are left
+ * out: they're in the selector, but an export carries them only once asked for.
+ */
 export function getAllKeys(isResignation: boolean): string[] {
-  return getColumnsForStatus(isResignation).map((c) => c.key);
+  return getColumnsForStatus(isResignation)
+    .filter((c) => !c.personal)
+    .map((c) => c.key);
 }

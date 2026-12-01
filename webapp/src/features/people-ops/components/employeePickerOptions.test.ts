@@ -37,6 +37,12 @@ const grace: EmployeeBasicInfo = {
 const roster = [ada, grace];
 
 describe("buildPickerOptions", () => {
+  // The backend sends the roster in no useful order; the People App's picker
+  // sorted it. Names are what this picker shows first, so it sorts by them.
+  it("lists people by name", () => {
+    expect(buildPickerOptions([grace, ada], "")).toEqual([ada, grace]);
+  });
+
   it("offers the roster unchanged when nothing is selected", () => {
     expect(buildPickerOptions(roster, "")).toEqual(roster);
     expect(buildPickerOptions(roster, "   ")).toEqual(roster);

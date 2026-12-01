@@ -15,7 +15,7 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { baselineFiltersFor } from "@features/people-ops/reports/reportBaseline";
+import { baselineFiltersFor, requestFiltersFor } from "@features/people-ops/reports/reportBaseline";
 import { EmployeeStatus } from "@features/people-ops/api/peopleOpsTypes";
 
 // The props each page actually passes, so these tests fail if a page and its
@@ -31,7 +31,7 @@ const RESIGNATIONS = {
   employeeStatus: EmployeeStatus.Left,
   showExcludeFutureFilter: false,
   showIncludeMarkedLeaversFilter: true,
-  defaultIncludeMarkedLeavers: false,
+  defaultIncludeMarkedLeavers: true,
 } as const;
 
 describe("baselineFiltersFor", () => {
@@ -45,12 +45,14 @@ describe("baselineFiltersFor", () => {
     });
   });
 
-  it("does not fold people serving notice into resignations by default", () => {
-    // The same flag on this report widens "who has left" to include people
-    // who have not left yet — offered, but never silently.
-    const base = baselineFiltersFor(RESIGNATIONS);
-    expect(base).toEqual({ employeeStatus: EmployeeStatus.Left });
-    expect(base.includeMarkedLeavers).toBeUndefined();
+  // The People App's Resignations report includes people serving notice by
+  // default, and so does this one (product decision, 2026-11-23): its count
+  // and its CSV then match what People Ops is used to.
+  it("includes people serving notice in resignations by default, as the People App does", () => {
+    expect(baselineFiltersFor(RESIGNATIONS)).toEqual({
+      employeeStatus: EmployeeStatus.Left,
+      includeMarkedLeavers: true,
+    });
   });
 
   it("omits a toggle that defaults off rather than setting it false", () => {
@@ -76,5 +78,40 @@ describe("baselineFiltersFor", () => {
   it("omits the future-joiner filter where it cannot apply", () => {
     // Everyone on the Resignations report started in the past.
     expect(baselineFiltersFor(RESIGNATIONS).excludeFutureStartDate).toBeUndefined();
+  });
+});
+
+// Future joiners hold the New joiner status until their start date, so the
+// Active report — filtered to status Active — can only reach them by asking
+// for that status too. The backend takes a status list over the single
+// status, which is how the People App widens it.
+describe("requestFiltersFor", () => {
+  it("leaves the Active report alone while future joiners are excluded", () => {
+    const applied = baselineFiltersFor(ACTIVE);
+    expect(requestFiltersFor(applied)).toEqual(applied);
+  });
+
+  it("asks for new joiners once 'Exclude future joiners' is off", () => {
+    const applied = { employeeStatus: EmployeeStatus.Active, includeMarkedLeavers: true };
+    expect(requestFiltersFor(applied).employeeStatuses).toEqual([
+      EmployeeStatus.Active,
+      EmployeeStatus.NewJoiner,
+      EmployeeStatus.MarkedLeaver,
+    ]);
+    // The list picks the rows; the CSV export still names its file after this.
+    expect(requestFiltersFor(applied).employeeStatus).toBe(EmployeeStatus.Active);
+  });
+
+  it("keeps people serving notice out when that toggle is off too", () => {
+    const applied = { employeeStatus: EmployeeStatus.Active };
+    expect(requestFiltersFor(applied).employeeStatuses).toEqual([
+      EmployeeStatus.Active,
+      EmployeeStatus.NewJoiner,
+    ]);
+  });
+
+  it("never widens the Resignations report", () => {
+    const applied = baselineFiltersFor(RESIGNATIONS);
+    expect(requestFiltersFor(applied)).toEqual(applied);
   });
 });

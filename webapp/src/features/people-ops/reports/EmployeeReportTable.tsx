@@ -52,22 +52,18 @@ import { Link as RouterLink, useNavigate } from "react-router";
 import { describeError } from "@api/errors";
 import { EmployeeStatus } from "../api/peopleOpsTypes";
 import type { Employee, Filters } from "../api/peopleOpsTypes";
-import {
-  saveCsv,
-  useEmployeeReportDownload,
-  useEmployeeSearch,
-  useManagers,
-} from "../api/useEmployeeReport";
-import { useOrgMasterData } from "../api/useOrgMasterData";
+import { saveCsv, useEmployeeReportDownload, useEmployeeSearch } from "../api/useEmployeeReport";
 import ColumnSelectorDialog from "./ColumnSelectorDialog";
 import ReportFilterDialog from "./ReportFilterDialog";
 import { COLUMN_WIDTHS, cellText } from "./reportCells";
 import { getAllKeys, getColumnsForStatus } from "./reportColumns";
 import { employeeDetailPath } from "./reportRoutes";
 import { pageView } from "./reportPaging";
-import { baselineFiltersFor } from "./reportBaseline";
+import { baselineFiltersFor, requestFiltersFor } from "./reportBaseline";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { localIsoDate } from "@utils/localDate";
+import { searchProblemMessage, validateSearchInput } from "@features/my/my-team/util/teamSearch";
+import { employeeStatusMeta } from "@features/my/my-team/util/employeeStatus";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
@@ -77,8 +73,8 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50];
 const SEARCH_DEBOUNCE_MS = 300;
 
 // Columns rendered before the table starts appending a "+N more" marker.
-// Selecting all 26 would produce a table nobody can read horizontally; the
-// export still contains every selected column.
+// Showing every selected column would produce a table nobody can read
+// horizontally; the export still contains every selected column.
 const PREVIEW_COL_LIMIT = 6;
 
 // Filters that are structural rather than user choices, so they never count
@@ -97,10 +93,8 @@ export interface EmployeeReportTableProps {
   showIncludeMarkedLeaversFilter?: boolean;
   /**
    * Whether "include marked leavers" starts on. Separate from showing it,
-   * because the two reports want opposite defaults: on Active, people
-   * serving notice are still staff and belong in the headcount; on
-   * Resignations, defaulting it on would silently widen "who has left" to
-   * include people who haven't left yet.
+   * so a report can offer the toggle without defaulting it. Both reports
+   * default it on, as the People App does.
    */
   defaultIncludeMarkedLeavers?: boolean;
   /** Wording for that toggle; see ReportFilterDialog for why it varies. */
@@ -159,12 +153,17 @@ export default function EmployeeReportTable({
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
+  // Checked against the backend's own rule, so text it would refuse with a 400
+  // is explained in the box and never sent — the last valid search stays.
+  const searchProblem = validateSearchInput(searchInput);
+
   useEffect(() => {
+    if (searchProblem !== null) return;
     const trimmed = searchInput.trim();
     if (trimmed === searchTerm) return;
     const timer = setTimeout(() => setSearchTerm(trimmed), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [searchInput, searchTerm]);
+  }, [searchInput, searchTerm, searchProblem]);
 
   // Any change to what's being searched or filtered invalidates the current
   // page number: page 4 of the old result set is meaningless against a new
@@ -186,6 +185,10 @@ export default function EmployeeReportTable({
   // the rest of the component from depending on that subtlety.
   const effectivePage = queryChanged ? 0 : page;
 
+  // What is actually sent, to the preview and the export alike — see
+  // requestFiltersFor for why it can differ from what the dialog holds.
+  const requestFilters = useMemo(() => requestFiltersFor(appliedFilters), [appliedFilters]);
+
   // Memoised because it is part of the query key — a fresh object per render
   // would look like a new query every time the parent re-rendered.
   const searchPayload = useMemo(
@@ -193,17 +196,15 @@ export default function EmployeeReportTable({
       // Omitted entirely when empty: the backend treats an absent
       // searchString differently from an empty one.
       ...(searchTerm ? { searchString: searchTerm } : {}),
-      filters: appliedFilters,
+      filters: requestFilters,
       pagination: { limit: pageSize, offset: effectivePage * pageSize },
       sort: { sortField: "employeeId", sortOrder: "ASC" as const },
       leadOnly: false,
     }),
-    [appliedFilters, effectivePage, pageSize, searchTerm],
+    [requestFilters, effectivePage, pageSize, searchTerm],
   );
 
   const search = useEmployeeSearch(searchPayload);
-  const masterData = useOrgMasterData(filterDialogOpen);
-  const managers = useManagers(filterDialogOpen);
   const download = useEmployeeReportDownload();
 
   const rows: Employee[] = search.data?.employees ?? [];
@@ -222,11 +223,6 @@ export default function EmployeeReportTable({
   // shows. Say so rather than letting the file surprise someone.
   const searchExcludedFromExport = Boolean(searchTerm);
 
-  const managerEmails = useMemo(
-    () => (managers.data ?? []).map((m) => m.workEmail).sort(),
-    [managers.data],
-  );
-
   // Any filter the user could have changed. Baseline defaults deliberately
   // count: switching "Exclude future joiners" off is a deviation worth
   // showing on the badge, even though its key is present by default.
@@ -239,9 +235,14 @@ export default function EmployeeReportTable({
     [appliedFilters],
   );
 
-  const deselectedCount = allColumns.length - selectedColumns.length;
-  // Only badge the column button once the selection deviates from "all".
-  const columnBadgeCount = deselectedCount > 0 ? selectedColumns.length : 0;
+  // Only badge the column button once the selection deviates from the default
+  // — which leaves the personal columns unticked, so "fewer than all" is not
+  // in itself a change.
+  const defaultKeys = useMemo(() => getAllKeys(isResignation), [isResignation]);
+  const columnsChanged =
+    selectedColumns.length !== defaultKeys.length ||
+    selectedColumns.some((key, i) => key !== defaultKeys[i]);
+  const columnBadgeCount = columnsChanged ? selectedColumns.length : 0;
 
   const visibleColumnKeys = selectedColumns.slice(0, PREVIEW_COL_LIMIT);
   const hiddenColumnCount = Math.max(0, selectedColumns.length - PREVIEW_COL_LIMIT);
@@ -249,7 +250,7 @@ export default function EmployeeReportTable({
   const handleExport = useCallback(() => {
     setDownloadError(null);
     download.mutate(
-      { filters: appliedFilters, columns: selectedColumns },
+      { filters: requestFilters, columns: selectedColumns },
       {
         onSuccess: (csv) => {
           // The filename dates the export for whoever downloads it, so it has
@@ -259,7 +260,7 @@ export default function EmployeeReportTable({
         onError: (err) => setDownloadError(describeError(err)),
       },
     );
-  }, [appliedFilters, download, downloadFilenamePrefix, selectedColumns]);
+  }, [requestFilters, download, downloadFilenamePrefix, selectedColumns]);
 
   const columnTooltip =
     columnBadgeCount > 0
@@ -284,9 +285,13 @@ export default function EmployeeReportTable({
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search by name, ID or email"
-          aria-label="Search employees"
+          error={searchProblem !== null}
+          helperText={searchProblemMessage(searchProblem)}
           sx={{ flex: "1 1 260px", maxWidth: 380 }}
           slotProps={{
+            // On the input itself: on the TextField it lands on the wrapper
+            // div, which names nothing a reader can type into.
+            htmlInput: { "aria-label": "Search employees" },
             input: {
               startAdornment: (
                 <InputAdornment position="start">
@@ -425,7 +430,7 @@ export default function EmployeeReportTable({
                       minWidth: COLUMN_WIDTHS[key] ?? 120,
                     }}
                   >
-                    {col?.label ?? key}
+                    {col?.previewLabel ?? col?.label ?? key}
                   </TableCell>
                 );
               })}
@@ -525,7 +530,9 @@ export default function EmployeeReportTable({
                             label={text}
                             size="small"
                             variant="outlined"
-                            color={statusColor(row.employeeStatus)}
+                            // The shared status colours, so Left reads red and
+                            // New joiner blue here as on every People screen.
+                            color={employeeStatusMeta(row.employeeStatus).color}
                             sx={{ fontWeight: 600 }}
                           />
                         </TableCell>
@@ -653,8 +660,6 @@ export default function EmployeeReportTable({
         // is for is not the user's to change from in here.
         onApply={(next) => setAppliedFilters({ ...next, employeeStatus })}
         onClearAll={() => setAppliedFilters(baselineFilters)}
-        masterData={masterData}
-        managerEmails={managerEmails}
         showExcludeFutureFilter={showExcludeFutureFilter}
         showIncludeMarkedLeaversFilter={showIncludeMarkedLeaversFilter}
         markedLeaversLabel={markedLeaversLabel}
@@ -674,12 +679,4 @@ export default function EmployeeReportTable({
       </Snackbar>
     </Box>
   );
-}
-
-// Marked leaver is deliberately "warning" rather than "error": someone
-// serving notice is still employed, and the row should not read as a problem.
-function statusColor(status: EmployeeStatus): "success" | "warning" | "default" {
-  if (status === EmployeeStatus.Active) return "success";
-  if (status === EmployeeStatus.MarkedLeaver) return "warning";
-  return "default";
 }

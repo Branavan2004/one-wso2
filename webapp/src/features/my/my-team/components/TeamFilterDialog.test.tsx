@@ -126,3 +126,15 @@ describe("TeamFilterDialog", () => {
     );
   });
 });
+
+describe("TeamFilterDialog statuses", () => {
+  // people-app offers every status, New joiner included: without it a lead
+  // can't narrow to the people about to join their team.
+  it("offers New joiner alongside the others", async () => {
+    renderDialog();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Employee status" }));
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(options).toEqual(expect.arrayContaining(["New joiner", "Left"]));
+  });
+});

@@ -51,10 +51,51 @@ export const peopleServiceUrls = {
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeEmail)}/vehicles`,
   employeeVehicle: (employeeEmail: string, vehicleId: number) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeEmail)}/vehicles/${vehicleId}`,
-  // Returns the employee's building-access QR as a PNG binary. Non-admin
-  // callers can only fetch their own (backend enforces isSelf check).
+  // Returns the employee's building-access QR as a PNG binary. The backend
+  // serves it to admin, Service Desk and QR Export for anyone, to everyone
+  // else for themselves, and to a lead for someone in their team.
   employeeQrCode: (employeeId: string) =>
     `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/qr-code`,
+  // GET. The employment history timeline: every employment period of the
+  // person behind this id (a rehire has several), the field-level changes
+  // from the audit trail, and approved promotions from HRIS. Self gets a
+  // reduced projection — no actionBy, no system rows; admins and a lead
+  // reading their own report get both.
+  employeeHistory: (employeeId: string) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/history`,
+  // GET (admin, Employee View, Resignation) / POST (admin): changes to General
+  // information queued for a later date. `?pendingOnly=true` on the GET.
+  scheduledChanges: (employeeId: string) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/scheduled-changes`,
+  // PATCH (admin, Resignation): record or change a resignation — last day in
+  // office, final day of employment, reason. An Active or New joiner employee
+  // becomes a Marked leaver.
+  employeeResignation: (employeeId: string) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/resignation`,
+  // PATCH (admin): change General information and resignation details —
+  // only the fields sent are written.
+  employeeJobInfo: (employeeId: string) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/job-info`,
+  // GET (admin): every employment under a work email — the earlier ones a
+  // relocation can carry continuous service from.
+  continuousServiceRecords: (workEmail: string) =>
+    `${peopleBackendUrl}/continuous-service-records?workEmail=${encodeURIComponent(workEmail)}`,
+  // ---- Onboarding (admin) -------------------------------------------------
+  //
+  // POST: create one employee — the single onboarding wizard.
+  employees: `${peopleBackendUrl}/employees`,
+  // POST multipart (part "file"): create every employee in a CSV, or none.
+  employeesBulk: `${peopleBackendUrl}/employees/bulk`,
+  // POST {nicOrPassport}: who the NIC/Passport belongs to, if anyone — a
+  // body rather than a query string, so it stays out of URLs and logs.
+  returningEmployee: `${peopleBackendUrl}/employees/returning-employee`,
+  // POST {epf} → {epfExists}: whether any employee already holds this EPF.
+  validateEpf: `${peopleBackendUrl}/employees/validate-epf`,
+  // GET: the houses an employee can belong to.
+  houses: `${peopleBackendUrl}/houses`,
+  // DELETE (admin): cancel one that hasn't been applied.
+  scheduledChange: (employeeId: string, changeId: number) =>
+    `${peopleBackendUrl}/employees/${encodeURIComponent(employeeId)}/scheduled-changes/${changeId}`,
 
   // POST, but a READ — filters/sort/pagination are too large for a query
   // string. Consumed with useQuery and the payload in the query key, per the
@@ -70,6 +111,9 @@ export const peopleServiceUrls = {
   employmentTypes: `${peopleBackendUrl}/employment-types`,
   businessUnits: `${peopleBackendUrl}/business-units`,
   careerFunctions: `${peopleBackendUrl}/career-functions`,
+  // Active attributes for any signed-in caller; `?includeInactive=true` adds
+  // the retired ones, admin only.
+  leadershipGroups: `${peopleBackendUrl}/leadership-groups`,
   companies: `${peopleBackendUrl}/companies`,
   teams: (businessUnitId?: number) =>
     businessUnitId === undefined
@@ -92,14 +136,31 @@ export const peopleServiceUrls = {
       ? `${peopleBackendUrl}/offices`
       : `${peopleBackendUrl}/offices?companyId=${companyId}`,
 
+  // ---- Master Data: Career Functions and Leadership Attributes ----------
+  //
+  // GET (admin) with retired ones too, for the screens that manage them; the
+  // plain lists above are what pickers offer. POST to the collection URLs
+  // creates one, PATCH to these changes one (admin).
+  careerFunctionsWithInactive: `${peopleBackendUrl}/career-functions?includeInactive=true`,
+  careerFunction: (id: number) => `${peopleBackendUrl}/career-functions/${id}`,
+  designationsWithInactive: `${peopleBackendUrl}/designations?includeInactive=true`,
+  designation: (id: number) => `${peopleBackendUrl}/designations/${id}`,
+  designationsCollection: `${peopleBackendUrl}/designations`,
+  // Each with its holder count.
+  leadershipGroupsWithInactive: `${peopleBackendUrl}/leadership-groups?includeInactive=true`,
+  leadershipGroup: (id: number) => `${peopleBackendUrl}/leadership-groups/${id}`,
+
   // ---- People Ops reports -------------------------------------------------
   //
   // POST. Streams the FULL filtered dataset back as CSV text (not JSON), so
-  // it is read with authedPostText rather than authedPost. ADMIN-only.
+  // it is read with authedPostText rather than authedPost. Admin, Employee
+  // View and Resignation (the backend's canReadAnyEmployee).
   reportsEmployees: `${peopleBackendUrl}/reports/employees/generate`,
-  // GET. Every ACTIVE employee's id/name/email — the backend filters on
-  // employee_status itself, so this never carries leavers. Backs the
-  // head-email pickers in Master Data. Admin-only.
+  // GET. Every current employee's id/name/email/photo — Active and Marked
+  // leaver; the backend filters on employee_status itself, so this never
+  // carries anyone who has Left. Open to every signed-in user, not only
+  // admins. Backs the head-email pickers in Master Data and the lead names
+  // on the profile's General information.
   employeesBasicInfo: `${peopleBackendUrl}/employees/basic-info`,
 
   // ---- Master Data: org chart entities ------------------------------------

@@ -39,9 +39,9 @@ import {
 // stores (an org entity's headEmail is a string column), so the picker
 // resolves an email to a person for display and hands an email back.
 //
-// Options come from GET /employees/basic-info, which returns ACTIVE
-// employees only — the backend filters on employee_status itself, so
-// somebody who has left cannot be appointed as a head.
+// Options come from GET /employees/basic-info, which returns current
+// employees — Active and Marked leaver; the backend filters on
+// employee_status itself, so somebody who has left cannot be appointed.
 //
 // One exception to that, and it is the reason for the synthetic-option code
 // below: an entity may ALREADY have a head who has since left. Dropping the
@@ -118,6 +118,8 @@ export default function EmployeeEmailPicker({
           >
             <Avatar
               src={option.employeeThumbnail ?? undefined}
+              // The photo host refuses a request that carries a Referer.
+              imgProps={{ referrerPolicy: "no-referrer" }}
               sx={{ width: 28, height: 28, fontSize: 11, fontWeight: 700, flexShrink: 0 }}
             >
               {isSynthetic(option) ? "?" : initialsOf(option)}
@@ -157,7 +159,12 @@ export default function EmployeeEmailPicker({
           {...params}
           label={label}
           error={error}
-          helperText={helperText}
+          // An empty list reads as "nobody works here" unless it says why.
+          helperText={
+            employees.isError
+              ? "Couldn't load the staff list, so there's no one to pick. Close and reopen to try again."
+              : helperText
+          }
           slotProps={{
             input: {
               ...params.InputProps,
@@ -171,6 +178,7 @@ export default function EmployeeEmailPicker({
               startAdornment: selected ? (
                 <Avatar
                   src={selected.employeeThumbnail ?? undefined}
+                  imgProps={{ referrerPolicy: "no-referrer" }}
                   sx={{
                     width: 22,
                     height: 22,

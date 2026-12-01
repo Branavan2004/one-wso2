@@ -43,11 +43,12 @@ export type EmployeeStatus = string;
  * The statuses the team search may filter on. Closed, because these are values
  * we choose to send rather than values we have to accept.
  */
-export type EmployeeStatusFilter = "Active" | "Marked leaver" | "Left";
+export type EmployeeStatusFilter = "Active" | "Marked leaver" | "New joiner" | "Left";
 
 export const EMPLOYEE_STATUS_FILTERS: readonly EmployeeStatusFilter[] = [
   "Active",
   "Marked leaver",
+  "New joiner",
   "Left",
 ];
 
@@ -91,6 +92,11 @@ export interface Employee {
   team: string;
   subTeam: string | null;
   unit: string | null;
+  /**
+   * The employee's leadership attribute names, comma-joined by the backend's
+   * GROUP_CONCAT rather than sent as a list. Null when they have none.
+   */
+  leadershipGroups: string | null;
   subordinateCount: number;
   employmentTypeId: number;
   careerFunctionId: number;
@@ -103,6 +109,10 @@ export interface Employee {
   unitId: number | null;
   house: string | null;
   houseId: number | null;
+  /** The leadership attributes' ids, for People Ops' editor. */
+  leadershipGroupIds?: number[] | null;
+  /** `employee.id` of the earlier employment this one continues (a relocation). */
+  continuousServiceRecord?: number | null;
 }
 
 // Mirrors people-app's database:EmergencyContact — name/relationship/mobile
@@ -300,16 +310,28 @@ export interface CreateBankAccountRequestResponse {
 // database:UpdateEmployeePersonalInfoPayload — every field is optional and
 // nullable. Non-admin callers can only update the contact/address block and
 // emergencyContacts (name/dob/gender/nationality etc. are 403 for self-edit).
+// A field left out is left alone, and so is one sent as null — the backend
+// only clears a column when it is sent "". So no null here: a cleared field
+// is sent as "".
 export interface UpdatePersonalInfoPayload {
-  personalEmail?: string | null;
-  personalPhone?: string | null;
-  residentNumber?: string | null;
-  addressLine1?: string | null;
-  addressLine2?: string | null;
-  city?: string | null;
-  stateOrProvince?: string | null;
-  postalCode?: string | null;
-  country?: string | null;
+  personalEmail?: string;
+  personalPhone?: string;
+  residentNumber?: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  stateOrProvince?: string;
+  postalCode?: string;
+  country?: string;
+  // Identity — admin only; the backend refuses them from anyone else.
+  title?: string;
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  nicOrPassport?: string;
+  dob?: string;
+  gender?: string;
+  nationality?: string;
   // Backend replaces the whole array atomically — always send the full
   // desired end-state, not a diff.
   emergencyContacts?: EmergencyContact[];
@@ -368,7 +390,10 @@ export interface EmployeeFilters {
   employeeStatuses?: EmployeeStatusFilter[];
   /** false = the whole reporting chain; true = direct reports only. */
   directReports?: boolean;
-  /** Hides anyone whose start date is after today, on the server's clock. */
+  /**
+   * Hides future joiners — by their New joiner status, not by comparing the
+   * start date with a clock: the scheduler makes them Active on the day.
+   */
   excludeFutureStartDate?: boolean;
 }
 
@@ -416,4 +441,60 @@ export interface ReportingLine {
    * them starts from. Null when any route starts from a direct report.
    */
   through: { employeeId: string; firstName: string; lastName: string } | null;
+}
+
+// GET /employees/{id}/history — mirrors people-app's
+// src/slices/employeeSlice/employeeHistory.ts.
+
+/**
+ * One field-level change from the audit trail. `actionBy` is absent rather than
+ * null when the backend strips it, which it does for a self-view.
+ */
+export interface HistoryEvent {
+  employeePkId: number;
+  /** The raw audit column name, e.g. "designation_id". */
+  field: string;
+  /** Which audit table the change came from — this, not the field name, decides its category. */
+  sourceTable: string;
+  previousValue: string | null;
+  currentValue: string | null;
+  /** A raw SQL timestamp ("2026-03-01 10:15:00") or date. */
+  occurredOn: string;
+  actionBy?: string;
+  isSystem: boolean;
+}
+
+export interface PromotionRecord {
+  /** Often null in HRIS for approved promotions in ended cycles — never order by it. */
+  promotedDate: string | null;
+  /** When the request was raised. Always set, and always inside its employment period. */
+  createdOn: string;
+  currentJobBand: string;
+  nextJobBand: string;
+  jobRole: string | null;
+  promotionType: string;
+  cycleName: string;
+  businessUnit: string;
+  department: string | null;
+  team: string | null;
+  subTeam: string | null;
+}
+
+export interface EmploymentPeriod {
+  id: number;
+  employeeId: string | null;
+  employmentType: string;
+  startDate: string;
+  endDate: string | null;
+  workEmail: string;
+  /** The employee id of the period this one relocated from, when it did. */
+  continuousServiceRecord: string | null;
+  promotions: PromotionRecord[];
+}
+
+export interface EmployeeHistoryResponse {
+  periods: EmploymentPeriod[];
+  events: HistoryEvent[];
+  /** HRIS could not be reached; the rest of the timeline is still complete. */
+  promotionsUnavailable: boolean;
 }

@@ -23,6 +23,12 @@ describe("employeeStatusMeta", () => {
     expect(employeeStatusMeta("Left")).toEqual({ label: "Left", color: "error" });
   });
 
+  // Onboarded with a start date still to come; the people-app scheduler makes
+  // them Active on that date. people-app colours this chip blue.
+  it("shows a new joiner in blue", () => {
+    expect(employeeStatusMeta("New joiner")).toEqual({ label: "New joiner", color: "info" });
+  });
+
   it("is case-insensitive", () => {
     expect(employeeStatusMeta("ACTIVE").color).toBe("success");
     expect(employeeStatusMeta("marked LEAVER").color).toBe("warning");

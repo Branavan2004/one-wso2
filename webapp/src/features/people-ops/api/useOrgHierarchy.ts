@@ -32,6 +32,7 @@ import { authedGet, authedPatch, authedPost, defaultQueryRetry, HttpError } from
 import { useAccessToken } from "@hooks/useAccessToken";
 import { peopleBackendUrl, peopleServiceUrls } from "@config/apiConfig";
 import { foldIdentityError, useAsgardeoSub } from "@hooks/useAsgardeoSub";
+import { ORG_REFERENCE_KEY } from "@features/my/api/useOrgReference";
 import type {
   CreateSubTeamMappingPayload,
   CreateTeamMappingPayload,
@@ -41,7 +42,7 @@ import type {
   UpdateMappingPayload,
 } from "./peopleOpsTypes";
 
-const HIERARCHY_KEY = ["people-ops", "org-hierarchy"];
+export const HIERARCHY_KEY = ["people-ops", "org-hierarchy"];
 
 // A 403 is a settled "you are not an admin", not a transient failure.
 function hierarchyRetry(failureCount: number, error: unknown): boolean {
@@ -77,10 +78,15 @@ export function useOrgHierarchy(enabled = true) {
 // refetchOnMount: false globally, so marking the tree stale would not put the
 // new placement on screen. Awaiting also keeps the dialog's spinner up until
 // the columns hold real data.
+//
+// A placement also changes which teams sit under a business unit (and so on
+// down), which is what My Team's and the reports' narrowed filter lists show,
+// so those are refetched as well — not awaited, nobody is looking at them.
 function useRefreshHierarchy() {
   const qc = useQueryClient();
   return async () => {
     await qc.refetchQueries({ queryKey: HIERARCHY_KEY });
+    void qc.refetchQueries({ queryKey: ORG_REFERENCE_KEY });
   };
 }
 

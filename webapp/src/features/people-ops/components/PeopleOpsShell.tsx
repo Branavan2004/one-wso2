@@ -28,24 +28,26 @@ import ErrorNotice from "@components/error-notice/ErrorNotice";
 //   1. backend URL not set     → name the missing config key
 //   2. /user-info in flight    → spinner, never a premature denial
 //   3. /user-info failed       → an error with a retry, NOT a denial
-//   4. decided: not an admin   → say plainly that access is missing
+//   4. decided: no access      → say plainly that access is missing, and who has it
 //
 // Keeping 3 and 4 apart is the point of the ladder. Collapsing them tells
 // someone whose request merely timed out that they lack a privilege, and
 // sends them off chasing an Asgardeo group they already hold.
 //
-// The reports are ADMIN-only in the backend (both POST /employees/search in
-// its org-wide form and POST /reports/employees/generate return 403). This
-// shell is UX, not enforcement: it explains the 403 that would otherwise
+// `access` is the page's people-app allowRoles, and the backend enforces the
+// same rule (see usePeopleOpsGate):
+//   - "readAnyEmployee" — admin, Employee View or Resignation: the reports and
+//     an employee's record.
+//   - "admin" (default) — admin alone: Master Data.
+// This shell is UX, not enforcement: it explains the 403 that would otherwise
 // arrive as a bare error, and it must not be mistaken for the access control.
-//
-// `requireAdmin` defaults on; a future People Ops page that is genuinely open
-// to everyone can opt out without reimplementing states 1–3.
+export type PeopleOpsAccess = "admin" | "readAnyEmployee";
+
 export default function PeopleOpsShell({
   eyebrow,
   title,
   subtitle,
-  requireAdmin = true,
+  access = "admin",
   children,
 }: {
   // An icon + label, not a string with an emoji in it. A colour emoji sits
@@ -55,7 +57,7 @@ export default function PeopleOpsShell({
   eyebrow: { icon: LucideIcon; label: string };
   title: string;
   subtitle?: ReactNode;
-  requireAdmin?: boolean;
+  access?: PeopleOpsAccess;
   children: ReactNode;
 }) {
   const configured = isPeopleBackendConfigured();
@@ -83,7 +85,7 @@ export default function PeopleOpsShell({
         </Typography>
       )}
 
-      <PeopleOpsBody configured={configured} gate={gate} requireAdmin={requireAdmin}>
+      <PeopleOpsBody configured={configured} gate={gate} access={access}>
         {children}
       </PeopleOpsBody>
     </Box>
@@ -95,14 +97,15 @@ export default function PeopleOpsShell({
 function PeopleOpsBody({
   configured,
   gate,
-  requireAdmin,
+  access,
   children,
 }: {
   configured: boolean;
   gate: ReturnType<typeof usePeopleOpsGate>;
-  requireAdmin: boolean;
+  access: PeopleOpsAccess;
   children: ReactNode;
 }) {
+  const allowed = access === "admin" ? gate.isAdmin : gate.canReadAnyEmployee;
   if (!configured) {
     return (
       <Alert severity="info" sx={{ mt: 1.5 }}>
@@ -116,7 +119,7 @@ function PeopleOpsBody({
   // Hold the page until the decision lands. Rendering the denial first and
   // correcting it a moment later would flash "no access" at the admins who
   // do have it, on every single load.
-  if (requireAdmin && gate.isResolving) {
+  if (gate.isResolving) {
     return (
       <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mt: 2 }}>
         <CircularProgress size={16} />
@@ -130,7 +133,7 @@ function PeopleOpsBody({
   // Checked BEFORE the denial below: a failed request also leaves us holding
   // no privileges, so this order is what stops a gateway timeout from being
   // reported as a missing permission.
-  if (requireAdmin && gate.isError) {
+  if (gate.isError) {
     return (
       <ErrorNotice onRetry={gate.retry} sx={{ mt: 1.5 }}>
         Couldn't check your People Ops access. {gate.errorMessage}
@@ -138,12 +141,22 @@ function PeopleOpsBody({
     );
   }
 
-  if (requireAdmin && !gate.isAdmin) {
+  if (!allowed) {
     return (
       <Alert severity="warning" sx={{ mt: 1.5 }}>
-        You don't have access to this report. People Ops reports cover the whole
-        organisation, so they're limited to the People Ops admin team — ask them
-        if you need access.
+        {access === "admin" ? (
+          <>
+            You don't have access to this page. It's limited to the People Ops
+            admin team — ask them if you need access.
+          </>
+        ) : (
+          <>
+            You don't have access to this page. It covers employees across the
+            whole organisation, so it's open to People Ops admins, and to people
+            with Employee View or Resignation access — ask the People Ops team
+            if you need it.
+          </>
+        )}
       </Alert>
     );
   }

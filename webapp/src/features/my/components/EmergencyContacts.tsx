@@ -21,23 +21,38 @@ import {
   Button,
   Card,
   IconButton,
+  Tooltip,
   Skeleton,
   Stack,
   TextField,
   Typography,
 } from "@wso2/oxygen-ui";
 import { humanizeHttpError } from "@api/http";
+import ConfirmationDialog, { type ConfirmationContent } from "@components/confirmation-dialog/ConfirmationDialog";
+import {
+  MAX_CONTACTS,
+  contactChangeRows,
+  contactFieldProblems,
+  contactListProblem,
+  contactsProblem,
+  toSavedContact,
+  type ContactField,
+  type ContactFieldProblems,
+} from "../util/emergencyContacts";
+import ConfirmChangesDialog from "@features/people-ops/employees/ConfirmChangesDialog";
+import { CONFIRM_DISCARD, CONFIRM_SAVE } from "./confirmations";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import type { EmergencyContact } from "../api/types";
 import { display } from "../api/derive";
 import { useUpdatePersonalInfo } from "../api/useUpdatePersonalInfo";
 import EditToggle from "./EditToggle";
-import Pager from "@features/people-ops/components/Pager";
+import { useEditingState } from "@features/people-ops/employees/sectionLock";
 
-// Read mode paginates 2 rows per page; edit mode shows all rows so the
-// user can work across their whole list without being interrupted by
-// paging. No max-contacts cap — the backend has none.
-const READ_PAGE_SIZE = 2;
+// Every contact is shown, read or edited, as in the People App: there are
+// at most four, one short line each, so paging them only added clicks.
+
+// people-app's rules — shared with onboarding, see util/emergencyContacts.
+const MAX_CONTACTS_NOTE = `Maximum ${MAX_CONTACTS} emergency contacts reached.`;
 
 // Client-side row wrapper. Because the backend's EmergencyContact has no
 // stable identifier, we assign a synthetic `_id` at normalize / addContact
@@ -69,17 +84,30 @@ export default function EmergencyContacts({
   employeeId,
   isLoading,
   viewOnly = false,
+  locked = false,
+  listChanges = false,
+  onEditingChange,
 }: {
   contacts?: EmergencyContact[];
   employeeId?: string;
   isLoading?: boolean;
   viewOnly?: boolean;
+  /**
+   * An admin editing someone's record: the confirmation lists each contact
+   * changed, added or removed, before → after, as the record's other editors
+   * do. Someone editing their own keeps the plain question.
+   */
+  listChanges?: boolean;
+  /** Another section of the record is being edited — one at a time. */
+  locked?: boolean;
+  onEditingChange?: (editing: boolean) => void;
 }) {
   const initial = useMemo<EmergencyContactRow[]>(() => normalize(contacts), [contacts]);
   const [form, setForm] = useState<EmergencyContactRow[]>(initial);
-  const [editing, setEditing] = useState(false);
-  const [page, setPage] = useState(0);
+  const [editing, setEditing] = useEditingState(onEditingChange);
   const [error, setError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<ConfirmationContent | null>(null);
+  const [confirmingChanges, setConfirmingChanges] = useState(false);
   const mutation = useUpdatePersonalInfo(employeeId);
   const { showSuccess, showError } = useNotifications();
 
@@ -104,15 +132,18 @@ export default function EmergencyContacts({
     );
   }
 
-  // Compare only the persisted fields; the client-side `_id` is
-  // irrelevant to dirty-tracking and would otherwise register a false
-  // change when the user reorders rows.
+  // Compared as they would be saved — trimmed, an empty telephone as none —
+  // so only a change that would reach the backend counts. Comparing the raw
+  // rows made a telephone typed and deleted again ("" against null) look
+  // like an edit, and saving it reported "updated" for nothing.
   const isDirty =
-    JSON.stringify(form.map(stripId)) !== JSON.stringify(initial.map(stripId));
-  const badRow = form.find(rowIsIncomplete);
-  const hasValidationError = isDirty && Boolean(badRow);
+    JSON.stringify(form.map(toSaved)) !== JSON.stringify(initial.map(toSaved));
+  // "At least one" is not checked here: the last row's Remove is disabled
+  // (see EditRow), so a list can't be emptied, only left empty.
+  const problem = isDirty ? contactsProblem(form) : null;
   const canSave =
-    editing && isDirty && !hasValidationError && !mutation.isPending && Boolean(employeeId);
+    editing && isDirty && !problem && !mutation.isPending && Boolean(employeeId);
+  const atMax = form.length >= MAX_CONTACTS;
 
   const enterEdit = () => {
     setForm(initial);
@@ -124,17 +155,18 @@ export default function EmergencyContacts({
     setError(null);
     setEditing(false);
   };
+  // Both ways out of an edit — Discard changes and the corner ✕ — throw it
+  // away, so both ask first when there is something to lose.
+  const askDiscard = () => {
+    if (!isDirty) discardEdit();
+    else setConfirmation({ ...CONFIRM_DISCARD, confirmAction: discardEdit });
+  };
   const submit = () => {
     if (!canSave) return;
     setError(null);
     mutation.mutate(
       {
-        emergencyContacts: form.map((c) => ({
-          name: c.name.trim(),
-          relationship: c.relationship.trim(),
-          telephone: c.telephone && c.telephone.trim() !== "" ? c.telephone.trim() : null,
-          mobile: c.mobile.trim(),
-        })),
+        emergencyContacts: form.map(toSaved),
       },
       {
         onSuccess: () => {
@@ -150,28 +182,23 @@ export default function EmergencyContacts({
     );
   };
 
-  const pageCount = Math.max(1, Math.ceil(form.length / READ_PAGE_SIZE));
-  const clampedPage = Math.min(page, pageCount - 1);
-  const visible = editing
-    ? form
-    : form.slice(clampedPage * READ_PAGE_SIZE, (clampedPage + 1) * READ_PAGE_SIZE);
-
   const addContact = () =>
     setForm((f) => [
       ...f,
       { _id: nextRowId(), name: "", relationship: "", telephone: null, mobile: "" },
     ]);
 
-  // Show per-field red border on required-and-empty fields as soon as the
-  // form is dirty — so when Save disables, the user can see *which*
-  // fields need attention (previously they only saw a greyed-out button).
+  // Problems are shown as soon as the form is changed (the cards check as
+  // you type), so when Save is disabled the reason is
+  // on screen: under each field, or below the list for the list as a whole.
   const showRowErrors = isDirty;
+  const fieldProblems = contactFieldProblems(form);
+  const listProblem = isDirty ? contactListProblem(form) : null;
 
   return (
     <Card variant="outlined" sx={{ p: 2, position: "relative" }}>
-      {/* Floating top-right cluster: pager (read mode only) + pencil/close.
-          Sits in line with the first row of content instead of a full-width
-          header row. */}
+      {/* Floating top-right: the pencil / close. Sits in line with the first
+          row of content instead of a full-width header row. */}
       <Box
         sx={{
           position: "absolute",
@@ -183,79 +210,86 @@ export default function EmergencyContacts({
           zIndex: 1,
         }}
       >
-        {!editing && form.length > READ_PAGE_SIZE && (
-          <Pager
-            total={form.length}
-            page={clampedPage}
-            pageCount={pageCount}
-            onPrev={() => setPage((p) => Math.max(0, p - 1))}
-            onNext={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-          />
-        )}
         {!viewOnly && (
           <EditToggle
             editing={editing}
-            canEdit={Boolean(employeeId)}
+            canEdit={Boolean(employeeId) && !locked}
+            lockedReason={locked ? "Finish editing the other section first" : undefined}
             pending={mutation.isPending}
             onEnter={enterEdit}
-            onCancel={discardEdit}
+            onCancel={askDiscard}
           />
         )}
       </Box>
 
+      {/* people-app's "(2/4)" beside its heading: how full the list is, as
+          it changes during an edit. */}
+      <Typography sx={{ fontSize: 11.5, color: "text.secondary", fontWeight: 600, mb: 0.5 }}>
+        {form.length}/{MAX_CONTACTS} contacts
+      </Typography>
       {editing && <RequiredLegend />}
       {form.length > 0 && <GridHeader showRequired={editing} />}
 
       {form.length === 0 ? (
         <Typography sx={{ fontSize: 12.5, color: "text.disabled", py: 1.25 }}>
-          {editing
-            ? "No emergency contacts yet — click Add contact to add one."
-            : "No emergency contacts on file."}
+          No emergency contacts added yet.
         </Typography>
       ) : editing ? (
-        visible.map((c, idx) => (
+        form.map((c, idx) => (
           <EditRow
             key={c._id}
             contact={c}
-            showErrors={showRowErrors}
+            // Every row is shown, so its place in the form is its place here.
+            problems={showRowErrors ? (fieldProblems[idx] ?? {}) : {}}
             onChange={(updated) =>
               setForm((f) => f.map((x) => (x._id === c._id ? { ...updated, _id: c._id } : x)))
             }
             onRemove={() => setForm((f) => f.filter((x) => x._id !== c._id))}
-            last={idx === visible.length - 1}
+            canRemove={form.length > 1}
+            last={idx === form.length - 1}
+            // Locked while saving, as in the People App: a change made now
+            // wouldn't be sent, and would vanish when the card closes.
+            disabled={mutation.isPending}
           />
         ))
       ) : (
-        visible.map((c, idx) => (
-          <ReadRow key={c._id} contact={c} last={idx === visible.length - 1} />
+        form.map((c, idx) => (
+          <ReadRow key={c._id} contact={c} last={idx === form.length - 1} />
         ))
       )}
 
       {editing && (
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={addContact}
-          startIcon={<PlusIcon />}
-          sx={{
-            mt: 1.25,
-            fontSize: 12,
-            fontWeight: 600,
-            borderStyle: "dashed",
-            borderColor: "primary.main",
-            color: "primary.main",
-            "&:hover": { bgcolor: "primary.light", borderStyle: "solid" },
-          }}
-        >
-          Add contact
-        </Button>
+        <Stack direction="row" alignItems="center" spacing={1.25} sx={{ mt: 1.25 }}>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={addContact}
+            disabled={atMax || mutation.isPending}
+            startIcon={<PlusIcon />}
+            sx={{
+              fontSize: 12,
+              fontWeight: 600,
+              borderStyle: "dashed",
+              borderColor: "primary.main",
+              color: "primary.main",
+              "&:hover": { bgcolor: "primary.light", borderStyle: "solid" },
+            }}
+          >
+            Add contact
+          </Button>
+          {atMax && (
+            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{MAX_CONTACTS_NOTE}</Typography>
+          )}
+        </Stack>
       )}
 
       {editing && (
         <>
-          {(error || (isDirty && badRow)) && (
+          {/* A failed save, or what's wrong with the list as a whole; a field's
+              own problem is said under it. */}
+          {(error || listProblem) && (
             <Alert severity={error ? "error" : "warning"} sx={{ mt: 2, fontSize: 12.5 }}>
-              {error ?? "Fill in every required field (name, relationship, mobile) to save."}
+              {error ?? listProblem}
             </Alert>
           )}
           <Stack
@@ -264,14 +298,35 @@ export default function EmergencyContacts({
             justifyContent="flex-end"
             sx={{ mt: 2.25, pt: 1.75, borderTop: 1, borderColor: "divider" }}
           >
-            <Button variant="outlined" size="small" onClick={discardEdit} disabled={mutation.isPending}>
+            <Button variant="outlined" size="small" onClick={askDiscard} disabled={mutation.isPending}>
               Discard changes
             </Button>
-            <Button variant="contained" size="small" onClick={submit} disabled={!canSave}>
+            <Button
+              variant="contained"
+              size="small"
+              // Asked first, as people-app asks — see CONFIRM_SAVE.
+              onClick={() =>
+                listChanges ? setConfirmingChanges(true) : setConfirmation({ ...CONFIRM_SAVE, confirmAction: submit })
+              }
+              disabled={!canSave}
+            >
               {mutation.isPending ? "Saving…" : "Save changes"}
             </Button>
           </Stack>
         </>
+      )}
+      <ConfirmationDialog content={confirmation} onClose={() => setConfirmation(null)} />
+      {listChanges && (
+        <ConfirmChangesDialog
+          open={confirmingChanges}
+          section="Emergency contacts"
+          rows={contactChangeRows(initial, form)}
+          onConfirm={() => {
+            setConfirmingChanges(false);
+            submit();
+          }}
+          onClose={() => setConfirmingChanges(false)}
+        />
       )}
     </Card>
   );
@@ -289,16 +344,10 @@ function normalize(contacts?: EmergencyContact[]): EmergencyContactRow[] {
   }));
 }
 
-function stripId(r: EmergencyContactRow): EmergencyContact {
-  const { _id, ...rest } = r;
-  void _id;
-  return rest;
+/** A row as it is sent to the backend: no client id. */
+function toSaved(c: EmergencyContactRow): EmergencyContact {
+  return toSavedContact(c);
 }
-
-function rowIsIncomplete(c: EmergencyContact): boolean {
-  return !c.name.trim() || !c.relationship.trim() || !c.mobile.trim();
-}
-
 
 // ---- subcomponents ---------------------------------------------------------
 
@@ -364,21 +413,29 @@ function EditRow({
   contact,
   onChange,
   onRemove,
+  canRemove,
   last,
-  showErrors,
+  problems,
+  disabled,
 }: {
   contact: EmergencyContactRow;
   onChange: (updated: EmergencyContactRow) => void;
   onRemove: () => void;
+  /** False on the only row: people-app keeps at least one contact. */
+  canRemove: boolean;
   last: boolean;
-  showErrors: boolean;
+  /** This row's problems by field — none until the list has been changed. */
+  problems: ContactFieldProblems;
+  disabled: boolean;
 }) {
-  // Only render the red-error state once the user has made changes AND
-  // the required field is empty. Suppresses noise on rows that are
-  // brand-new-and-untouched, but still calls out required-and-cleared.
-  const nameError = showErrors && !contact.name.trim();
-  const relError = showErrors && !contact.relationship.trim();
-  const mobileError = showErrors && !contact.mobile.trim();
+  // Each problem is said under its field, as One WSO2's forms do. A row with
+  // nothing in it yet — just added — is only outlined in red, so a new row
+  // doesn't open on three "… is required" lines; they come as it's filled in.
+  const blank = ![contact.name, contact.relationship, contact.telephone ?? "", contact.mobile].some((v) => v.trim());
+  const shown = (field: ContactField) => ({
+    error: Boolean(problems[field]),
+    helperText: blank ? undefined : problems[field],
+  });
 
   return (
     <Box
@@ -387,7 +444,8 @@ function EditRow({
         gridTemplateColumns: "1.4fr 1fr 1fr 1fr 28px",
         gap: 1,
         py: 1,
-        alignItems: "center",
+        // Top-aligned: a message under one field makes it taller than the rest.
+        alignItems: "start",
         borderBottom: last ? 0 : 1,
         borderColor: "divider",
       }}
@@ -396,44 +454,61 @@ function EditRow({
         size="small"
         value={contact.name}
         onChange={(e) => onChange({ ...contact, name: e.target.value })}
+        disabled={disabled}
         placeholder="Full name"
-        error={nameError}
+        {...shown("name")}
+        slotProps={{ htmlInput: { "aria-label": "Name" } }}
       />
       <TextField
         size="small"
         value={contact.relationship}
         onChange={(e) => onChange({ ...contact, relationship: e.target.value })}
+        disabled={disabled}
         placeholder="e.g. Spouse"
-        error={relError}
+        {...shown("relationship")}
+        slotProps={{ htmlInput: { "aria-label": "Relationship" } }}
       />
       <TextField
         size="small"
         value={contact.telephone ?? ""}
         onChange={(e) => onChange({ ...contact, telephone: e.target.value })}
+        disabled={disabled}
         placeholder="Optional"
+        {...shown("telephone")}
+        // A phone's number pad, as the People App's Me page had it.
+        slotProps={{ htmlInput: { "aria-label": "Telephone", inputMode: "tel" } }}
       />
       <TextField
         size="small"
         value={contact.mobile}
         onChange={(e) => onChange({ ...contact, mobile: e.target.value })}
-        error={mobileError}
+        disabled={disabled}
+        {...shown("mobile")}
+        slotProps={{ htmlInput: { "aria-label": "Mobile", inputMode: "tel" } }}
       />
-      <IconButton
-        size="small"
-        aria-label="Remove contact"
-        onClick={onRemove}
-        sx={{
-          width: 26,
-          height: 26,
-          border: 1,
-          borderColor: "divider",
-          borderRadius: 0.75,
-          color: "text.secondary",
-          "&:hover": { color: "error.main", borderColor: "error.main" },
-        }}
-      >
-        <TrashIcon />
-      </IconButton>
+      <Tooltip title={canRemove ? "Remove contact" : "At least one emergency contact is required"}>
+        {/* A disabled button takes no pointer events, so the tooltip hangs
+            off this wrapper instead. Nudged down to sit level with the fields. */}
+        <span style={{ marginTop: 7 }}>
+          <IconButton
+            size="small"
+            aria-label="Remove contact"
+            onClick={onRemove}
+            disabled={!canRemove || disabled}
+            sx={{
+              width: 26,
+              height: 26,
+              border: 1,
+              borderColor: "divider",
+              borderRadius: 0.75,
+              color: "text.secondary",
+              "&:hover": { color: "error.main", borderColor: "error.main" },
+            }}
+          >
+            <TrashIcon />
+          </IconButton>
+        </span>
+      </Tooltip>
     </Box>
   );
 }

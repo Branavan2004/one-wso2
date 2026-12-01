@@ -22,8 +22,10 @@ import type { ReactNode } from "react";
 export interface FieldDef {
   label: string;
   value: ReactNode;
-  chip?: { label: string; color: "primary" | "success" };
+  chip?: { label: string; color: "primary" | "success" | "warning" | "error" | "info" | "default" };
   span?: 1 | 2;
+  /** Shown just after the label — the field's history icon on someone else's record. */
+  history?: ReactNode;
 }
 
 export default function FieldGrid({ fields }: { fields: FieldDef[] }) {
@@ -40,18 +42,20 @@ export default function FieldGrid({ fields }: { fields: FieldDef[] }) {
           key={f.label}
           sx={{ minWidth: 0, gridColumn: f.span === 2 ? "span 2" : undefined }}
         >
-          <Typography
-            sx={{
-              fontSize: 10.5,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              color: "text.disabled",
-              fontWeight: 600,
-              mb: 0.375,
-            }}
-          >
-            {f.label}
-          </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", minHeight: 18, mb: 0.375 }}>
+            <Typography
+              sx={{
+                fontSize: 10.5,
+                textTransform: "uppercase",
+                letterSpacing: "0.05em",
+                color: "text.disabled",
+                fontWeight: 600,
+              }}
+            >
+              {f.label}
+            </Typography>
+            {f.history}
+          </Box>
           {f.chip ? (
             <Chip
               label={f.chip.label}
@@ -70,7 +74,13 @@ export default function FieldGrid({ fields }: { fields: FieldDef[] }) {
               }}
             />
           ) : (
-            <Typography sx={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.35, wordWrap: "break-word" }}>
+            // A div, not the default <p>: a value can be chips or a person
+            // (avatar + name), and those are block elements that may not
+            // nest inside a paragraph.
+            <Typography
+              component="div"
+              sx={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.35, wordWrap: "break-word" }}
+            >
               {f.value}
             </Typography>
           )}

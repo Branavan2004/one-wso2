@@ -14,6 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { differenceInMonths } from "date-fns";
 import type {
   AccountType,
   Employee,
@@ -68,16 +69,20 @@ function parseDateOnly(v: string | null | undefined): { y: number; m: number; d:
   return { y, m: m - 1, d }; // m is 0-indexed to match Date.getMonth()
 }
 
-// "5y 4m" style — same shape people-app renders for length of service.
-// `now` is a param so tests can fix "today"; it falls back to the real one.
+// "5 years 4 months" — people-app's calculateServiceLength and
+// formatServiceLength (src/utils/utils.ts), so both apps report the same
+// figure. `now` is a param so tests can fix "today"; it falls back to the
+// real one.
 //
 // Service stops on the employee's last day. Without `endDate` a leaver's
 // tenure keeps growing after they have gone, so the same finished employment
 // reports a different figure every time the page is opened — someone who left
-// in 2019 reading as "8y 1m" in 2026.
+// in 2019 reading as eight years in 2026.
 //
 // `endDate` is the final day of employment, and is ignored when absent or
-// unparseable, which is the correct behaviour for a current employee.
+// unparseable, which is the correct behaviour for a current employee. Once it
+// has come, the final day itself counts as served. Until it comes, it caps
+// nothing: someone leaving next month has served up to today.
 export function serviceLength(
   startDate: string | null | undefined,
   now: Date = new Date(),
@@ -94,36 +99,42 @@ export function serviceLength(
   // capping tenure on a day that does not exist. A failed round-trip falls
   // back to `now`, same as any other unusable end date.
   const finalDay = parseDateOnly(endDate);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let asOf = now;
   if (finalDay) {
     const candidate = new Date(finalDay.y, finalDay.m, finalDay.d);
     if (
       candidate.getFullYear() === finalDay.y &&
       candidate.getMonth() === finalDay.m &&
-      candidate.getDate() === finalDay.d
+      candidate.getDate() === finalDay.d &&
+      candidate <= today
     ) {
-      asOf = candidate;
+      // Up to the end of the final day — the next morning — because that
+      // day was worked. 1 Jan 2020 to 31 Dec 2022 is three years.
+      asOf = new Date(finalDay.y, finalDay.m, finalDay.d + 1);
     }
   }
 
-  let years = asOf.getFullYear() - start.y;
-  let months = asOf.getMonth() - start.m;
-  if (asOf.getDate() < start.d) months -= 1;
-  if (months < 0) {
-    years -= 1;
-    months += 12;
-  }
-  // Also covers a final day earlier than the start date — bad data reads as
-  // the placeholder rather than a negative tenure.
-  if (years < 0) return DASH;
+  // Whole months by date-fns' differenceInMonths, the People App's own count,
+  // so the figure is the one People Ops knows on every date — month-ends
+  // included: someone who started on 31 January has a month on 28 February,
+  // where counting calendar days said not until 1 March.
+  //
+  // A start after the date counted to — a future joiner, or a final day before
+  // the start date in bad data — reads as the placeholder, not a tenure.
+  const startDay = new Date(start.y, start.m, start.d);
+  if (startDay > asOf) return DASH;
+  const totalMonths = differenceInMonths(asOf, startDay);
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
 
-  // Drop the zero year: "0y 8m" reads like a formatting artifact, and under
-  // a year the year is not information anyone needs. Same reasoning for a
-  // whole number of years — "3y 0m" is just "3y".
-  if (years === 0 && months === 0) return "< 1m";
-  if (years === 0) return `${months}m`;
-  if (months === 0) return `${years}y`;
-  return `${years}y ${months}m`;
+  // A zero unit is dropped: "3 years", not "3 years 0 months".
+  if (years === 0 && months === 0) return "Less than 1 month";
+  const y = `${years} ${years === 1 ? "year" : "years"}`;
+  const m = `${months} ${months === 1 ? "month" : "months"}`;
+  if (years === 0) return m;
+  if (months === 0) return y;
+  return `${y} ${m}`;
 }
 
 export function ageFromDob(dob: string | null | undefined, now: Date = new Date()): string {
@@ -135,11 +146,36 @@ export function ageFromDob(dob: string | null | undefined, now: Date = new Date(
   return age >= 0 ? String(age) : DASH;
 }
 
-// people-app renders dates as ISO YYYY-MM-DD from the backend, so we just
-// pass them through and trim any trailing time component.
+// The backend's ISO YYYY-MM-DD, passed through with any trailing time
+// trimmed. Kept for the non-People-App screens that show dates this way (PAR,
+// Banking, promotion history). The People App's own screens show "6 Jan 2020"
+// — use formatProfileDate there.
 export function formatDate(v: string | null | undefined): string {
   if (!v) return DASH;
   return v.length > 10 ? v.slice(0, 10) : v;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * "6 Jan 2020" — people-app's formatDate ("d MMM yyyy"), for the screens
+ * ported from it: the profile, My Team, and the history timeline.
+ *
+ * Read off the string rather than through `new Date("YYYY-MM-DD")`, which is
+ * UTC midnight and renders as the previous day in any negative offset. A date
+ * that cannot exist ("2021-02-31") is the placeholder, not a date presented as
+ * fact: Date rolls overflow forward instead of rejecting it, so the parts are
+ * compared back after the round trip.
+ */
+export function formatProfileDate(raw: string | null | undefined, placeholder: string = DASH): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((raw ?? "").trim());
+  if (!match) return placeholder;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const name = MONTHS[month - 1];
+  if (!name) return placeholder;
+  const d = new Date(year, month - 1, day);
+  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return placeholder;
+  return `${day} ${name} ${year}`;
 }
 
 // Not every UI surface needs the whole EmployeePersonalInfo. This picks

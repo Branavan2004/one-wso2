@@ -24,10 +24,12 @@ import type { OrgChartEntity, OrgChartNode } from "../api/peopleOpsTypes";
 /**
  * Entities that can still be placed under a parent.
  *
- * Excludes two groups. Already-placed ones, because the backend rejects a
- * duplicate mapping and offering it would turn a reasonable click into an
- * error. And inactive ones, because placing a deactivated team under a
- * business unit creates a branch nobody can use.
+ * Excludes two groups. Already-placed ones — including placements switched
+ * off here — because the backend doesn't refuse a duplicate: it silently
+ * reactivates the existing placement and overwrites its head, which is an
+ * edit, and edits belong in the placement's own dialog. And inactive ones,
+ * because placing a deactivated team under a business unit creates a branch
+ * nobody can use.
  *
  * `assigned` is compared on ENTITY id, not mapping id — the question is
  * "is this team already under this parent?", and the mapping id is the
@@ -80,6 +82,23 @@ export function sortBusinessUnits<T extends { isActive: boolean }>(
   units: readonly T[],
 ): T[] {
   return [...units].sort((a, b) => Number(b.isActive) - Number(a.isActive));
+}
+
+/**
+ * Why a node can't be opened or edited here, or null when it can.
+ *
+ * As in the People App: a deactivated entity is changed on its own tab, after
+ * reactivating it there — not reshaped in the tree while switched off.
+ * Inactive only under this parent is a placement setting and stays editable,
+ * which is why this reads the ENTITY flag only.
+ */
+export function lockedReason(
+  node: { isActive: boolean },
+  label: "business unit" | "team" | "sub team" | "unit",
+  tabLabel: string,
+): string | null {
+  if (node.isActive) return null;
+  return `This ${label} is deactivated. To make changes, reactivate it on the ${tabLabel} tab first.`;
 }
 
 /** Why a node is dimmed, or null when it is fully live. */

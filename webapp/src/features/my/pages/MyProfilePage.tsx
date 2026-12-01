@@ -14,13 +14,17 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { Alert, Box, Typography } from "@wso2/oxygen-ui";
+import { Alert, Box, Card, Typography } from "@wso2/oxygen-ui";
+import { UserSearchIcon } from "@wso2/oxygen-ui-icons-react";
 import { useState } from "react";
+import { HttpError } from "@api/http";
 import ProfileHero from "../components/ProfileHero";
 import GeneralInfo from "../components/GeneralInfo";
+import ResignationDetails from "../components/ResignationDetails";
 import PersonalInfo from "../components/PersonalInfo";
 import EmergencyContacts from "../components/EmergencyContacts";
 import ConnectedServices from "../components/ConnectedServices";
+import EmployeeHistory from "../history/EmployeeHistory";
 import GroupMemberships from "../components/GroupMemberships";
 import SectionHeader from "../../people-ops/components/SectionHeader";
 import { isPeopleBackendConfigured, useMeProfile, useMePersonalInfo } from "../api/useMeProfile";
@@ -45,6 +49,21 @@ export default function MyProfilePage() {
   const personal = useMePersonalInfo(undefined, wantsPersonal);
   const personalInfo = personal.data;
 
+  // A section can't be closed while its card is being edited: closing it would
+  // unmount the editor and lose the changes without asking.
+  // And one card is edited at a time, as on an employee's record: the other's
+  // Edit waits until it's saved or discarded.
+  const [editingPersonal, setEditingPersonal] = useState(false);
+  const [editingContacts, setEditingContacts] = useState(false);
+
+  // people-app's "Profile Not Found". The backend answers 404 when it has no
+  // employee record for the signed-in person — typically a new joiner whose
+  // record isn't set up yet. That is not a fault to retry, so they are told
+  // what to do instead of being shown an error and an empty page.
+  if (isError && error instanceof HttpError && error.status === 404) {
+    return <ProfileNotFound />;
+  }
+
   return (
     <Box>
       <Typography variant="h5" sx={{ mb: 2.25 }}>
@@ -66,7 +85,7 @@ export default function MyProfilePage() {
           retrying={isFetching}
           sx={{ mb: 2 }}
         >
-          Couldn't load your profile from the people-app backend.
+          Couldn&apos;t load your profile.
         </ErrorNotice>
       )}
 
@@ -75,10 +94,14 @@ export default function MyProfilePage() {
       <SectionHeader>General information</SectionHeader>
       <GeneralInfo employee={employee} isLoading={isLoading} />
 
+      {/* Renders nothing unless the employee is leaving or has left. */}
+      <ResignationDetails employee={employee} />
+
       <CollapsibleSection
         title="Personal information"
         rememberAs="me-personal"
         onOpen={() => setWantsPersonal(true)}
+        holdOpen={editingPersonal}
       >
         {/* The personal request is its own query, so its failure needs its own
             notice — the profile's ErrorNotice above knows nothing about it, and
@@ -96,6 +119,8 @@ export default function MyProfilePage() {
             personalInfo={personalInfo}
             employeeId={userInfo?.employeeId ?? employee?.employeeId}
             isLoading={personal.isPending}
+            onEditingChange={setEditingPersonal}
+            locked={editingContacts}
           />
         )}
       </CollapsibleSection>
@@ -104,6 +129,7 @@ export default function MyProfilePage() {
         title="Emergency contacts"
         rememberAs="me-emergency"
         onOpen={() => setWantsPersonal(true)}
+        holdOpen={editingContacts}
       >
         {personal.isError ? (
           <ErrorNotice
@@ -118,8 +144,16 @@ export default function MyProfilePage() {
             contacts={personalInfo?.emergencyContacts ?? undefined}
             employeeId={userInfo?.employeeId ?? employee?.employeeId}
             isLoading={personal.isPending}
+            onEditingChange={setEditingContacts}
+            locked={editingPersonal}
           />
         )}
+      </CollapsibleSection>
+
+      {/* Mounted only once opened, so the timeline is fetched on demand — the
+          request people-app makes when its History accordion first expands. */}
+      <CollapsibleSection title="History" rememberAs="me-history">
+        <EmployeeHistory employeeId={userInfo?.employeeId ?? employee?.employeeId} />
       </CollapsibleSection>
 
       <CollapsibleSection title="Your groups" rememberAs="me-groups">
@@ -131,5 +165,40 @@ export default function MyProfilePage() {
       <SectionHeader>More about you</SectionHeader>
       <ConnectedServices />
     </Box>
+  );
+}
+
+function ProfileNotFound() {
+  return (
+    <Card variant="outlined" sx={{ p: { xs: 2.5, sm: 3.5 }, display: "flex", gap: 2.5, alignItems: "flex-start" }}>
+      <Box
+        sx={{
+          flexShrink: 0,
+          width: 56,
+          height: 56,
+          borderRadius: "50%",
+          display: "grid",
+          placeItems: "center",
+          border: 2,
+          borderStyle: "dashed",
+          borderColor: "primary.main",
+          color: "primary.main",
+        }}
+      >
+        <UserSearchIcon size={26} />
+      </Box>
+      <Box>
+        <Typography component="h1" variant="h5" sx={{ mb: 0.75 }}>
+          Profile not found
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.7 }}>
+          We couldn't find your employee profile yet. Please contact the{" "}
+          <Box component="span" sx={{ fontWeight: 600, color: "primary.main" }}>
+            People Operations
+          </Box>{" "}
+          team to set up your profile, then try signing in again.
+        </Typography>
+      </Box>
+    </Card>
   );
 }

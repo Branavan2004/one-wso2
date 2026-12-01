@@ -32,6 +32,7 @@ import {
   CheckCheckIcon,
   ClipboardCheckIcon,
   DatabaseIcon,
+  UserPlusIcon,
   FileSignatureIcon,
   HouseIcon,
   LandmarkIcon,
@@ -356,25 +357,54 @@ export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
       },
     ],
   },
+  // people-app's allowRoles for Employees › All and its reports: admin,
+  // Employee View and Resignation — the roles its backend lets read any
+  // employee. The pages check the same (PeopleOpsShell access="readAnyEmployee").
+  {
+    id: "people-all-employees",
+    label: "All Employees",
+    icon: UsersRoundIcon,
+    path: "/people-ops/employees",
+    requires: ["admin", "employeeView", "resignation"],
+  },
+  // Adding employees, as the People App does: one at a time through its
+  // wizard, or many from a CSV. Admin only, as the backend has it.
+  {
+    id: "people-onboarding",
+    label: "Onboarding",
+    icon: UserPlusIcon,
+    alwaysGroup: true,
+    children: [
+      {
+        id: "people-onboarding-single",
+        label: "Single",
+        path: "/people-ops/onboarding/single",
+        requires: ["admin"],
+      },
+      {
+        id: "people-onboarding-bulk",
+        label: "Bulk",
+        path: "/people-ops/onboarding/bulk",
+        requires: ["admin"],
+      },
+    ],
+  },
   {
     id: "people-active-employee-report",
     label: "Active Employees",
     icon: UserRoundIcon,
     path: "/people-ops/reports/active-employees",
-    requires: ["admin"],
+    requires: ["admin", "employeeView", "resignation"],
   },
   {
     id: "people-resignation-report",
     label: "Resignations",
     icon: UserRoundMinusIcon,
     path: "/people-ops/reports/resignations",
-    requires: ["admin"],
+    requires: ["admin", "employeeView", "resignation"],
   },
-  // A group, not a leaf: people-app's Master Data has several screens (org
-  // structure, career functions, …) and Org Structure is the first ported.
-  // Grouping now means the next one is a new child rather than a reshape of
-  // the rail — see MenuApp.alwaysGroup for why a one-child group is right
-  // when more are known to be coming.
+  // A group, not a leaf: people-app's Master Data has three screens — Org
+  // Structure, Career Functions and Leadership Attributes.
   {
     id: "people-master-data",
     label: "Master Data",
@@ -385,6 +415,18 @@ export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
         id: "people-master-data-org-structure",
         label: "Org Structure",
         path: "/people-ops/master-data/org-structure",
+        requires: ["admin"],
+      },
+      {
+        id: "people-master-data-career-functions",
+        label: "Career Functions",
+        path: "/people-ops/master-data/career-functions",
+        requires: ["admin"],
+      },
+      {
+        id: "people-master-data-leadership-attributes",
+        label: "Leadership Attributes",
+        path: "/people-ops/master-data/leadership-attributes",
         requires: ["admin"],
       },
     ],
@@ -508,8 +550,8 @@ const MARKETING_OPS_SECTIONS: PerspectiveSection[] = [
 // The Me home landing. The landing page itself already is the ported
 // people-app "Me" profile view (General/Personal/Emergency/Connected, see
 // features/my/pages/MyProfilePage) — no separate "Profile" rail entry
-// needed for it. My Team mirrors people-app's lead-only nav item; it's a
-// placeholder page for now (see MyTeamComingSoonPage). Then the apps that
+// needed for it. My Team is people-app's lead-only My Team, ported (see
+// features/my/my-team). Then the apps that
 // live here — things an employee does (and, for a lead/finance-approver
 // subset of items, approves) for themself or their team, as opposed to
 // People Ops' HR-team tools: Leave, then the digiops-finance claim apps

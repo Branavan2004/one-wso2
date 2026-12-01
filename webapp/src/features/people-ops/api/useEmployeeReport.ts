@@ -15,12 +15,13 @@
 // under the License.
 
 // The two backend calls behind an employee report: the paged preview search
-// and the full-dataset CSV generator. Both are ADMIN-only server-side — see
+// and the full-dataset CSV generator. Server-side both are limited to admin,
+// Employee View and Resignation (people-app's canReadAnyEmployee) — see
 // usePeopleOpsGate for why callers still gate in the UI.
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAsgardeo } from "@asgardeo/react";
-import { authedGet, authedPost, authedPostText, defaultQueryRetry } from "@api/http";
+import { authedPost, authedPostText, defaultQueryRetry } from "@api/http";
 import { HttpError } from "@api/http";
 import { useAccessToken } from "@hooks/useAccessToken";
 import { peopleBackendUrl, peopleServiceUrls } from "@config/apiConfig";
@@ -30,7 +31,6 @@ import type {
   EmployeeReportPayload,
   EmployeeSearchPayload,
   FilteredEmployeesResponse,
-  Manager,
 } from "./peopleOpsTypes";
 
 export function isPeopleBackendConfigured(): boolean {
@@ -73,29 +73,6 @@ export function useEmployeeSearch(payload: EmployeeSearchPayload, enabled = true
       return res ?? { employees: [], totalCount: 0 };
     },
     staleTime: 60 * 1000,
-    retry: reportRetry,
-  });
-
-  return foldIdentityError(query, subState, retryIdentity);
-}
-
-// GET /employees/managers — the "Manager Email" options in the filter drawer.
-// Rarely changes, so it is cached far longer than the report itself.
-export function useManagers(enabled = true) {
-  const { isSignedIn } = useAsgardeo();
-  const getAccessToken = useAccessToken();
-  const { state: subState, retry: retryIdentity } = useAsgardeoSub();
-  const userSub = subState.status === "ready" ? subState.sub : undefined;
-
-  const query = useQuery<Manager[]>({
-    queryKey: ["people-ops", "managers", userSub],
-    enabled:
-      enabled && isSignedIn && isPeopleBackendConfigured() && Boolean(userSub),
-    queryFn: async () => {
-      const accessToken = await getAccessToken();
-      return authedGet<Manager[]>(peopleServiceUrls.managers, accessToken);
-    },
-    staleTime: 30 * 60 * 1000,
     retry: reportRetry,
   });
 

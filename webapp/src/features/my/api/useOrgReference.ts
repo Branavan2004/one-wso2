@@ -58,7 +58,9 @@ export interface OrgSelection {
   companyId: number | null;
 }
 
-const ORG = ["people", "org"] as const;
+/** Root of every shared org-list query — invalidate it after an org edit. */
+export const ORG_REFERENCE_KEY = ["people", "org"] as const;
+const ORG = ORG_REFERENCE_KEY;
 
 // Taxonomy, not user data: shared by everyone and rarely edited. NOT sub-scoped,
 // so it survives an account switch. The long gcTime is the load-bearing half —

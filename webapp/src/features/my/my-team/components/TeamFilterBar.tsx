@@ -31,6 +31,7 @@ import type { OrgOption, OrgReference } from "../../api/orgTypes";
 import {
   DEFAULT_FILTERS,
   activeFilterCount,
+  searchProblemMessage,
   type AppliedFilters,
   type SearchInputProblem,
 } from "../util/teamSearch";
@@ -102,6 +103,7 @@ export default function TeamFilterBar({
   filtered,
   isTotalLoading,
   onSearchChange,
+  onClearSearch,
   onToggleDirectReports,
   onOpenFilters,
   onRemoveChip,
@@ -115,6 +117,8 @@ export default function TeamFilterBar({
   filtered: number | undefined;
   isTotalLoading: boolean;
   onSearchChange: (value: string) => void;
+  /** Empty the box and the applied search together. */
+  onClearSearch: () => void;
   onToggleDirectReports: (value: boolean) => void;
   onOpenFilters: () => void;
   onRemoveChip: (key: keyof AppliedFilters) => void;
@@ -156,7 +160,8 @@ export default function TeamFilterBar({
                     component="button"
                     type="button"
                     aria-label="Clear search"
-                    onClick={() => onSearchChange("")}
+                    // At once, not after the typing pause — as in the People App.
+                    onClick={onClearSearch}
                     sx={{
                       border: 0,
                       bgcolor: "transparent",
@@ -176,9 +181,7 @@ export default function TeamFilterBar({
           />
           {searchProblem && (
             <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.25 }}>
-              {searchProblem === "length"
-                ? "Search is limited to 100 characters."
-                : "Letters, numbers, spaces and @ . _ - ' + only."}
+              {searchProblemMessage(searchProblem)}
             </Typography>
           )}
         </Box>
