@@ -24,6 +24,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 vi.hoisted(() => {
   window.config = { ...(window.config ?? {}), ONE_WSO2_PREVIEW_FEATURES: { nda: true } } as Window["config"];
 });
+// The Engagement App's access is asked of its backend; these tests do not need it.
+vi.mock("@components/ask-novera/useSearchScreenGate", () => ({ useSearchScreenGate: () => () => undefined }));
 vi.mock("@api/useUserInfo", () => ({ useUserInfo: () => ({ data: { privileges: [] } }) }));
 
 import SearchResultsPage from "./SearchResultsPage";

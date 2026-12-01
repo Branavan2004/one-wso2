@@ -38,6 +38,8 @@ import type { Capability } from "@constants/appMenu";
 
 
 const mockNavigate = vi.fn();
+// The Engagement App's access is asked of its backend; these tests do not need it.
+vi.mock("@components/ask-novera/useSearchScreenGate", () => ({ useSearchScreenGate: () => () => undefined }));
 vi.mock("react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router")>();
   return {

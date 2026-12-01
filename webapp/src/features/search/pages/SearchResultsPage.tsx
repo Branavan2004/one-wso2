@@ -23,6 +23,7 @@ import AppChip from "@components/ask-novera/AppChip";
 import AppIconBadge from "@components/ask-novera/AppIconBadge";
 import ResultList from "@components/ask-novera/ResultList";
 import { rankApps, type AppMatch, type AppResult } from "@components/ask-novera/appSearch";
+import { useSearchScreenGate } from "@components/ask-novera/useSearchScreenGate";
 
 /** How many apps, and features in an app's view, show before "View all". */
 const TOP_ROWS = 5;
@@ -56,7 +57,8 @@ export default function SearchResultsPage(): JSX.Element {
   const query = (params.get("q") ?? "").trim();
   const userInfo = useUserInfo();
   const userCaps = useMemo(() => capabilitiesFromPrivileges(userInfo.data?.privileges), [userInfo.data?.privileges]);
-  const ranking = useMemo(() => rankApps(query, userCaps), [query, userCaps]);
+  const gate = useSearchScreenGate(Boolean(query));
+  const ranking = useMemo(() => rankApps(query, userCaps, gate), [query, userCaps, gate]);
   // The chosen view: Apps, More results or one matching app; anything else
   // (an unknown or stale ?view=) falls back to Top Results.
   const requested = params.get("view") ?? "";

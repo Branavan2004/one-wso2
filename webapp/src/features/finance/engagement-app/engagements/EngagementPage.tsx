@@ -40,6 +40,7 @@ import { engagementName, fmtDate, fmtRange, place } from "../model/format";
 import { useEngagementActions } from "./useEngagementActions";
 import RowActions from "../components/RowActions";
 import { DetailSkeleton, FactsGridSkeleton } from "../components/EaSkeletons";
+import { CAMPAIGN_NONE, isNoCampaign } from "../model/campaign";
 
 const TABS: readonly EngagementTab[] = ["allocations", "details"];
 
@@ -130,7 +131,7 @@ export default function EngagementPage({ area = "finance" }: { area?: "finance" 
           { label: "Engagement Code", value: <Mono>{e.code}</Mono> },
           { label: "Account", value: e.account },
           { label: titleLabel, value: e.title },
-          e.campaign && { label: "Campaign", value: <Two main={e.campaign.name} sub={<Mono>{e.campaign.id}</Mono>} /> },
+          e.campaign && { label: "Campaign", value: isNoCampaign(e.campaign.id) ? CAMPAIGN_NONE.name : <Two main={e.campaign.name} sub={<Mono>{e.campaign.id}</Mono>} /> },
           e.product && { label: "Product", value: e.product },
           { label: "Allocation Type", value: e.allocationType },
           { label: "Dates", value: fmtRange(e.start, e.end) },

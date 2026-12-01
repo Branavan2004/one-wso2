@@ -79,6 +79,8 @@ export interface MenuAppItem {
   // Drawn on the nested rail row. Omitted, the row is a plain label, which is
   // what every app but Download Stats wants.
   icon?: LucideIcon;
+  // Extra words the top bar search finds this screen by (e.g. "trip" for Travels).
+  keywords?: string[];
 }
 
 export interface MenuApp {

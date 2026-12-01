@@ -114,6 +114,8 @@ export interface PerspectiveSection {
   // Omitted = visible to everyone. Only app-menu registries (Leave, Finance,
   // Finance) use this.
   requires?: Capability[];
+  // Extra words the top bar search finds this screen by (see MenuAppItem.keywords).
+  keywords?: string[];
   children?: PerspectiveSection[];
   // When set, a leaf item is a route (rail navigates) rather than a
   // scroll-anchor. Used by the native Leave screens.
@@ -165,6 +167,7 @@ function appsToSections(apps: readonly MenuApp[]): PerspectiveSection[] {
       icon: it.icon,
       requires: it.requires,
       path: it.path,
+      keywords: it.keywords,
       ...(app.wrapLabels ? { wrapLabel: true } : {}),
     })),
   }));
@@ -533,7 +536,7 @@ const ME_SECTIONS: PerspectiveSection[] = [
   // rows like Leave and Claims, only while the Engagement App backend URL is set.
   ...(isEngagementAppBackendConfigured()
     ? MY_ENGAGEMENT_APPS.flatMap((app) =>
-        app.items.map(({ id, label, icon, requires, path }) => ({ id, label, icon, requires, path })),
+        app.items.map(({ id, label, icon, requires, path, keywords }) => ({ id, label, icon, requires, path, keywords })),
       )
     : []),
   // par-app's employee portal.
