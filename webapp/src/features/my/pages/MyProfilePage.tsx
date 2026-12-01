@@ -50,6 +50,8 @@ export default function MyProfilePage() {
 
   // A section can't be closed while its card is being edited: closing it would
   // unmount the editor and lose the changes without asking.
+  // And one card is edited at a time, as on an employee's record: the other's
+  // Edit waits until it's saved or discarded.
   const [editingPersonal, setEditingPersonal] = useState(false);
   const [editingContacts, setEditingContacts] = useState(false);
 
@@ -117,6 +119,7 @@ export default function MyProfilePage() {
             employeeId={userInfo?.employeeId ?? employee?.employeeId}
             isLoading={personal.isPending}
             onEditingChange={setEditingPersonal}
+            locked={editingContacts}
           />
         )}
       </CollapsibleSection>
@@ -141,6 +144,7 @@ export default function MyProfilePage() {
             employeeId={userInfo?.employeeId ?? employee?.employeeId}
             isLoading={personal.isPending}
             onEditingChange={setEditingContacts}
+            locked={editingPersonal}
           />
         )}
       </CollapsibleSection>

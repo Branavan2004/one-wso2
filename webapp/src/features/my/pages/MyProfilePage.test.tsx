@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@api/http";
 
@@ -34,6 +34,25 @@ vi.mock("../api/useMeProfile", () => ({
 }));
 // Sections with their own backends, none of which this page's failure is about.
 vi.mock("../components/ConnectedServices", () => ({ default: () => null }));
+
+// The two cards that edit, as stand-ins: each says whether it's locked and can
+// report that editing has started or stopped, which is all the page passes on.
+type CardProps = { locked?: boolean; onEditingChange?: (editing: boolean) => void };
+const standIn = (name: string) =>
+  function StandIn({ locked, onEditingChange }: CardProps) {
+    return (
+      <div>
+        <button type="button" disabled={locked} onClick={() => onEditingChange?.(true)}>
+          Edit {name}
+        </button>
+        <button type="button" onClick={() => onEditingChange?.(false)}>
+          Done with {name}
+        </button>
+      </div>
+    );
+  };
+vi.mock("../components/PersonalInfo", () => ({ default: standIn("personal information") }));
+vi.mock("../components/EmergencyContacts", () => ({ default: standIn("emergency contacts") }));
 vi.mock("@hooks/useAccessToken", () => ({ useAccessToken: () => async () => "token" }));
 
 const { default: MyProfilePage } = await import("./MyProfilePage");
@@ -66,5 +85,19 @@ describe("MyProfilePage", () => {
     expect(screen.queryByRole("heading", { name: "Profile not found" })).not.toBeInTheDocument();
     // An internal service name means nothing to the reader.
     expect(screen.queryByText(/people-app backend/)).not.toBeInTheDocument();
+  });
+
+  // As on an employee's record: one card is edited at a time.
+  it("holds one card's Edit while the other is being edited", () => {
+    render(<MyProfilePage />);
+    fireEvent.click(screen.getByRole("button", { name: /Personal information/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Emergency contacts/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit personal information" }));
+    expect(screen.getByRole("button", { name: "Edit emergency contacts" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Done with personal information" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit emergency contacts" }));
+    expect(screen.getByRole("button", { name: "Edit personal information" })).toBeDisabled();
   });
 });
