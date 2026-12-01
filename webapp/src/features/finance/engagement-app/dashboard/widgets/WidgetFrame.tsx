@@ -91,7 +91,8 @@ export default function WidgetFrame({
       ) : state.kind === "empty" ? (
         <Calm>{def.empty}</Calm>
       ) : (
-        <Refreshing active={dim}>
+        // A refetch that takes a moment shows the widget's skeleton, as on the first load.
+        <Refreshing active={dim} placeholder={<WidgetSkeleton id={def.id} />}>
           <Body ctx={ctx} />
         </Refreshing>
       )}
