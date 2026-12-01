@@ -123,9 +123,6 @@ export default function MyProfilePage() {
       </CollapsibleSection>
 
       <CollapsibleSection title="Your groups" rememberAs="me-groups">
-        <Typography sx={{ fontSize: 13, color: "text.secondary", mb: 1.25 }}>
-          These come from your WSO2 sign-in.
-        </Typography>
         <GroupMemberships />
       </CollapsibleSection>
 

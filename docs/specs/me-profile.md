@@ -14,7 +14,6 @@ belongs to. It grants nothing: the names are display only, and every backend re-
 - **Where the names come from.** The `groups` claim of the id_token, read through
   `useAsgardeoGroups`. No new request, scope, or configuration. A repeated name is shown once.
   Names are sorted alphabetically and rendered as text, never as markup.
-- **Caption.** "These come from your WSO2 sign-in." It shows when the section is open.
 - **Starts closed.** Open state lasts for the life of the tab, the same as the other sections on
   this page. Once open, the list scrolls past 320px.
 - **Resolving.** A spinner named "Loading your groups". This is not an empty list.
