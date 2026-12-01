@@ -41,10 +41,12 @@ import { readCostView } from "./costView";
 
 const trip = (jobNumber: string) => ({ jobNumber, traveller: { name: "Ann Perera" }, country: "LK", start: "2026-01-01", end: "2026-01-05" });
 
-function open() {
-  const view = readCostView({}, "2026-11-24");
-  return render(<CostFilterDialog view={view} facets={undefined} onApply={vi.fn()} onClose={vi.fn()} />);
+function open(params: Record<string, string> = {}, onApply = vi.fn()) {
+  const view = readCostView(params, "2026-11-24");
+  return render(<CostFilterDialog view={view} facets={undefined} onApply={onApply} onClose={vi.fn()} />);
 }
+
+const paidBox = () => screen.queryByRole("combobox", { name: "Paid / Non-Paid" });
 
 describe("CostFilterDialog", () => {
   beforeEach(() => {
@@ -79,5 +81,27 @@ describe("CostFilterDialog", () => {
     fireEvent.change(box, { target: { value: "XY" } });
     expect(screen.queryByText("AB-1")).toBeNull();
     expect(box.value).toBe("XY");
+  });
+
+  it("asks for Paid / Non-Paid only once Customer is the engagement type, and clears it when Customer is taken out", () => {
+    const onApply = vi.fn();
+    open({}, onApply);
+    expect(paidBox()).toBeNull();
+    const kind = screen.getByRole("combobox", { name: "Engagement Type" });
+    fireEvent.mouseDown(kind);
+    fireEvent.click(screen.getByRole("option", { name: "Customer" }));
+    expect(paidBox()).toBeTruthy();
+    fireEvent.mouseDown(paidBox() as HTMLElement);
+    fireEvent.click(screen.getByRole("option", { name: "Paid" }));
+    // Backspace in an empty box takes out the last picked type.
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Engagement Type" }), { key: "Backspace" });
+    expect(paidBox()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ tcKind: undefined, tcPaid: undefined }));
+  });
+
+  it("keeps showing a Paid / Non-Paid value set from a chart, so an active filter is never hidden", () => {
+    open({ tcPaid: "paid" });
+    expect(paidBox()).toBeTruthy();
   });
 });

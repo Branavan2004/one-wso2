@@ -28,7 +28,7 @@ export const FILTER_LABEL: Readonly<Record<FilterKey, string>> = {
   tcJob: "Travel Job Number",
   tcCountry: "Destination Country",
   tcAgent: "Travel Agent",
-  tcPaid: "Engagement",
+  tcPaid: "Paid / Non-Paid",
   tcKind: "Engagement Type",
   tcCustomer: "Customer",
   tcCostType: "Cost Type",
