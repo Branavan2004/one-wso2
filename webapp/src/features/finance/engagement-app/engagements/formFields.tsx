@@ -39,6 +39,7 @@ import type { Campaign, ReferenceData, SalesforceAccount } from "../api/engageme
 import { useAccounts, useCampaigns } from "../api/useEngagementApi";
 import { TABLE_HEAD_SX } from "../components/eaStyles";
 import SearchSelect from "../components/SearchSelect";
+import { CAMPAIGN_NONE, isNoCampaign } from "../model/campaign";
 import { emptyFunding, type FundingRow } from "../model/engagementForm";
 
 /** A lock beside a label: the value came from Salesforce, or cannot change after creation. */
@@ -207,12 +208,14 @@ export function CampaignField({
   const [text, setText] = useState("");
   const q = useDebouncedValue(text, 250);
   const campaigns = useCampaigns(q, !disabled);
-  const options = campaigns.data ?? [];
+  // "Other / Not campaign related" always comes first, so it is there too when the search finds no campaign.
+  const found = (campaigns.data ?? []).filter((c) => !isNoCampaign(c.id));
+  const options = [CAMPAIGN_NONE, ...(value && !isNoCampaign(value.id) && !found.some((c) => c.id === value.id) ? [value] : []), ...found];
   return (
     <Autocomplete
       size="small"
       disabled={disabled}
-      options={value && !options.some((c) => c.id === value.id) ? [value, ...options] : options}
+      options={options}
       value={value}
       onInputChange={(_, v, reason) => (reason === "input" ? setText(v) : undefined)}
       onChange={(_, v) => onPick(v)}
@@ -225,8 +228,8 @@ export function CampaignField({
         <li {...props} key={o.id}>
           <Box>
             <Box sx={{ fontSize: 13.5 }}>{o.name}</Box>
-            <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
-              Campaign ID {o.id}
+            <Typography variant="caption" color="text.secondary" sx={isNoCampaign(o.id) ? undefined : { fontFamily: "monospace" }}>
+              {isNoCampaign(o.id) ? "No Salesforce campaign for this event" : `Campaign ID ${o.id}`}
             </Typography>
           </Box>
         </li>
@@ -238,7 +241,7 @@ export function CampaignField({
           label={<LabelWithLock label="Campaign" lock={disabled} title="Cannot be changed after approval" />}
           placeholder="Select Campaign"
           error={Boolean(error)}
-          helperText={error ?? (value ? `Campaign ID ${value.id}` : undefined)}
+          helperText={error ?? (value && !isNoCampaign(value.id) ? `Campaign ID ${value.id}` : undefined)}
         />
       )}
     />

@@ -49,6 +49,7 @@ import { CheckIcon } from "@wso2/oxygen-ui-icons-react";
 import { eaError } from "../api/engagementHttp";
 import { useUnsavedGuard } from "../components/useUnsavedGuard";
 import { AccountSearchField, CampaignField, FundingSourcesField, LabelWithLock, SelectField } from "./formFields";
+import { CAMPAIGN_NONE, isNoCampaign } from "../model/campaign";
 
 /** Create Customer Engagement, or Create Internal Engagement / Marketing Event. */
 export function CreateEngagementPage(): JSX.Element {
@@ -157,8 +158,8 @@ function EngagementForm({
   const opportunity = opportunities.data?.find((o) => o.id === (edit ? edit.e.opportunityId : f.opportunityId));
   const lineItem = opportunity?.lineItems.find((l) => l.id === (edit ? edit.e.lineItemId : f.lineItemId));
   const campaignRequired = mkt && !isEdit;
-  // On edit the campaign changes while pending, or is added to an event that has none.
-  const campaignLocked = isEdit && !pendingEdit && Boolean(base.campaignId);
+  // On edit the campaign changes while pending, or is added to an event that has none (or is not campaign related).
+  const campaignLocked = isEdit && !pendingEdit && Boolean(base.campaignId) && !isNoCampaign(base.campaignId);
   const code = isEdit && !(pendingEdit && f.allocationType !== base.allocationType) ? edit!.e.code : engagementCode(f, { opportunity, lineItem, allocationType: allocTypeDef });
   const lockAfterApproval = isEdit && !pendingEdit;
   const guard = useUnsavedGuard(JSON.stringify(f) !== JSON.stringify(base));
@@ -383,7 +384,7 @@ function EngagementForm({
                         helperText={errors.title}
                       />
                       <CampaignField
-                        value={f.campaignId ? { id: f.campaignId, name: f.campaignName || f.campaignId } : null}
+                        value={f.campaignId ? (isNoCampaign(f.campaignId) ? CAMPAIGN_NONE : { id: f.campaignId, name: f.campaignName || f.campaignId }) : null}
                         disabled={campaignLocked}
                         required={!isEdit}
                         error={errors.campaignId}

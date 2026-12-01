@@ -21,6 +21,7 @@ import type * as V from "./engagementTypes";
 import type * as W from "./engagementWire";
 import { SEARCH_KINDS } from "./engagementTypes";
 import { ALLOCATION_STATUSES, ENGAGEMENT_STATUSES, REQUEST_STATUSES, TRAVEL_STATUSES } from "../model/statuses";
+import { CAMPAIGN_NONE, isNoCampaign } from "../model/campaign";
 
 const norm = (x: string) => x.replace(/[\s_-]+/g, "").toLowerCase();
 /** The legacy spelling of a status the backend may send in another case ("ACTIVE", "in progress"). */
@@ -43,7 +44,8 @@ const opt = (x: string | null | undefined): string | undefined => (x === null ||
 export const person = (p: W.WPerson | undefined | null): V.Person => ({ email: p?.email ?? "", name: p?.name || p?.email || "" });
 const maybePerson = (p: W.WPerson | undefined | null): V.Person | undefined => (p ? person(p) : undefined);
 
-const campaign = (c: W.WCampaignRef | undefined): V.Campaign | undefined => (c ? { id: c.id, name: c.name ?? c.id } : undefined);
+const campaign = (c: W.WCampaignRef | undefined): V.Campaign | undefined =>
+  c ? { id: c.id, name: c.name ?? (isNoCampaign(c.id) ? CAMPAIGN_NONE.name : c.id) } : undefined;
 
 export function page<W1, V1>(p: W.WPage<W1>, map: (x: W1) => V1): V.Page<V1> {
   return { items: p.items.map(map), total: p.total, counts: p.segmentCounts ?? p.tabCounts };
