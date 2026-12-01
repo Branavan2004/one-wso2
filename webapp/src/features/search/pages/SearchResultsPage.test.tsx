@@ -150,7 +150,14 @@ describe("SearchResultsPage", () => {
   });
 
   it("Features are ranked by their own score across apps, not grouped by app", async () => {
-    for (const q of ["a", "pe", "expense"]) {
+    // "zzqx" matches nothing: no Features list at all.
+    for (const q of ["a", "pe", "expense", "zzqx"]) {
+      // What the page should list: every app's matched features, by score, with
+      // the same access the page works out from the (mocked, empty) privileges.
+      const expected = rankApps(q, capabilitiesFromPrivileges([]))
+        .apps.flatMap((m) => m.matched.map((f) => ({ key: `${f.title}|${m.app.title}`, score: m.scores.get(f.id) ?? 0 })))
+        .sort((x, y) => y.score - x.score)
+        .map((x) => x.key);
       const { unmount } = render(
         <MemoryRouter initialEntries={[`/search?q=${q}`]}>
           <Routes>
@@ -158,17 +165,14 @@ describe("SearchResultsPage", () => {
           </Routes>
         </MemoryRouter>,
       );
-      const list = screen.queryByRole("list", { name: "Features" });
-      if (list) {
+      if (expected.length === 0) {
+        expect(screen.queryByRole("list", { name: "Features" })).not.toBeInTheDocument();
+      } else {
+        // The list must be there whenever any feature matched.
+        const list = screen.getByRole("list", { name: "Features" });
         const more = screen.queryByRole("button", { name: "View more" });
         if (more) await userEvent.setup().click(more);
-        // What the page should list: every app's matched features, by score.
-        // The same access the page works out from the (mocked, empty) privileges.
-        const expected = rankApps(q, capabilitiesFromPrivileges([]))
-          .apps.flatMap((m) => m.matched.map((f) => ({ key: `${f.title}|${m.app.title}`, score: m.scores.get(f.id) ?? 0 })))
-          .sort((x, y) => y.score - x.score)
-          .map((x) => x.key);
-        const shown = within(screen.getByRole("list", { name: "Features" }))
+        const shown = within(list)
           .getAllByRole("button")
           .map((b) => {
             const title = b.querySelector("p")?.textContent ?? "";
