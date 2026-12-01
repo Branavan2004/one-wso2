@@ -131,6 +131,13 @@ describe("ISAC Leads", () => {
     expect(leadBox()).not.toBeChecked();
   });
 
+  it("holds selection while the previous list's rows are shown as the next one loads", () => {
+    state.leads = query({ items: [ROW], total: 1 }, { isPlaceholderData: true, isFetching: true });
+    renderPage();
+    expect(screen.getByRole("checkbox", { name: "Select Ada Lovelace" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Select every lead on this page" })).toBeDisabled();
+  });
+
   it("asks before a bulk enrichment, which spends provider credits", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Ada Lovelace" }));

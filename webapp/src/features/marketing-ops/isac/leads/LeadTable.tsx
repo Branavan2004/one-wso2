@@ -48,12 +48,15 @@ const NO_WRAP = { whiteSpace: "nowrap" } as const;
 export default function LeadTable({
   rows,
   selected,
+  selectionDisabled = false,
   onToggle,
   onToggleAll,
   onEnrich,
 }: {
   rows: IsacLeadRow[];
   selected: ReadonlySet<number>;
+  /** True while these rows are the previous list's, shown as the next one loads. */
+  selectionDisabled?: boolean;
   onToggle: (id: number) => void;
   onToggleAll: () => void;
   onEnrich: (lead: IsacLeadRow) => void;
@@ -72,6 +75,7 @@ export default function LeadTable({
                 size="small"
                 checked={allOnPage}
                 indeterminate={someOnPage && !allOnPage}
+                disabled={selectionDisabled}
                 onChange={onToggleAll}
                 slotProps={{ input: { "aria-label": "Select every lead on this page" } }}
               />
@@ -95,6 +99,7 @@ export default function LeadTable({
               key={lead.id}
               lead={lead}
               selected={selected.has(lead.id)}
+              selectionDisabled={selectionDisabled}
               onToggle={() => onToggle(lead.id)}
               onEnrich={() => onEnrich(lead)}
             />
@@ -108,11 +113,13 @@ export default function LeadTable({
 function LeadRow({
   lead,
   selected,
+  selectionDisabled,
   onToggle,
   onEnrich,
 }: {
   lead: IsacLeadRow;
   selected: boolean;
+  selectionDisabled: boolean;
   onToggle: () => void;
   onEnrich: () => void;
 }) {
@@ -129,6 +136,7 @@ function LeadRow({
         <Checkbox
           size="small"
           checked={selected}
+          disabled={selectionDisabled}
           onChange={onToggle}
           slotProps={{ input: { "aria-label": `Select ${name}` } }}
         />

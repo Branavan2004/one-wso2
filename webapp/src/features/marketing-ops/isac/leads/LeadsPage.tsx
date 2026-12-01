@@ -91,13 +91,19 @@ function LeadsScreen() {
   if (selection.key !== listKey) setSelection({ key: listKey, ids: new Set() });
   const selected = selection.key === listKey ? selection.ids : new Set<number>();
   const rows = leads.data?.items ?? [];
+  // While the next page or filter loads, the table still shows the previous list's
+  // rows. Ticking one then would store a lead that isn't on the list being loaded,
+  // so selection is held until the new rows arrive.
+  const selectionLocked = leads.isPlaceholderData;
   const toggle = (id: number) => {
+    if (selectionLocked) return;
     const next = new Set(selected);
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setSelection({ key: listKey, ids: next });
   };
   const toggleAll = () => {
+    if (selectionLocked) return;
     const allOnPage = rows.length > 0 && rows.every((r) => selected.has(r.id));
     setSelection({
       key: listKey,
@@ -253,6 +259,7 @@ function LeadsScreen() {
         <LeadTable
           rows={rows}
           selected={selected}
+          selectionDisabled={selectionLocked}
           onToggle={toggle}
           onToggleAll={toggleAll}
           onEnrich={setEnriching}
