@@ -160,6 +160,7 @@ import {
   EventsReviewPage,
 } from "@features/marketing-ops/events/pages/EventsPages";
 import { eventPlatformRoutes } from "@features/marketing-ops/event-platform/routes";
+import IsacLeadsPage from "@features/marketing-ops/isac/leads/LeadsPage";
 import {
   CrmUploadPipelinesPage,
   CrmUploadRecordsPage,
@@ -1099,6 +1100,17 @@ export default function App() {
           )}
           <Route path="marketing-ops/events/mine" element={<EventsMinePage />} />
           <Route path="marketing-ops/events/review" element={<EventsReviewPage />} />
+          {/* ISAC, hosted here rather than linked to. Leads is the first screen
+              ported; the index opens it. Held back by the `isac` preview flag. */}
+          {isPreviewEnabled("isac") && (
+            <>
+              <Route
+                path="marketing-ops/isac"
+                element={<Navigate to="/marketing-ops/isac/leads" replace />}
+              />
+              <Route path="marketing-ops/isac/leads" element={<IsacLeadsPage />} />
+            </>
+          )}
           {/* Event Platform — event agendas, speakers and swag shops, a different
               app from Events above. The tree is deep enough that the feature
               owns it, as the GRC modules own theirs. See

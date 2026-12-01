@@ -62,6 +62,7 @@ import {
   MegaphoneIcon,
   PaletteIcon,
   RefreshCwIcon,
+  SatelliteDishIcon,
   SettingsIcon,
   TicketIcon,
   WrenchIcon,
@@ -90,10 +91,40 @@ const MARKETING_CALENDAR_APP: MenuApp = {
   ],
 };
 
+// ISAC, hosted here rather than linked to. Kept outside the array for the same
+// reason as the Marketing Calendar: its eyebrow must be buildable while the
+// `isac` preview flag keeps it out of the rail. While the flag is off the rail
+// shows the outbound ISAC link instead (see perspectives.ts), never both.
+//
+// No `requires` on its items, deliberately. ISAC has no capability in Marketing
+// Ops' access map; its own backend decides admin or user (GET /users/me, read by
+// IsacShell). So in the rail an ISAC item is open to any authorized Marketing Ops
+// caller, like the Utilities, and IsacShell asks ISAC itself before a page loads.
+const ISAC_APP: MenuApp = {
+  key: "isac",
+  name: "ISAC",
+  icon: SatelliteDishIcon,
+  purpose:
+    "Intent signals and lead enrichment: Salesforce, Pardot, LinkedIn, G2 and Reo signals with Apollo, ZoomInfo and AI enrichment.",
+  // Leads is the first of ISAC's screens to be ported; keep the group shape so
+  // the next ones land under it rather than changing the rail.
+  alwaysGroup: true,
+  items: [
+    {
+      id: "mops-isac-leads",
+      label: "Leads",
+      desc: "Every lead with its funnel stage, region and enrichment state; filter, export and enrich them.",
+      path: "/marketing-ops/isac/leads",
+    },
+  ],
+};
+
 export const MARKETING_OPS_APPS: readonly MenuApp[] = [
   // First, above ISAC too in the rail (see perspectives.ts). Hidden until the
   // `marketingCalendar` preview flag is on.
   ...(isPreviewEnabled("marketingCalendar") ? [MARKETING_CALENDAR_APP] : []),
+  // Where the outbound ISAC link sits today, so turning the flag on doesn't move it.
+  ...(isPreviewEnabled("isac") ? [ISAC_APP] : []),
   {
     key: "email-workbench",
     name: "Email Workbench",
@@ -441,6 +472,7 @@ export const MARKETING_OPS_EYEBROW = {
   events: eyebrowFor("events"),
   eventPlatform: eyebrowFor("event-platform"),
   marketingCalendar: { icon: MARKETING_CALENDAR_APP.icon, label: MARKETING_CALENDAR_APP.name },
+  isac: { icon: ISAC_APP.icon, label: ISAC_APP.name },
   crmUpload: eyebrowFor("crm-upload"),
   designStudio: eyebrowFor("design-studio"),
   utilities: eyebrowFor("utilities"),

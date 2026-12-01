@@ -1,0 +1,54 @@
+// Copyright (c) 2026 WSO2 LLC. (https://www.wso2.com).
+//
+// WSO2 LLC. licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+// How ISAC shows a lead in a list, ported from its Leads page and list kit.
+
+import type { IsacLeadRow } from "../api/isacTypes";
+
+/** Display name: the full name, else the email's local part, else the id. */
+export function leadName(lead: IsacLeadRow): string {
+  return (
+    [lead.first_name, lead.last_name].filter(Boolean).join(" ") ||
+    (lead.email ? lead.email.split("@")[0] : "") ||
+    `Lead #${lead.id}`
+  );
+}
+
+/** Two-letter initials for the avatar. */
+export function leadInitials(lead: IsacLeadRow): string {
+  const name = [lead.first_name, lead.last_name].filter(Boolean).join(" ") || lead.email || "?";
+  const parts = name.replace(/@.*/, "").split(/[.\s_]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || name[0]?.toUpperCase() || "?";
+}
+
+// Some imports stored JSON null or Python None in city or state as literal text,
+// which rendered as "null, Novosibirsk Oblast, Russia".
+const NULLISH_TEXT = new Set(["", "null", "none", "nil", "undefined", "n/a", "-"]);
+
+function hasLocationPart(part: string | null | undefined): part is string {
+  return typeof part === "string" && !NULLISH_TEXT.has(part.trim().toLowerCase());
+}
+
+/** "SANTA CLARA" → "Santa Clara". Only all-capital words of four letters or more,
+ * so "USA", "NY" and "McLean" are left alone. */
+function smartCase(part: string): string {
+  return part.replace(/\b([A-ZÀ-Þ]{4,})\b/g, (w) => w.charAt(0) + w.slice(1).toLowerCase());
+}
+
+/** "City, State, Country", skipping empty and placeholder parts. */
+export function formatLocation(...parts: (string | null | undefined)[]): string {
+  return parts.filter(hasLocationPart).map((p) => smartCase(p.trim())).join(", ");
+}

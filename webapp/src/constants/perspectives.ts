@@ -492,11 +492,17 @@ export const PROMOTION_CYCLE_HISTORY_ITEM_ID = "promotion-cycle-history";
 //
 // It is omitted entirely when its URL isn't configured. A rail item that goes
 // nowhere is worse than one that isn't there.
+//
+// The exception is the `isac` preview flag: while it is on, ISAC's screens are
+// hosted here, ISAC IS in MARKETING_OPS_APPS (right after the calendar, where
+// the link sat), and the link below is dropped.
 const MARKETING_OPS_APP_SECTIONS = appsToSections(MARKETING_OPS_APPS);
 const isMarketingCalendar = (section: PerspectiveSection) => section.id === "sec-app-marketing-calendar";
 const MARKETING_OPS_SECTIONS: PerspectiveSection[] = [
   ...MARKETING_OPS_APP_SECTIONS.filter(isMarketingCalendar),
-  ...(isIsacConfigured()
+  // Replaced by the hosted ISAC group (MARKETING_OPS_APPS) while the `isac`
+  // preview flag is on, so the rail never offers both.
+  ...(isIsacConfigured() && !isPreviewEnabled("isac")
     ? [{ id: "mops-isac", label: "ISAC", icon: SatelliteDishIcon, externalUrl: isacUrl }]
     : []),
   ...MARKETING_OPS_APP_SECTIONS.filter((section) => !isMarketingCalendar(section)),
