@@ -48,9 +48,8 @@ import { useUpdatePersonalInfo } from "../api/useUpdatePersonalInfo";
 import EditToggle from "./EditToggle";
 import { useEditingState } from "@features/people-ops/employees/sectionLock";
 
-// Every contact is shown, read or edited, as in the People App (decided
-// 2026-11-27): there are at most four, one short line each, so paging them
-// only added clicks.
+// Every contact is shown, read or edited, as in the People App: there are
+// at most four, one short line each, so paging them only added clicks.
 
 // people-app's rules — shared with onboarding, see util/emergencyContacts.
 const MAX_CONTACTS_NOTE = `Maximum ${MAX_CONTACTS} emergency contacts reached.`;
@@ -190,7 +189,7 @@ export default function EmergencyContacts({
     ]);
 
   // Problems are shown as soon as the form is changed (the cards check as
-  // you type — decided 2026-11-27), so when Save is disabled the reason is
+  // you type), so when Save is disabled the reason is
   // on screen: under each field, or below the list for the list as a whole.
   const showRowErrors = isDirty;
   const fieldProblems = contactFieldProblems(form);

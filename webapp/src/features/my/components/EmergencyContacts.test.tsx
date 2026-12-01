@@ -202,7 +202,7 @@ describe("EmergencyContacts", () => {
       expect(screen.getByDisplayValue("Nimal")).toBeInTheDocument();
     });
 
-    // The database's limits (decided 2026-11-27).
+    // The database's limits.
     it("accepts a name of 150 characters and refuses 151", async () => {
       await renameFirst([contact("Asha")], "a".repeat(150));
       expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();

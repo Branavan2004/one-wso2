@@ -32,12 +32,12 @@ import { REPORTS_EYEBROW } from "../reports/reportRoutes";
 // no-op here.
 //
 // "Include marked leavers" is offered, worded for this report ("Include people
-// serving notice"), and on by default, as in the People App (decided
-// 2026-11-23). The backend widens the status filter to `Left OR Marked
-// leaver`, which here means resignations that haven't taken effect yet —
-// someone who resigned but is still working their notice. People Ops counts a
-// resignation from the moment it's recorded; turning it off narrows the report
-// to people who have actually left.
+// serving notice"), and on by default, as in the People App. The backend
+// widens the status filter to `Left OR Marked leaver`, which here means
+// resignations that haven't taken effect yet — someone who resigned but is
+// still working their notice. People Ops counts a resignation from the moment
+// it's recorded; turning it off narrows the report to people who have
+// actually left.
 export default function ResignationsReportPage() {
   return (
     <PeopleOpsShell

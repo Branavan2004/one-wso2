@@ -80,8 +80,8 @@ export const EMPLOYEE_COLUMNS: ColumnDef[] = [
   // Management
   { key: "reportsTo", label: "Reports To", group: "Management" },
   { key: "leadEmail", label: "Lead Email", group: "Management" },
-  // The preview lists emails, the CSV names: the People App's heading said so
-  // (decided 2026-11-27), and someone comparing the two then knows why.
+  // The preview lists emails, the CSV names: the People App's heading said so,
+  // and someone comparing the two then knows why.
   {
     key: "additionalManager",
     label: "Additional Manager",

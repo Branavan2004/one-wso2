@@ -109,7 +109,7 @@ export default function GeneralInfo({
     { label: "Business unit", value: display(employee.businessUnit) },
     { label: "Team", value: display(employee.team) },
     { label: "Sub team", value: display(employee.subTeam) },
-    // "N/A" rather than "—", as the People App had it (decided 2026-11-27):
+    // "N/A" rather than "—", as the People App had it:
     // most people belong to no unit, so it's not a missing value.
     { label: "Unit", value: employee.unit?.trim() ? employee.unit : "N/A" },
     { label: "Leadership attributes", value: leadershipChips(employee.leadershipGroups), span: 2 },

@@ -279,7 +279,7 @@ describe("MyTeamTable empty states", () => {
     expect(onPageChange).toHaveBeenCalledWith(4); // ceil(90/25) = 4
   });
 
-  // As All Employees pages (decided 2026-11-27): 10 / 25 / 50 a page, from 10.
+  // As All Employees pages: 10 / 25 / 50 a page, from 10.
   it("pages as All Employees does, with a choice of 10, 25 or 50 rows", async () => {
     const user = userEvent.setup();
     const { onPageChange, onPageSizeChange } = renderTable({ total: 42, page: 2, pageSize: 10 });

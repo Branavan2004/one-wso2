@@ -131,7 +131,7 @@ describe("the Columns button", () => {
   });
 
   // The preview lists emails where the CSV has names; the People App's
-  // heading said so (decided 2026-11-27).
+  // heading said so.
   it("heads the preview's Additional Manager column as emails, the picker as the CSV has it", async () => {
     const user = userEvent.setup();
     show();

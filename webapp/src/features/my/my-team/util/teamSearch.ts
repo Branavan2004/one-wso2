@@ -80,7 +80,7 @@ export const DEFAULT_SORT: EmployeeSort = { sortField: "employeeId", sortOrder: 
 
 /**
  * Rows a page, chosen below the table: the same choice as All Employees, so
- * the two employee lists page alike (decided 2026-11-27). The People App
+ * the two employee lists page alike. The People App
  * offered 5–25, starting at 10.
  */
 export const TEAM_PAGE_SIZES = [10, 25, 50] as const;

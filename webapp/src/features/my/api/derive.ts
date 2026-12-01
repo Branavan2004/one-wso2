@@ -116,9 +116,9 @@ export function serviceLength(
   }
 
   // Whole months by date-fns' differenceInMonths, the People App's own count,
-  // so the figure is the one People Ops knows on every date (decided
-  // 2026-11-27) — month-ends included: someone who started on 31 January has
-  // a month on 28 February, where counting calendar days said not until 1 March.
+  // so the figure is the one People Ops knows on every date — month-ends
+  // included: someone who started on 31 January has a month on 28 February,
+  // where counting calendar days said not until 1 March.
   //
   // A start after the date counted to — a future joiner, or a final day before
   // the start date in bad data — reads as the placeholder, not a tenure.

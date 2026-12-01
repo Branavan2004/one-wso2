@@ -23,10 +23,10 @@ import type { EmergencyContact } from "../api/types";
 import { isPhoneNumber } from "./phoneNumber";
 
 export const MAX_CONTACTS = 4;
-// The database's columns (name VARCHAR(150), relationship VARCHAR(100)),
-// decided 2026-11-27. The People App's Me page allowed 100 and 50 and its
-// admin and onboarding forms 255 and 100 — so stored contacts can be longer
-// than the first, and the second let through what the database refused.
+// The database's columns (name VARCHAR(150), relationship VARCHAR(100)).
+// The People App's Me page allowed 100 and 50 and its admin and onboarding
+// forms 255 and 100 — so stored contacts can be longer than the first, and
+// the second let through what the database refused.
 export const NAME_MAX = 150;
 export const RELATIONSHIP_MAX = 100;
 /** The mobile and telephone columns hold 20 characters. */
@@ -77,7 +77,7 @@ export type ContactFieldProblems = Partial<Record<ContactField, string>>;
 
 /**
  * Each contact's problems by field, in the People App's words, for showing
- * under the field — as One WSO2's forms do (decided 2026-11-27). Together
+ * under the field — as One WSO2's forms do. Together
  * with contactListProblem they're exactly what contactsProblem stops a save
  * for, so nothing blocks a save unseen. A mobile a contact above already has
  * is the later one's to change.

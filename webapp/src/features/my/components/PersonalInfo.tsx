@@ -472,7 +472,7 @@ function personalChangeRows(initial: FormState, current: FormState): ChangeRow[]
 
 /**
  * A record with no full name is offered first + last for it when an admin
- * edits it, as the People App's editor did (decided 2026-11-27). It's a
+ * edits it, as the People App's editor did. It's a
  * change like any other: listed in the confirmation, and the admin's to
  * change or clear. A full name already on the record is never touched.
  */

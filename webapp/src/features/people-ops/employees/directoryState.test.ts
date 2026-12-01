@@ -52,7 +52,7 @@ describe("the All Employees list's defaults", () => {
 });
 
 // Kept in the address so Back from an employee's record returns to the same
-// list (decision 2026-11-23), and a list can be shared as a link.
+// list, and a list can be shared as a link.
 describe("the All Employees list in the address", () => {
   const changed: DirectoryState = {
     search: "perera",

@@ -500,7 +500,7 @@ describe("PersonalInfo for People Ops", () => {
     expect(mutate).toHaveBeenCalledWith({ lastName: "Perera" }, expect.anything());
   });
 
-  // As the People App's editor did (decided 2026-11-27).
+  // As the People App's editor did.
   it("offers first + last for a record with no full name, listed like any change", async () => {
     render(adminCard({ ...info("Colombo"), fullName: "" }));
     const user = userEvent.setup();

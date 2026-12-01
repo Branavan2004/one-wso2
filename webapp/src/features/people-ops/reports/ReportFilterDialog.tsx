@@ -47,7 +47,7 @@ import { useLeadershipGroups } from "../api/useLeadershipGroups";
 //
 // Each org list narrows by the level directly above it, when that level is
 // chosen in the draft — Team by Business unit, Sub team by Team, Unit by Sub
-// team — using the same lists as My Team (decision 2026-11-23); in the People
+// team — using the same lists as My Team; in the People
 // App they never narrowed. With the level directly above left empty, a list
 // offers the whole organisation, on purpose: a sub team or unit can sit under
 // several teams, so "a business unit's Sales sub team, in any team" is a

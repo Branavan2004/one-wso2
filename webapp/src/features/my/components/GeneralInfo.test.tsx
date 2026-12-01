@@ -152,7 +152,7 @@ describe("GeneralInfo", () => {
     expect(screen.getByText("31 Mar 2027")).toBeInTheDocument();
   });
 
-  // As the People App had it (decided 2026-11-27): most people are in no unit.
+  // As the People App had it: most people are in no unit.
   it("says N/A for someone in no unit, and names the unit otherwise", () => {
     renderInfo(employee({ unit: null }));
     expect(screen.getByText("Unit")).toBeInTheDocument();

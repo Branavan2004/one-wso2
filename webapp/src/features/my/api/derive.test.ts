@@ -75,7 +75,7 @@ describe("serviceLength", () => {
     expect(serviceLength("2020-01-20", new Date(2020, 1, 20))).toBe("1 month");
   });
 
-  // The People App's count (date-fns differenceInMonths, decided 2026-11-27):
+  // The People App's count (date-fns differenceInMonths):
   // a start on the 29th–31st has its first month on the last day of a shorter one.
   it("counts the first month at a shorter month's end, as the People App does", () => {
     expect(serviceLength("2026-01-31", new Date(2026, 1, 27))).toBe("Less than 1 month");

@@ -115,7 +115,7 @@ beforeEach(() => {
   searchSpy.mockClear();
 });
 
-// As All Employees pages (decided 2026-11-27).
+// As All Employees pages.
 it("starts at 10 a page, and goes back to page 1 at a new size", () => {
   renderPage();
   type TableProps = {
