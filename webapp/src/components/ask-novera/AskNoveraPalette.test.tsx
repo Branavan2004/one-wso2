@@ -500,6 +500,13 @@ describe("TopBar Search Integration", () => {
       </MemoryRouter>,
     );
     expect(screen.getByPlaceholderText("Search apps")).toHaveValue("legal");
+    // The results page has no side rail, so there is no sidebar to toggle.
+    expect(document.querySelector('[aria-label="Collapse sidebar"]')).not.toBeVisible();
+  });
+
+  it("an app's page keeps the sidebar toggle", () => {
+    renderTopBar();
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
   });
 
   it("focuses search input when Cmd+K or Ctrl+K is pressed", async () => {
