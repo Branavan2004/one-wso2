@@ -21,6 +21,7 @@ import { eaSurfaceSx } from "../../components/eaStyles";
 import { FilterDate, FilterSelect } from "../../components/FilterFields";
 import { fmtDate } from "../../model/format";
 import { InfoHint } from "../dashboardParts";
+import { isPreparing } from "../../api/engagementHttp";
 import { comparisonNotice, utcStamp } from "./costFormat";
 import { COST_SOURCE_LABEL, NOT_CONVERTED_INLINE_MAX, notConvertedList, notConvertedSummary, notConvertedText, USD_RATE_HINT_WITH_TRANSACTIONS } from "../travelCostText";
 import type { CostCtx } from "../widgets/types";
@@ -211,6 +212,11 @@ export default function TravelCostControls({ cost, today, canDownloadTransaction
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
           Period {fmtDate(data.from)} to {fmtDate(data.to)}. {data.compare ? `Compared With ${fmtDate(data.compare.from)} to ${fmtDate(data.compare.to)}. ` : ""}Data As Of {utcStamp(data.dataAsOf)}.
         </Typography>
+      ) : null}
+      {isPreparing(cost.query.error) ? (
+        <Alert severity="info" role="status" sx={{ mt: 1.5 }}>
+          Preparing travel costs. Exchange rates are still loading, which can take a few minutes. The figures appear here by themselves once every amount is converted.
+        </Alert>
       ) : null}
       {data?.failedSources.length ? (
         <Alert severity="warning" sx={{ mt: 1.5 }}>

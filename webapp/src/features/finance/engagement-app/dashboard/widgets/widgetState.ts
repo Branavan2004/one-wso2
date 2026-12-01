@@ -16,6 +16,7 @@
 
 import type { Dashboard } from "../../api/engagementTypes";
 import type { WidgetRef } from "../../api/dashboardTypes";
+import { isPreparing } from "../../api/engagementHttp";
 import type { DashboardSectionKey, SectionState, WidgetCtx, WidgetDef, WidgetState } from "./types";
 
 /** What a widget shows right now: its skeleton, a failure with Retry, its empty text, or its body. */
@@ -23,6 +24,7 @@ export function widgetState(def: WidgetDef, ctx: WidgetCtx): WidgetState {
   if (def.source === "own") return { kind: "ready" };
   if (def.source === "cost") {
     const q = ctx.cost.query;
+    if (q.isError && isPreparing(q.error)) return { kind: "loading" };
     if (q.isError) return { kind: "failed", error: q.error };
     if (q.isPending) return { kind: "loading" };
     return def.isEmpty?.(ctx) ? { kind: "empty" } : { kind: "ready" };
