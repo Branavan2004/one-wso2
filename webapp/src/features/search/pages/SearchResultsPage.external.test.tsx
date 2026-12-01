@@ -26,6 +26,8 @@ import type { AppMatch, AppResult } from "@components/ask-novera/appSearch";
 const icon = () => null;
 const tool = { id: "tool", title: "Tool", href: "https://tool.example/", isExternal: true, icon } as unknown as AppResult;
 const app = { id: "ops", title: "Ops", href: "/ops", isExternal: false, icon } as unknown as AppResult;
+// The Engagement App's access is asked of its backend; these tests do not need it.
+vi.mock("@components/ask-novera/useSearchScreenGate", () => ({ useSearchScreenGate: () => () => undefined }));
 vi.mock("@components/ask-novera/appSearch", () => ({
   rankApps: () => ({ apps: [{ app, screens: [tool], matched: [tool], score: 80 } satisfies AppMatch], others: [] }),
 }));

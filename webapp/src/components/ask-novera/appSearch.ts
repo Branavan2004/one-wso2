@@ -52,6 +52,12 @@ interface Target {
 }
 
 /**
+ * A screen's visibility as decided by its app's own backend, as the rail decides it (the Engagement App asks its
+ * /user-info, not `requires`). True or false wins; undefined leaves it to the rules below.
+ */
+export type ScreenGate = (sectionId: string) => boolean | undefined;
+
+/**
  * Whether the search may offer the screen at `href`.
  *
  * When the upstream search catalog (DIRECTORY_CATALOG) has an entry for that
@@ -71,7 +77,10 @@ function screenVisible(
   href: string,
   caps: Set<Capability>,
   userCaps?: Set<Capability>,
+  gate?: ScreenGate,
 ): boolean {
+  const decided = gate?.(section.id);
+  if (decided !== undefined) return decided;
   const entries = DIRECTORY_CATALOG.filter((e) => e.href === href && e.hasWebApp);
   if (entries.length > 0) return entries.some((e) => isDirectoryEntryPermitted(e, userCaps));
   // Same OR rule as the rail's itemAllowed() (which takes a MenuAppItem, not a
@@ -81,21 +90,21 @@ function screenVisible(
 
 // Where a screen opens: its route, its external link, or (for a group) its first
 // visible child's. Null when the caller may not see it (see screenVisible).
-function sectionTarget(section: PerspectiveSection, caps: Set<Capability>, userCaps?: Set<Capability>): Target | null {
+function sectionTarget(section: PerspectiveSection, caps: Set<Capability>, userCaps?: Set<Capability>, gate?: ScreenGate): Target | null {
   if (section.externalUrl) {
-    return screenVisible(section, section.externalUrl, caps, userCaps) ? { href: section.externalUrl, isExternal: true } : null;
+    return screenVisible(section, section.externalUrl, caps, userCaps, gate) ? { href: section.externalUrl, isExternal: true } : null;
   }
   // A linked app inside a group (otherApps.ts rowFor) is a row that opens its
   // address in a new tab: only `onSelect` and `outboundUrl`, no `path` or
   // `externalUrl`. It is the same kind of target as `externalUrl`.
   if (section.outboundUrl) {
-    return screenVisible(section, section.outboundUrl, caps, userCaps) ? { href: section.outboundUrl, isExternal: true } : null;
+    return screenVisible(section, section.outboundUrl, caps, userCaps, gate) ? { href: section.outboundUrl, isExternal: true } : null;
   }
   if (section.path) {
-    return screenVisible(section, section.path, caps, userCaps) ? { href: section.path, isExternal: false } : null;
+    return screenVisible(section, section.path, caps, userCaps, gate) ? { href: section.path, isExternal: false } : null;
   }
   for (const child of section.children ?? []) {
-    const target = sectionTarget(child, caps, userCaps);
+    const target = sectionTarget(child, caps, userCaps, gate);
     if (target) return target;
   }
   return null;
@@ -107,12 +116,14 @@ function visibleScreens(
   section: PerspectiveSection,
   caps: Set<Capability>,
   userCaps?: Set<Capability>,
+  gate?: ScreenGate,
 ): { section: PerspectiveSection; target: Target }[] {
   if (!section.children?.length) {
-    const target = sectionTarget(section, caps, userCaps);
+    const target = sectionTarget(section, caps, userCaps, gate);
     return target ? [{ section, target }] : [];
   }
-  return section.children.flatMap((child) => visibleScreens(child, caps, userCaps));
+  if (gate?.(section.id) === false) return [];
+  return section.children.flatMap((child) => visibleScreens(child, caps, userCaps, gate));
 }
 
 // Where the app opens: its route, or its external link (CSM).
@@ -148,7 +159,7 @@ function screenResult(
     icon: (section.icon as AppResult["icon"] | undefined) ?? app.icon,
     category: app.label,
     tags: entry?.tags ?? [],
-    keywords: entry?.keywords ?? [],
+    keywords: [...(entry?.keywords ?? []), ...(section.keywords ?? [])],
     hasWebApp: true,
     isExternal: target.isExternal,
   };
@@ -170,16 +181,20 @@ function screensOf(
   userCaps: Set<Capability> | undefined,
   normalized: string,
   ws: string[],
+  gate?: ScreenGate,
 ): AppResult[] {
   const out: AppResult[] = [];
   for (const section of app.sections ?? []) {
-    const [first, ...rest] = visibleScreens(section, caps, userCaps);
+    const [first, ...rest] = visibleScreens(section, caps, userCaps, gate);
     if (!first) continue;
     const card = screenResult(app, section, first.target);
     // A group's card opens at its first screen and shows the group's name
     // ("Credit Card Expenses"); that screen's own name ("Pending Submissions")
-    // stays searchable through the card's keywords.
-    if (first.section !== section) card.keywords = [...card.keywords, first.section.label.toLowerCase()];
+    // stays searchable through the card's keywords, and so do the keywords of
+    // every screen it holds ("allocation" finds Engagement App).
+    if (first.section !== section) {
+      card.keywords = [...card.keywords, first.section.label.toLowerCase(), ...[first, ...rest].flatMap((s) => s.section.keywords ?? [])];
+    }
     out.push(card);
     for (const screen of rest) {
       const result = screenResult(app, screen.section, screen.target, `${section.label} › ${screen.section.label}`);
@@ -236,7 +251,7 @@ export interface AppRanking {
  * catalog entries that belong to no app. The search's dropdown and results page
  * both read this. Uses scoreEntry() as it is.
  */
-export function rankApps(query: string, userCaps?: Set<Capability>): AppRanking {
+export function rankApps(query: string, userCaps?: Set<Capability>, gate?: ScreenGate): AppRanking {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return { apps: [], others: [], othersScore: 0 };
   const ws = words(normalized);
@@ -263,7 +278,7 @@ export function rankApps(query: string, userCaps?: Set<Capability>): AppRanking 
     if (!app.access) continue;
     const target = appTarget(app);
     if (!target) continue;
-    const screens = screensOf(app, caps, userCaps, normalized, ws);
+    const screens = screensOf(app, caps, userCaps, normalized, ws, gate);
 
     // The app's own name; then each screen (its name plus its catalog entry's keywords and tags).
     let score = scoreEntry({ title: app.label, category: app.label, tags: [], keywords: [app.key], hint: "" }, normalized, ws);
@@ -299,8 +314,8 @@ export function rankApps(query: string, userCaps?: Set<Capability>): AppRanking 
  * back to the upstream catalog search, which puts that entry first. Uses
  * scoreEntry() as it is.
  */
-export function searchApps(query: string, userCaps?: Set<Capability>): AppMatch | null {
-  const { apps, othersScore } = rankApps(query, userCaps);
+export function searchApps(query: string, userCaps?: Set<Capability>, gate?: ScreenGate): AppMatch | null {
+  const { apps, othersScore } = rankApps(query, userCaps, gate);
   const best = apps[0];
   // No app matched, or an entry outside every app matched better: fall back.
   if (!best || othersScore > best.score) return null;

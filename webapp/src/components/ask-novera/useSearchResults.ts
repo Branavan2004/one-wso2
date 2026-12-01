@@ -18,6 +18,7 @@ import { useMemo } from "react";
 import type { Capability } from "@constants/appMenu";
 import { searchApps, type AppResult } from "./appSearch";
 import { relatedApps, searchDirectories } from "./directoryCatalog";
+import { useSearchScreenGate } from "./useSearchScreenGate";
 
 /**
  * The search behind the ⌘K panel. scoreEntry() is used as it is, through
@@ -30,6 +31,8 @@ import { relatedApps, searchDirectories } from "./directoryCatalog";
  */
 export function useSearchResults(query: string, userCaps?: Set<Capability>) {
   const trimmed = query.trim();
+  // Screens whose own backend decides access (the Engagement App), as the rail shows them.
+  const gate = useSearchScreenGate(Boolean(trimmed));
 
   // Apps first: the Switch-app app, else the catalog's own best match.
   const apps = useMemo(
@@ -37,7 +40,7 @@ export function useSearchResults(query: string, userCaps?: Set<Capability>) {
     [trimmed, userCaps],
   );
   // The Switch-app app and its screens; else the top catalog entry and its category.
-  const appMatch = useMemo(() => (trimmed ? searchApps(trimmed, userCaps) : null), [trimmed, userCaps]);
+  const appMatch = useMemo(() => (trimmed ? searchApps(trimmed, userCaps, gate) : null), [trimmed, userCaps, gate]);
   const fallbackApp = apps.length > 0 ? apps[0] : null;
   // AppResult: a Switch-app app carries appKey (its icon, the App label); a
   // catalog entry from the fallback simply has none.
