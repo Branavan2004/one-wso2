@@ -42,6 +42,7 @@ import {
   NAME_MAX_LENGTH,
   designationDeactivationBlocked,
   designationNameProblem,
+  designationPatch,
   jobBandProblem,
   selectableCareerFunctions,
   type CareerFunction,
@@ -98,12 +99,9 @@ function Form({
   const bandProblem = jobBandProblem(draft.jobBand);
   const careerFunctionProblem = draft.careerFunctionId == null ? "Career function is required" : undefined;
   const blocked = designation ? designationDeactivationBlocked(designation, draft.isActive) : null;
-  const changed =
-    !designation ||
-    draft.designation.trim() !== designation.designation ||
-    draft.jobBand.trim() !== (designation.jobBand != null ? String(designation.jobBand) : "") ||
-    draft.careerFunctionId !== designation.careerFunctionId ||
-    draft.isActive !== designation.isActive;
+  // Judged by what Save would send, so "05" over a band of 5 is no change
+  // rather than an empty update the backend refuses.
+  const changed = !designation || Object.keys(designationPatch(designation, draft)).length > 0;
   const canSave = !nameProblem && !bandProblem && !careerFunctionProblem && changed && !saving;
   const options = selectableCareerFunctions(careerFunctions, designation?.careerFunctionId);
 
