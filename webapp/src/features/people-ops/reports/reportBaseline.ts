@@ -54,9 +54,10 @@ export function baselineFiltersFor({
  *
  * Future joiners hold the New joiner status until their start date, so the
  * Active report — filtered to Active — can only include them by asking for
- * that status as well. With "Exclude future joiners" off this sends a status
- * list instead, which the backend takes over the single status; turning the
- * switch off used to change nothing at all. People serving notice stay in or
+ * that status as well. With "Exclude future joiners" off this adds a status
+ * list, which the backend takes over the single status; turning the switch
+ * off used to change nothing at all. The single status stays: the CSV export
+ * reads it for the file's name and layout. People serving notice stay in or
  * out with their own toggle.
  */
 export function requestFiltersFor(applied: Filters): Filters {

@@ -98,6 +98,8 @@ describe("requestFiltersFor", () => {
       EmployeeStatus.NewJoiner,
       EmployeeStatus.MarkedLeaver,
     ]);
+    // The list picks the rows; the CSV export still names its file after this.
+    expect(requestFiltersFor(applied).employeeStatus).toBe(EmployeeStatus.Active);
   });
 
   it("keeps people serving notice out when that toggle is off too", () => {

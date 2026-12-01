@@ -106,11 +106,15 @@ export interface FilteredEmployeesResponse {
 // The filter set both the preview search and the CSV generator accept.
 // Every key is optional; an omitted key means "don't filter on this".
 //
-// Two pairs are mutually exclusive by backend contract — set one or the
-// other, never both:
+// Two pairs overlap, a single value and a list. When the list isn't empty, the
+// backend uses it and ignores the single value (its documented rule), along
+// with includeMarkedLeavers, which only goes with the single status:
 //   employmentTypeId  ⟷ employmentTypeIds
 //   employeeStatus    ⟷ employeeStatuses
-// The filter drawer clears the sibling whenever it sets one of these.
+// The filter drawer clears the sibling whenever it sets one of these. The
+// reports send both statuses on purpose (see requestFiltersFor): the list
+// picks the rows, and the CSV export still reads the single status for the
+// file's name and layout.
 export interface Filters {
   businessUnitId?: number;
   teamId?: number;
