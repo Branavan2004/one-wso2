@@ -185,6 +185,12 @@ declare global {
       // Nothing here calls it as an API. Optional — when absent, the rail
       // item is omitted rather than rendered as a dead link.
       ONE_WSO2_MARKETINGOPS_ISAC_URL?: string;
+      // Base URL for ISAC's own backend (digiops-marketing
+      // agents/wso2-intent-signal-analytics-central), INCLUDING its /api/v1
+      // segment — the ISAC screens under Marketing Ops. ISAC's /users/me
+      // decides admin or user. Optional — when absent, the ISAC screens show
+      // a "not connected" state. Only read while the `isac` preview flag is on.
+      ONE_WSO2_ISAC_BACKEND_URL?: string;
       ONE_WSO2_CSM_URL?: string;
       // Addresses of WSO2 tools One WSO2 does not host, keyed by app id (see
       // src/constants/otherApps.ts). Each configured app is linked from its

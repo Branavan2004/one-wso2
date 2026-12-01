@@ -96,6 +96,7 @@ naming the key and makes no requests.
 | Swag Store | `ONE_WSO2_SWAG_STORE_BACKEND_URL` (also needs `swagStore` in `ONE_WSO2_PREVIEW_FEATURES`) |
 | Engagement App (engagements, allocations, travel requests, invoices and payments; Me travel, passport and allocations) | `ONE_WSO2_ENGAGEMENT_APP_BACKEND_URL` (the backend runs locally on `http://localhost:8190`) |
 | Marketing Ops | `ONE_WSO2_MARKETINGOPS_BACKEND_URL`, `ONE_WSO2_MARKETINGOPS_ISAC_URL`, `ONE_WSO2_PARDOT_BASE_URL`, `ONE_WSO2_SALESFORCE_BASE_URL` |
+| ISAC (under Marketing Ops) | `ONE_WSO2_ISAC_BACKEND_URL`, including `/api/v1` (also needs `isac` in `ONE_WSO2_PREVIEW_FEATURES`) |
 | Due Diligence | `ONE_WSO2_DUE_DILIGENCE_BACKEND_URL` |
 | Procurement | `ONE_WSO2_PROCUREMENT_BACKEND_URL` (also needs `procurement` in `ONE_WSO2_PREVIEW_FEATURES`) |
 | Finance MIS | `ONE_WSO2_MIS_ARR_BACKEND_URL` |

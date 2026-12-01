@@ -86,6 +86,14 @@ export type PreviewFeature =
    */
   | "eventsLeadImport"
   /**
+   * Marketing Ops → ISAC, the intent signal and lead enrichment app, hosted here
+   * instead of linked to: its rail group, every route under
+   * `/marketing-ops/isac`, and its backend calls. Held back while its screens
+   * are ported one by one (Leads first). While this is off, the rail keeps the
+   * outbound ISAC link (ONE_WSO2_MARKETINGOPS_ISAC_URL).
+   */
+  | "isac"
+  /**
    * Amplify, the whole app: its launcher tile, its rail group (Celebrate,
    * New Post, Current Posts) and every route under `/amplify`. Held back until
    * the Amplify API proxy is live for the phase 1 pilot. Who sees New Post and

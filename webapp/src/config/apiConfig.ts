@@ -1541,6 +1541,62 @@ export function isIsacConfigured(): boolean {
   return Boolean(isacUrl);
 }
 
+// ISAC's backend — the ISAC screens hosted under Marketing Ops (behind the `isac`
+// preview flag), as opposed to `isacUrl` above, which only links out to ISAC's
+// own frontend.
+//
+// The base INCLUDES ISAC's /api/v1 segment (environments differ in host and
+// path), so every builder below appends the route alone. ISAC's own frontend
+// keeps the segment out of its base and adds it per call; that is the one
+// difference to remember when porting a call.
+//
+// Empty string = not configured; IsacShell renders a "not connected" state
+// rather than firing broken requests.
+export const isacBackendUrl: string = stripTrailingSlashes(
+  window.config?.ONE_WSO2_ISAC_BACKEND_URL ?? "",
+);
+
+export function isIsacBackendConfigured(): boolean {
+  return Boolean(isacBackendUrl);
+}
+
+function isacQuery(path: string, params?: URLSearchParams): string {
+  const qs = params?.toString();
+  return `${isacBackendUrl}${path}${qs ? `?${qs}` : ""}`;
+}
+
+// One builder per ISAC endpoint the hosted screens call. ISAC's CORS allows
+// GET, POST, PUT and DELETE only — no PATCH — and nothing here needs it.
+export const isacServiceUrls = {
+  // GET — `{sub, email, name, role: "admin" | "user"}`. Also registers the
+  // caller in ISAC on first use, exactly as ISAC's own frontend does.
+  me: `${isacBackendUrl}/users/me`,
+  // GET — the leads list, one page at a time.
+  leadList: (params: URLSearchParams) => isacQuery("/lead-enrichment/status", params),
+  // GET — lead counts per stage, for the same filters minus stage and search.
+  leadFunnel: (params: URLSearchParams) => isacQuery("/lead-enrichment/funnel", params),
+  // GET — the region and source options for the filter bar.
+  leadFacets: `${isacBackendUrl}/lead-enrichment/facets`,
+  // GET — CSV of every matching lead (not just one page). The file name comes
+  // from Content-Disposition; X-Total-Count and X-Export-Truncated say how many
+  // matched and whether the file was cut at the server's limit.
+  leadExport: (params: URLSearchParams) => isacQuery("/lead-enrichment/export", params),
+  // POST {lead_ids} → {run_id, total}: enrich up to 200 leads in the background.
+  leadBulkEnrich: `${isacBackendUrl}/lead-enrichment/bulk`,
+  // GET — progress of one bulk run, polled until it leaves "running".
+  leadBulkEnrichRun: (runId: string) =>
+    `${isacBackendUrl}/lead-enrichment/bulk/${encodeURIComponent(runId)}`,
+  // POST — looks one lead up at every provider and proposes field values. Spends
+  // provider credits, so it is called once per dialog open, never retried.
+  leadPreview: (leadId: number) =>
+    isacQuery("/lead-enrichment/preview", new URLSearchParams({ lead_id: String(leadId) })),
+  // POST {lead_id, selections: [{field, value, source}]} — writes the chosen values.
+  leadApply: `${isacBackendUrl}/lead-enrichment/apply`,
+  // GET — region → member countries, and country → states/provinces.
+  regionMap: `${isacBackendUrl}/countries/region-map`,
+  subdivisions: `${isacBackendUrl}/countries/subdivisions`,
+};
+
 // CSM — a separate application this webapp does not host. Its launcher tile
 // opens it in a new tab rather than routing anywhere, which is why it needs no
 // route of its own and never appears as a landing choice or a favourite: there
