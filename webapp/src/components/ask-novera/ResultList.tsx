@@ -15,7 +15,7 @@
 // under the License.
 
 import { Box, Chip, Typography } from "@wso2/oxygen-ui";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import type { DirectoryEntry } from "./directoryCatalog";
 
 /** One row list for the panel under the Best Match card: related results. */
@@ -25,19 +25,25 @@ export default function ResultList<T extends DirectoryEntry>({
   items,
   onOpen,
   showCategory = true,
+  trailing,
 }: {
-  heading: string;
+  /** The small heading over the list; none when the section already has a title. */
+  heading?: string;
   label: string;
   items: readonly T[];
   onOpen: (item: T) => void;
   /** Off for related apps: the heading already names their category. */
   showCategory?: boolean;
+  /** Shown at the right end of a row, e.g. the app a feature belongs to. */
+  trailing?: (item: T) => ReactNode;
 }): JSX.Element {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-      <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 600, letterSpacing: 0.5 }}>
-        {heading}
-      </Typography>
+      {heading ? (
+        <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 600, letterSpacing: 0.5 }}>
+          {heading}
+        </Typography>
+      ) : null}
       <Box
         component="ul"
         aria-label={label}
@@ -95,6 +101,7 @@ export default function ResultList<T extends DirectoryEntry>({
                   {item.hint}
                 </Typography>
               </Box>
+              {trailing ? <Box sx={{ flexShrink: 0, ml: 1 }}>{trailing(item)}</Box> : null}
             </Box>
           </Box>
         ))}

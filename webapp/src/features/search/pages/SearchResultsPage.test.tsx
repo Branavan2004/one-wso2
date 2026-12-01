@@ -27,6 +27,8 @@ vi.hoisted(() => {
 vi.mock("@api/useUserInfo", () => ({ useUserInfo: () => ({ data: { privileges: [] } }) }));
 
 import SearchResultsPage from "./SearchResultsPage";
+import { rankApps } from "@components/ask-novera/appSearch";
+import { capabilitiesFromPrivileges } from "@constants/appMenu";
 
 function Where() {
   const location = useLocation();
@@ -54,14 +56,21 @@ describe("SearchResultsPage", () => {
     expect(within(sidebar()).getByRole("button", { name: /^Legal\s*\d+$/ })).toBeInTheDocument();
   });
 
-  it("Top Results shows the Apps first, then each app's features", () => {
+  it("Top Results shows the Apps first, then one Features list whose rows name their app", () => {
     renderAt("/search?q=legal");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Top Results");
     const apps = screen.getByRole("list", { name: "Apps" });
-    const features = screen.getByRole("list", { name: "Legal features" });
+    const features = screen.getByRole("list", { name: "Features" });
     expect(within(apps).getByRole("button", { name: "Open Legal" })).toBeInTheDocument();
-    expect(within(features).getByText("NDA")).toBeInTheDocument();
     expect(apps.compareDocumentPosition(features) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No per-app blocks under Top Results: one list, each row tagged with its app.
+    expect(screen.queryByRole("list", { name: "Legal features" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Legal" })).not.toBeInTheDocument();
+    const nda = within(features).getByText("NDA").closest("button") as HTMLElement;
+    expect(nda).toHaveTextContent(/NDA.*Legal$/);
+    // Due Diligence is in both Legal and Finance: one row for each, each naming its app.
+    const dueDiligence = within(features).getAllByText("Due Diligence").map((t) => t.closest("button")?.textContent ?? "");
+    expect(dueDiligence.some((row) => row.endsWith("Legal"))).toBe(true);
   });
 
   it("an app in the Apps section opens the app", async () => {
@@ -89,19 +98,15 @@ describe("SearchResultsPage", () => {
     expect(screen.getByRole("list", { name: "Apps" })).toBeInTheDocument();
   });
 
-  it("an app's header counts all of its features and the matching ones, the same in every view", async () => {
+  it("an app's own view counts all of its features and the matching ones", async () => {
     renderAt("/search?q=nda");
-    const legalHeader = () => screen.getByRole("heading", { level: 2, name: "Legal" }).parentElement as HTMLElement;
     // The sidebar shows the matches: only NDA.
     expect(within(sidebar()).getByRole("button", { name: /^Legal\s*1$/ })).toBeInTheDocument();
     await userEvent.setup().click(within(sidebar()).getByRole("button", { name: /^Legal/ }));
     const listed = within(screen.getByRole("list", { name: "Legal features" })).getAllByRole("listitem").length;
     expect(listed).toBeGreaterThan(1);
-    const label = `${listed} features · 1 match`;
-    expect(legalHeader()).toHaveTextContent(label);
-    // Top Results says the same.
-    await userEvent.setup().click(within(sidebar()).getByRole("button", { name: "Top Results" }));
-    expect(legalHeader()).toHaveTextContent(label);
+    const legalHeader = screen.getByRole("heading", { level: 2, name: "Legal" }).parentElement as HTMLElement;
+    expect(legalHeader).toHaveTextContent(`${listed} features · 1 match`);
   });
 
   it.each(["/search", "/search?q=%20%20"])("%s with nothing to search for says how to search", (url) => {
@@ -113,19 +118,27 @@ describe("SearchResultsPage", () => {
 
   it("a feature opens its screen", async () => {
     renderAt("/search?q=legal");
-    await userEvent.setup().click(within(screen.getByRole("list", { name: "Legal features" })).getByText("NDA"));
+    await userEvent.setup().click(within(screen.getByRole("list", { name: "Features" })).getByText("NDA"));
     expect(screen.getByTestId("where")).toHaveTextContent("/legal/nda");
   });
 
-  it("Top Results shows five apps and five features each, with View all for the rest", async () => {
-    // "a" matches every app, and Security has more than five screens.
+  it("Top Results shows five apps and the five best features, with View all and View more for the rest", async () => {
+    // "a" matches every app, and many of their features.
     renderAt("/search?q=a");
     const user = userEvent.setup();
-    const apps = screen.getByRole("list", { name: "Apps" });
-    expect(within(apps).getAllByRole("listitem")).toHaveLength(5);
-    expect(within(sidebar()).getAllByRole("button", { name: /^Apps\s*\d+$/ })).toHaveLength(1);
-    const security = screen.getByRole("heading", { level: 2, name: /^Security/ }).parentElement as HTMLElement;
-    await user.click(within(security).getByRole("button", { name: "View all" }));
+    expect(within(screen.getByRole("list", { name: "Apps" })).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(screen.getByRole("list", { name: "Features" })).getAllByRole("listitem")).toHaveLength(5);
+
+    await user.click(screen.getByRole("button", { name: "View more" }));
+    const all = within(screen.getByRole("list", { name: "Features" })).getAllByRole("listitem").length;
+    expect(all).toBeGreaterThan(5);
+    const featuresHeader = screen.getByRole("heading", { level: 2, name: "Features" }).parentElement as HTMLElement;
+    expect(featuresHeader).toHaveTextContent(`${all} results`);
+    await user.click(screen.getByRole("button", { name: "View less" }));
+    expect(within(screen.getByRole("list", { name: "Features" })).getAllByRole("listitem")).toHaveLength(5);
+
+    // An app's own view lists all of its features.
+    await user.click(within(sidebar()).getByRole("button", { name: /^Security/ }));
     expect(screen.getByTestId("where")).toHaveTextContent("/search?q=a&view=security");
     expect(within(screen.getByRole("list", { name: /^Security.* features$/ })).getAllByRole("listitem").length).toBeGreaterThan(5);
 
@@ -136,9 +149,42 @@ describe("SearchResultsPage", () => {
     expect(within(screen.getByRole("list", { name: "Apps" })).getAllByRole("listitem").length).toBeGreaterThan(5);
   });
 
-  it("an app found by its name alone lists all of its features, with no match count", () => {
+  it("Features are ranked by their own score across apps, not grouped by app", async () => {
+    for (const q of ["a", "pe", "expense"]) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[`/search?q=${q}`]}>
+          <Routes>
+            <Route path="/search" element={<SearchResultsPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      const list = screen.queryByRole("list", { name: "Features" });
+      if (list) {
+        const more = screen.queryByRole("button", { name: "View more" });
+        if (more) await userEvent.setup().click(more);
+        // What the page should list: every app's matched features, by score.
+        // The same access the page works out from the (mocked, empty) privileges.
+        const expected = rankApps(q, capabilitiesFromPrivileges([]))
+          .apps.flatMap((m) => m.matched.map((f) => ({ key: `${f.title}|${m.app.title}`, score: m.scores.get(f.id) ?? 0 })))
+          .sort((x, y) => y.score - x.score)
+          .map((x) => x.key);
+        const shown = within(screen.getByRole("list", { name: "Features" }))
+          .getAllByRole("button")
+          .map((b) => {
+            const title = b.querySelector("p")?.textContent ?? "";
+            const app = (b.lastElementChild?.textContent ?? "").trim();
+            return `${title}|${app}`;
+          });
+        expect(shown).toEqual(expected);
+      }
+      unmount();
+    }
+  });
+
+  it("an app found by its name alone lists all of its features, with no match count", async () => {
     // "people" matches the Me app's name ("People") but none of its screens.
     renderAt("/search?q=people");
+    await userEvent.setup().click(within(sidebar()).getByRole("button", { name: /^Me\s*\d+$/ }));
     const me = screen.getByRole("heading", { level: 2, name: "Me" }).parentElement as HTMLElement;
     expect(me).toHaveTextContent(/\d+ features/);
     expect(me).not.toHaveTextContent("match");

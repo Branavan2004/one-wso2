@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useMemo, type JSX } from "react";
+import { useMemo, useState, type JSX } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Box, Button, Chip, Paper, Typography } from "@wso2/oxygen-ui";
 import { useUserInfo } from "@api/useUserInfo";
@@ -24,8 +24,13 @@ import AppIconBadge from "@components/ask-novera/AppIconBadge";
 import ResultList from "@components/ask-novera/ResultList";
 import { rankApps, type AppMatch, type AppResult } from "@components/ask-novera/appSearch";
 
-/** How many apps, and features per app, Top Results shows; "View all" shows the rest. */
+/** How many apps, and features in an app's view, show before "View all". */
 const TOP_ROWS = 5;
+/** How many features Top Results lists before "View more". */
+const TOP_FEATURES = 5;
+
+/** A feature in Top Results' single Features list, with the app it belongs to. */
+type FeatureOfApp = AppResult & { app: AppResult };
 
 // The query string's `view` values besides an app's key.
 const APPS = "apps";
@@ -38,8 +43,10 @@ const OTHER = "other";
  * those apps (Legal, Finance…) with the number of its features found; and More
  * results for entries that belong to no app.
  *
- * Top Results shows the Apps first (opening one opens the app), then each app's
- * features. Choosing Apps lists every matching app; choosing an app lists all
+ * Top Results shows the Apps first (opening one opens the app), then the best
+ * matching features from every app in one list ranked by score (5, then "View
+ * more"), each row naming its app (icon and name) on the right, then More
+ * results. Choosing Apps lists every matching app; choosing an app lists all
  * of its features, the matching ones first. Same search and scoreEntry()
  * ranking as the dropdown.
  */
@@ -73,6 +80,24 @@ export default function SearchResultsPage(): JSX.Element {
   // An app's features here: the ones the text matched, or, when only the app's
   // own name matched, all of them.
   const features = (m: AppMatch) => (m.matched.length > 0 ? m.matched : m.screens);
+  // Top Results' Features: the features the text matched, from every app, in
+  // one list ranked by their own score, best first (a tie keeps the apps'
+  // order). Not grouped by app: each row names its app instead. The id is made
+  // unique per app: two apps can each have a feature of the same name (Due
+  // Diligence is in Legal and in Finance).
+  const allFeatures = useMemo<FeatureOfApp[]>(
+    () =>
+      ranking.apps
+        .flatMap((m) =>
+          m.matched.map((f) => ({ feature: { ...f, id: `${m.app.id}/${f.id}`, app: m.app }, score: m.scores.get(f.id) ?? 0 })),
+        )
+        .sort((a, b) => b.score - a.score)
+        .map((x) => x.feature),
+    [ranking],
+  );
+  // "View more" holds for the query it was chosen for; a new search starts short again.
+  const [allFeaturesFor, setAllFeaturesFor] = useState<string | null>(null);
+  const showAllFeatures = allFeaturesFor === query;
   const current = ranking.apps.find((m) => m.app.id === view);
   const nothing = ranking.apps.length === 0 && ranking.others.length === 0;
   const title = current ? current.app.title : view === APPS ? "Apps" : view === OTHER ? "More results" : "Top Results";
@@ -185,8 +210,47 @@ export default function SearchResultsPage(): JSX.Element {
     return matched > 0 ? `${all} · ${matched} ${matched === 1 ? "match" : "matches"}` : all;
   };
 
-  // One app's features section: its features; a feature opens its screen.
-  const featuresSection = (m: AppMatch, items: readonly AppResult[], viewAll: boolean) => (
+  // The app a feature belongs to, at the right end of its row: the app's icon and name.
+  const appTag = (app: AppResult) => (
+    <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+      {app.appKey ? <AppIconBadge appKey={app.appKey} icon={app.icon} size={22} /> : null}
+      <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: "text.secondary" }}>{app.title}</Typography>
+    </Box>
+  );
+
+  // Top Results' Features: one list across the apps; each row names its app on
+  // the right. The best TOP_FEATURES, then "View more".
+  const topFeaturesSection = (
+    <Paper variant="outlined" sx={{ p: 2, borderRadius: "12px" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+        <Typography component="h2" sx={{ fontWeight: 700, fontSize: 17 }}>
+          Features
+        </Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {allFeatures.length} {allFeatures.length === 1 ? "result" : "results"}
+        </Typography>
+        {allFeatures.length > TOP_FEATURES ? (
+          <Button
+            size="small"
+            onClick={() => setAllFeaturesFor(showAllFeatures ? null : query)}
+            sx={{ ml: "auto", textTransform: "none" }}
+          >
+            {showAllFeatures ? "View less" : "View more"}
+          </Button>
+        ) : null}
+      </Box>
+      <ResultList
+        label="Features"
+        items={showAllFeatures ? allFeatures : allFeatures.slice(0, TOP_FEATURES)}
+        showCategory={false}
+        onOpen={open}
+        trailing={(f) => appTag(f.app)}
+      />
+    </Paper>
+  );
+
+  // One app's own view (chosen on the left): all of its features; a feature opens its screen.
+  const featuresSection = (m: AppMatch, items: readonly AppResult[]) => (
     <Paper key={m.app.id} variant="outlined" sx={{ p: 2, borderRadius: "12px" }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 1 }}>
         {m.app.appKey ? <AppIconBadge appKey={m.app.appKey} icon={m.app.icon} size={28} /> : null}
@@ -196,11 +260,6 @@ export default function SearchResultsPage(): JSX.Element {
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {featureCount(m)}
         </Typography>
-        {viewAll ? (
-          <Button size="small" onClick={() => select(m.app.id)} sx={{ ml: "auto", textTransform: "none" }}>
-            View all
-          </Button>
-        ) : null}
       </Box>
       <ResultList heading="Features" label={`${m.app.title} features`} items={items} showCategory={false} onOpen={open} />
     </Paper>
@@ -246,19 +305,15 @@ export default function SearchResultsPage(): JSX.Element {
           <Typography sx={{ color: "text.secondary" }}>No results found for &ldquo;{query}&rdquo;.</Typography>
         ) : null}
 
-        {/* Top Results: the Apps first, then each app's features. */}
+        {/* Top Results: the Apps first, then one list of their features. */}
         {!view && ranking.apps.length > 0 ? appsSection(ranking.apps.slice(0, TOP_ROWS), ranking.apps.length > TOP_ROWS) : null}
-        {!view
-          ? ranking.apps.map((m) =>
-              featuresSection(m, features(m).slice(0, TOP_ROWS), features(m).length > TOP_ROWS),
-            )
-          : null}
+        {!view && allFeatures.length > 0 ? topFeaturesSection : null}
 
         {/* Apps: every app the text matched. */}
         {view === APPS ? appsSection(ranking.apps, false) : null}
 
         {/* One app: all of its features, the matching ones first. */}
-        {current ? featuresSection(current, current.screens, false) : null}
+        {current ? featuresSection(current, current.screens) : null}
 
         {/* Entries that belong to no app (Settings & Preferences…). */}
         {(view === OTHER || !view) && ranking.others.length > 0 ? (
