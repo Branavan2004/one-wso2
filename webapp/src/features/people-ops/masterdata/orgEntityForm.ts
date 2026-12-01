@@ -144,5 +144,6 @@ export function isDirty(form: OrgEntityFormState, entity?: OrgChartEntity | null
 export function deactivationBlockedReason(entity?: OrgChartEntity | null): string | null {
   const count = entity?.activeEmployeeCount ?? 0;
   if (count === 0) return null;
-  return `This has ${count} active ${count === 1 ? "employee" : "employees"} assigned and can't be deactivated. Move them first.`;
+  const who = count === 1 ? "employee or new joiner" : "employees or new joiners";
+  return `This has ${count} active ${who} assigned and can't be deactivated. Move them first.`;
 }

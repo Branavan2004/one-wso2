@@ -287,7 +287,7 @@ export interface OrgChartEntity {
   headEmail: string;
   isActive: boolean;
   /**
-   * Employees currently assigned. Non-zero blocks deactivation: the backend
+   * Active employees and new joiners currently assigned. Non-zero blocks deactivation: the backend
    * rejects it with a 400, and the edit dialog disables the toggle so the
    * refusal is visible before anyone tries.
    */

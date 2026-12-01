@@ -147,10 +147,10 @@ describe("deactivationBlockedReason", () => {
 
   it("explains the block and agrees with itself on plurals", () => {
     expect(deactivationBlockedReason(entity({ activeEmployeeCount: 1 }))).toContain(
-      "1 active employee ",
+      "1 active employee or new joiner ",
     );
     expect(deactivationBlockedReason(entity({ activeEmployeeCount: 4 }))).toContain(
-      "4 active employees ",
+      "4 active employees or new joiners ",
     );
   });
 });

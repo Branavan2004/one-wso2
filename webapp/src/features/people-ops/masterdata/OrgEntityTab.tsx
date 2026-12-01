@@ -227,7 +227,7 @@ export default function OrgEntityTab({ kind }: { kind: OrgEntityKind }) {
                 {sortLabel("head", config.headColumnLabel)}
               </TableCell>
               <TableCell sx={{ fontWeight: 700, width: 150 }} align="right">
-                {sortLabel("employees", "Active employees")}
+                {sortLabel("employees", "Employees")}
               </TableCell>
               <TableCell sx={{ fontWeight: 700, width: 110 }} align="center">
                 {sortLabel("status", "Status")}

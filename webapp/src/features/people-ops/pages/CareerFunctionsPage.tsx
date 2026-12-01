@@ -256,7 +256,7 @@ function Toolbar({
   );
 }
 
-const employeesTitle = (n: number) => `${n} active employee${n === 1 ? "" : "s"}`;
+const employeesTitle = (n: number) => `${n} active ${n === 1 ? "employee or new joiner" : "employees or new joiners"}`;
 
 function CareerFunctionList({
   careerFunctions,
@@ -463,13 +463,13 @@ function DesignationPanel({
           {isLoading ? <Skeleton width={180} /> : heading || "—"}
         </Typography>
         <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-          {isLoading ? "—" : `${rows.length} designations · ${employees} active employees`}
+          {isLoading ? "—" : `${rows.length} designations · ${employees} employees`}
         </Typography>
       </Box>
       <Box sx={{ display: "flex", gap: 4, px: 2.5, py: 1.5, borderBottom: 1, borderColor: "divider" }}>
         {[
           ["Designations", figure(rows.length)],
-          ["Active employees", figure(employees)],
+          ["Employees", figure(employees)],
           ["Job bands", figure(jobBandRange(rows))],
         ].map(([label, value]) => (
           <Box key={label as string}>
@@ -511,7 +511,7 @@ function DesignationPanel({
             <TableRow>
               {sortHeading("designation", "Designation", "left")}
               {sortHeading("jobBand", "Job band", "right", 110)}
-              {sortHeading("employees", "Active employees", "right", 170)}
+              {sortHeading("employees", "Employees", "right", 170)}
               {sortHeading("status", "Status", "center", 110)}
               <TableCell sx={{ width: 60 }} />
             </TableRow>

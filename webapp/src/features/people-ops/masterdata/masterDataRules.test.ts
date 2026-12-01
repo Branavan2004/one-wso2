@@ -86,7 +86,7 @@ describe("career functions", () => {
 
   it("can't be switched off while it has active employees, but can always be switched on", () => {
     expect(careerFunctionDeactivationBlocked(cf(1, "E", true, 2), true)).toBe(
-      "This career function has 2 active employees and cannot be deactivated.",
+      "This career function has 2 active employees or new joiners and cannot be deactivated.",
     );
     expect(careerFunctionDeactivationBlocked(cf(1, "E", false, 2), false)).toBeNull();
   });

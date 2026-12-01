@@ -104,9 +104,9 @@ describe("OrgEntityTab editing", () => {
 describe("OrgEntityTab sorting", () => {
   it("sorts by a column from its header, and reverses on a second click", () => {
     show();
-    fireEvent.click(screen.getByRole("button", { name: "Active employees" }));
+    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
     expect(names()[0]).toBe("Team 01");
-    fireEvent.click(screen.getByRole("button", { name: "Active employees" }));
+    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
     expect(names()[0]).toBe("Team 12");
   });
 });

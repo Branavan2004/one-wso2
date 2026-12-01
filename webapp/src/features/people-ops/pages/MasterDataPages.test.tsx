@@ -100,7 +100,7 @@ describe("Career Functions", () => {
   it("opens the first active career function, its designations up its job bands", () => {
     show(<CareerFunctionsPage />);
     expect(screen.getByRole("heading", { name: "Engineering" })).toBeInTheDocument();
-    expect(screen.getByText("2 designations · 12 active employees")).toBeInTheDocument();
+    expect(screen.getByText("2 designations · 12 employees")).toBeInTheDocument();
     expect(screen.getByText("5–7")).toBeInTheDocument();
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Engineer", "Senior Engineer"]);
@@ -121,19 +121,19 @@ describe("Career Functions", () => {
     expect(titles()[0]).toBe("Title 01");
     await userEvent.click(screen.getByRole("button", { name: /next page/i }));
 
-    await userEvent.click(screen.getByRole("button", { name: "Active employees" }));
-    expect(heading("Active employees")).toHaveAttribute("aria-sort", "ascending");
+    await userEvent.click(screen.getByRole("button", { name: "Employees" }));
+    expect(heading("Employees")).toHaveAttribute("aria-sort", "ascending");
     expect(titles()[0]).toBe("Title 27");
     expect(screen.getByText("1–25 of 27")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Active employees" }));
-    expect(heading("Active employees")).toHaveAttribute("aria-sort", "descending");
+    await userEvent.click(screen.getByRole("button", { name: "Employees" }));
+    expect(heading("Employees")).toHaveAttribute("aria-sort", "descending");
     expect(titles()[0]).toBe("Title 01");
 
     await userEvent.click(screen.getByRole("button", { name: "Designation" }));
     await userEvent.click(screen.getByRole("button", { name: "Designation" }));
     expect(heading("Designation")).toHaveAttribute("aria-sort", "descending");
-    expect(heading("Active employees")).not.toHaveAttribute("aria-sort");
+    expect(heading("Employees")).not.toHaveAttribute("aria-sort");
     expect(titles()[0]).toBe("Title 27");
   });
 
@@ -203,7 +203,8 @@ describe("Career Functions", () => {
     await userEvent.click(screen.getByRole("button", { name: "Edit Engineering" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("switch")).toBeDisabled();
-    expect(within(dialog).getByText("This career function has 12 active employees and cannot be deactivated.")).toBeInTheDocument();
+    const refusal = "This career function has 12 active employees or new joiners and cannot be deactivated.";
+    expect(within(dialog).getByText(refusal)).toBeInTheDocument();
   });
 
   it("renames a career function, sending only the name", async () => {

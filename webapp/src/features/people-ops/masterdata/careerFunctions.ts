@@ -69,7 +69,10 @@ export function showsUnassigned(designations: Designation[], query: string): boo
   return designations.some((d) => d.careerFunctionId === null) && matchesText("Unassigned", query);
 }
 
-/** The active employees across the unassigned designations, as the backend counts a career function's. */
+/**
+ * The active employees and new joiners across the unassigned designations, as
+ * the backend counts a career function's.
+ */
 export const unassignedEmployeeCount = (designations: Designation[]) =>
   designations.filter((d) => d.careerFunctionId === null).reduce((sum, d) => sum + d.activeEmployeeCount, 0);
 
@@ -186,9 +189,12 @@ export function jobBandProblem(raw: string): string | undefined {
   return undefined;
 }
 
-const employees = (n: number) => `${n} active employee${n === 1 ? "" : "s"}`;
+const employees = (n: number) => `${n} active ${n === 1 ? "employee or new joiner" : "employees or new joiners"}`;
 
-/** Why it can't be switched off now, if it can't: it still has active employees. Switching on is always allowed. */
+/**
+ * Why it can't be switched off now, if it can't: it still has active employees
+ * or new joiners. Switching on is always allowed.
+ */
 export function careerFunctionDeactivationBlocked(cf: CareerFunction | null | undefined, activeNow: boolean): string | null {
   return cf && activeNow && cf.activeEmployeeCount > 0
     ? `This career function has ${employees(cf.activeEmployeeCount)} and cannot be deactivated.`
