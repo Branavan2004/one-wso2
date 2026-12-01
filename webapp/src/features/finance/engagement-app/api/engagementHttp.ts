@@ -91,8 +91,5 @@ export function eaError(error: unknown): unknown {
   return error;
 }
 
-/**
- * Whether the backend said the figures are not ready yet (503). Travel Costs gives no figures until every amount is converted, so a
- * total never changes between two loads. Until then it answers 503 and the page asks again by itself.
- */
+/** Whether the backend answered 503: the figures are still being prepared. */
 export const isPreparing = (error: unknown): boolean => error instanceof HttpError && error.status === 503;

@@ -59,7 +59,7 @@ function useEngagementGet<TWire, TView>(
     persist?: { readonly name: string; readonly keep: (wire: TWire) => TWire | undefined };
     /** A 403 is a normal answer here (the card is hidden), so it must not make the app re-ask /user-info. */
     expectForbidden?: boolean;
-    /** Ask again every few seconds while the answer is 503 (the figures are being prepared), until they arrive. */
+    /** Ask again every few seconds while the answer is 503. */
     pollWhilePreparing?: boolean;
   } = {},
 ): UseQueryResult<TView, Error> {

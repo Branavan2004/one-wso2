@@ -24,7 +24,6 @@ export function widgetState(def: WidgetDef, ctx: WidgetCtx): WidgetState {
   if (def.source === "own") return { kind: "ready" };
   if (def.source === "cost") {
     const q = ctx.cost.query;
-    // Not ready yet is not a failure: the skeleton stays, the controls bar says why, and the page asks again by itself.
     if (q.isError && isPreparing(q.error)) return { kind: "loading" };
     if (q.isError) return { kind: "failed", error: q.error };
     if (q.isPending) return { kind: "loading" };
