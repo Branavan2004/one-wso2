@@ -118,6 +118,8 @@ export interface CostMonth {
   readonly values: Readonly<Record<string, number>>;
 }
 
+export type ComparisonUnavailable = "failedSources" | "truncated" | "ratesPending";
+
 export interface TravelCosts {
   readonly currency: string;
   readonly from: string;
@@ -141,6 +143,10 @@ export interface TravelCosts {
   /** Sources that could not be read for last year. When any is listed, or last year was cut at the cap, no change against it is given. */
   readonly comparisonFailedSources: readonly CostSource[];
   readonly comparisonTruncated: boolean;
+  /** Last year still has amounts waiting for exchange rates, so the change leaves them out. */
+  readonly comparisonRatesPending: boolean;
+  /** Why a requested comparison was not made. Absent when it was made, or from a backend that does not say. */
+  readonly comparisonUnavailable?: ComparisonUnavailable;
   readonly facets: {
     readonly countries: readonly string[];
     readonly travelAgents: readonly { readonly id: number; readonly name: string }[];

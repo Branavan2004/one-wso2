@@ -25,7 +25,7 @@ import { useAsgardeo } from "@asgardeo/react";
 import { useAccessToken } from "@hooks/useAccessToken";
 import { foldIdentityError, useAsgardeoSub } from "@hooks/useAsgardeoSub";
 import { salesRetry } from "../../util/salesError";
-import type { DealDetail, DealList, GatesResponse, MeetingCoverage, MeetingCoverageList } from "../types";
+import type { DealDetail, DealHistory, DealList, GatesResponse, MeetingCoverage, MeetingCoverageList } from "../types";
 import { isEchoBackendConfigured } from "@config/apiConfig";
 import {
   COVERAGE_BATCH_LIMIT,
@@ -125,6 +125,22 @@ export function useDeal(opportunityId: string | null) {
     queryFn: () => client.deal(opportunityId as string),
     staleTime: 30 * 1000,
     refetchOnMount: true,
+    retry: salesRetry,
+  });
+}
+
+/**
+ * GET /deals/{id}/history, fetched when the History tab is open. Always refetched on mount,
+ * so a decision made on the MEDDPICC tab shows when the tab is opened again.
+ */
+export function useDealHistory(opportunityId: string, enabled: boolean) {
+  const { client, userSub, ready } = useMeddpiccBasis();
+  return useQuery<DealHistory>({
+    queryKey: ["meddpicc-deal-history", userSub, opportunityId],
+    enabled: ready && enabled,
+    queryFn: () => client.history(opportunityId),
+    staleTime: 0,
+    refetchOnMount: "always",
     retry: salesRetry,
   });
 }

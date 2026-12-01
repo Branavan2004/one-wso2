@@ -31,7 +31,6 @@ vi.mock("@api/http", () => ({
 vi.mock("@asgardeo/react", () => ({ useAsgardeo: () => ({ isSignedIn: true }) }));
 vi.mock("@hooks/useAccessToken", () => ({ useAccessToken: () => async () => "token" }));
 vi.mock("@config/apiConfig", () => ({ parBackendUrl: "http://par", parServiceUrls: { parCycleForms: () => "/forms" } }));
-vi.mock("@config/previewFeatures", () => ({ isPreviewEnabled: () => true }));
 vi.mock("@features/my/util/digiopsHeaders", () => ({ digiopsHeaders: () => ({}) }));
 
 const { useParShowsPar2 } = await import("./useReview360");

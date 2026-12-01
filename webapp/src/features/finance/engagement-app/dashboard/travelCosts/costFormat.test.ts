@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { engagementServiceUrls } from "@config/apiConfig";
-import { deltaCell, deltaText, deltaTone, originalText, rateSourceText, THIN_TEXT, usd0 } from "./costFormat";
+import { comparisonNotice, comparisonUnavailable, deltaCell, deltaText, deltaTone, originalText, rateSourceText, THIN_TEXT, usd0 } from "./costFormat";
 import { costCsvName, costCsvUrl } from "./useCostCsv";
 
 describe("deltaText", () => {
@@ -28,7 +28,7 @@ describe("deltaText", () => {
 
   it("says when there is too little to compare, and nothing when comparing is off", () => {
     expect(deltaText({ thin: true }, true)).toBe(THIN_TEXT);
-    expect(deltaText({ thin: false }, true)).toBe(THIN_TEXT);
+    expect(deltaText({ thin: false }, true)).toBeUndefined();
     expect(deltaText({ changePercent: 5, thin: false }, false)).toBeUndefined();
   });
 
@@ -93,5 +93,41 @@ describe("usd0", () => {
   it("shows whole dollars with separators, never a short form", () => {
     expect(usd0(12944.22)).toBe("USD 12,944");
     expect(usd0(1410.47)).toBe("USD 1,410");
+  });
+});
+
+describe("comparison notice", () => {
+  const base = {
+    compare: { from: "2025-01-01", to: "2025-11-24" },
+    comparisonFailedSources: [] as never[],
+    comparisonTruncated: false,
+    comparisonRatesPending: false,
+    kpis: { total: { value: 5, previous: 4, changePercent: 25, thin: false } },
+  } as unknown as Parameters<typeof comparisonNotice>[0];
+  const label = (s: string) => s;
+
+  it("says nothing when the comparison ran", () => {
+    expect(comparisonUnavailable(base)).toBeUndefined();
+    expect(comparisonNotice(base, label)).toBeUndefined();
+  });
+
+  it("gives one sentence with the reason, and no semicolons", () => {
+    for (const reason of ["failedSources", "truncated", "ratesPending"] as const) {
+      const text = comparisonNotice({ ...base, comparisonUnavailable: reason }, label);
+      expect(text).toContain("No change against last year is shown");
+      expect(text).not.toContain(";");
+    }
+    expect(comparisonNotice({ ...base, comparisonUnavailable: "ratesPending" }, label)).toContain("exchange rates are still loading");
+  });
+
+  it("notes unconverted amounts when the comparison still ran", () => {
+    expect(comparisonNotice({ ...base, comparisonRatesPending: true }, label)).toContain("still waiting for exchange rates");
+  });
+
+  it("works with an older backend that sends no reason", () => {
+    expect(comparisonUnavailable({ ...base, comparisonTruncated: true })).toBe("truncated");
+    const none = { ...base, kpis: { total: { value: 5, thin: false } } } as unknown as Parameters<typeof comparisonNotice>[0];
+    expect(comparisonUnavailable(none)).toBe("ratesPending");
+    expect(comparisonUnavailable({ ...none, compare: undefined })).toBeUndefined();
   });
 });

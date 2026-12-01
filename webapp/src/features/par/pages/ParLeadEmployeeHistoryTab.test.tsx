@@ -58,6 +58,8 @@ vi.mock("@tanstack/react-query", () => ({
     if (queryKey[0] === "leave-employees") return thumbnails;
     if (queryKey[0] === "par-rating") return singleRating;
     if (queryKey[0] === "par-employee-reviews") return reviews;
+    // A PAR 1.0 cycle: no PAR 2.0 forms.
+    if (queryKey[0] === "par-cycle-forms") return { data: [], isLoading: false, isError: false, error: null };
     return { data: undefined, isLoading: false, isError: false };
   },
   useQueries: ({ queries }: { queries: Array<{ queryKey: unknown[] }> }) =>

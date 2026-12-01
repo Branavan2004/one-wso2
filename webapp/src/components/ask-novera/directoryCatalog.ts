@@ -1206,21 +1206,39 @@ export const DIRECTORY_CATALOG: readonly DirectoryEntry[] = [
     id: "infra-requests",
     title: "Repository Requests",
     label: "Open Repository Requests",
-    hint: "Submit requests for new GitHub repositories and manage team access grants",
-    href: "/infra/github/repository-requests",
+    hint: "Submit requests for new GitHub repositories.",
+    href: "/infra/github/my-requests",
     icon: ServerIcon,
     category: "Digital Operations",
-    tags: ["Repositories", "Infra", "GitHub", "Permissions", "Access"],
+    tags: ["Repositories", "Infra", "GitHub"],
     hasWebApp: true,
     keywords: [
       "repository requests",
       "create repo",
-      "github access",
-      "repo permissions",
       "infra requests",
       // App Marketplace name: a repository creation request is filed here.
       "github - repo creation request",
       "repo creation request",
+    ],
+  },
+  {
+    id: "infra-repository-access",
+    title: "Repository Access",
+    label: "Open Repository Access",
+    hint: "Default org and team repositories granted for your account.",
+    href: "/infra/github/repository-access-requests",
+    icon: ServerIcon,
+    category: "Digital Operations",
+    tags: ["Repositories", "Infra", "GitHub", "Permissions", "Access", "Teams"],
+    hasWebApp: true,
+    keywords: [
+      "repository access",
+      "default repository access",
+      "org access",
+      "team repositories",
+      "github teams",
+      "github access",
+      "repo permissions",
     ],
   },
   {
@@ -1576,6 +1594,9 @@ function editDistance(a: string, b: string): number {
   return dp[b.length];
 }
 
+/** The fields scoreEntry() reads, so contents can be scored exactly like an app. */
+export type ScorableEntry = Pick<DirectoryEntry, "title" | "category" | "keywords" | "tags" | "hint">;
+
 /**
  * Computes a relevance score between a query and a directory entry.
  *
@@ -1584,7 +1605,7 @@ function editDistance(a: string, b: string): number {
  * @param words Array of individual words in the query
  * @returns Relevance score from 0 (no match) upwards
  */
-function scoreEntry(entry: DirectoryEntry, normalizedQuery: string, words: string[]): number {
+export function scoreEntry(entry: ScorableEntry, normalizedQuery: string, words: string[]): number {
   const titleLower = entry.title.toLowerCase();
   const categoryLower = entry.category.toLowerCase();
 
@@ -1655,6 +1676,55 @@ function scoreEntry(entry: DirectoryEntry, normalizedQuery: string, words: strin
   }
 
   return bestScore;
+}
+
+/**
+ * Ranks any searchable entries with the same scoreEntry() the app search uses:
+ * drops entries that score 0, best first. The query is normalized exactly as
+ * searchDirectories() does it.
+ */
+export function rankByBestMatch<T extends ScorableEntry>(entries: readonly T[], query: string): T[] {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) {
+    return [];
+  }
+  const words = normalized.split(/[^a-z0-9_-]+/).filter(Boolean);
+  return entries
+    .map((entry) => ({ entry, score: scoreEntry(entry, normalized, words) }))
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((s) => s.entry);
+}
+
+/**
+ * Apps in the same category as `app` (its sub categories), for the panel under
+ * the Best Match card. Apps the search already scored come first, in their
+ * scored order; the rest of the category follows in catalog order. Only apps
+ * the caller may see and that have a web app. Scoring is not changed.
+ */
+export function relatedApps(
+  app: DirectoryEntry,
+  ranked: readonly DirectoryEntry[],
+  userCaps?: Set<Capability>,
+  limit = 5,
+): DirectoryEntry[] {
+  const sameCategory = (e: DirectoryEntry) => e.category === app.category && e.id !== app.id;
+  const scored = ranked.filter(sameCategory);
+  const seen = new Set(scored.map((e) => e.id));
+  const rest = DIRECTORY_CATALOG.filter(
+    (e) => sameCategory(e) && !seen.has(e.id) && e.hasWebApp && isDirectoryEntryPermitted(e, userCaps),
+  );
+  return [...scored, ...rest].slice(0, limit);
+}
+
+/**
+ * The top-level section of an in-app href ("/legal/nda" → "/legal"), or null
+ * for an external link. Content under the same section is related to the app.
+ */
+export function hrefSection(href: string, isExternal?: boolean): string | null {
+  if (isExternal || !href.startsWith("/") || href.startsWith("//")) return null;
+  const first = href.split("/")[1];
+  return first ? `/${first}` : null;
 }
 
 /**

@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { CostLine, Delta } from "../../api/dashboardTypes";
+import type { ComparisonUnavailable, CostLine, Delta, TravelCosts } from "../../api/dashboardTypes";
 import { fmtDate, money, usdShort, n0, n2 } from "../../model/format";
 
 export const THIN_TEXT = "No comparison: little data last year";
@@ -31,10 +31,11 @@ export function deltaTone(d: Delta, compared: boolean, meaning: DeltaMeaning): "
 /** Whole US dollars with separators, for a figure tile: "USD 12,944". */
 export const usd0 = (v: number): string => `USD ${n0(v)}`;
 
-/** "▲ 12% vs last year", "▼ 8% vs last year", the thin-data sentence, or nothing when the comparison is off. Never colour alone. */
+/** "▲ 12% vs last year", "▼ 8% vs last year", the thin-data sentence, or nothing when the comparison is off or did not run. Never colour alone. */
 export function deltaText(d: Delta, compared: boolean): string | undefined {
   if (!compared) return undefined;
-  if (d.thin || d.changePercent === undefined) return THIN_TEXT;
+  if (d.thin) return THIN_TEXT;
+  if (d.changePercent === undefined) return undefined;
   if (d.changePercent === 0) return "No change vs last year";
   const pct = `${Math.abs(d.changePercent).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
   return `${d.changePercent > 0 ? "▲" : "▼"} ${pct} vs last year`;
@@ -46,6 +47,33 @@ export function deltaCell(d: Delta, compared: boolean): string {
   if (d.thin || d.changePercent === undefined) return "n/a";
   if (d.changePercent === 0) return "0%";
   return `${d.changePercent > 0 ? "▲" : "▼"} ${Math.abs(d.changePercent).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+}
+
+/** Why a requested comparison did not run, or undefined when it ran or none was asked for. Works with a backend that does not send the reason. */
+export function comparisonUnavailable(data: Pick<TravelCosts, "compare" | "comparisonUnavailable" | "comparisonFailedSources" | "comparisonTruncated" | "kpis">): ComparisonUnavailable | undefined {
+  if (data.comparisonUnavailable) return data.comparisonUnavailable;
+  if (data.comparisonFailedSources.length) return "failedSources";
+  if (data.comparisonTruncated) return "truncated";
+  // An older backend sends the period but no figures when last year's rates were still loading.
+  const t = data.kpis.total;
+  if (data.compare && t.previous === undefined && t.changePercent === undefined && !t.thin) return "ratesPending";
+  return undefined;
+}
+
+/** The banner sentence for a comparison that did not run, or one that ran without part of last year. Plain English, no semicolons. */
+export function comparisonNotice(data: Parameters<typeof comparisonUnavailable>[0] & Pick<TravelCosts, "comparisonRatesPending">, sourceLabel: (s: TravelCosts["comparisonFailedSources"][number]) => string): string | undefined {
+  switch (comparisonUnavailable(data)) {
+    case "failedSources":
+      return `No change against last year is shown because last year's figures are incomplete${data.comparisonFailedSources.length ? `. ${data.comparisonFailedSources.map(sourceLabel).join(" and ")} could not be read for that period` : ""}.`;
+    case "truncated":
+      return "No change against last year is shown because last year has more lines than the dashboard can total.";
+    case "ratesPending":
+      return "No change against last year is shown because last year's exchange rates are still loading. Reload in a minute.";
+    default:
+      return data.comparisonRatesPending
+        ? "Some of last year's amounts are still waiting for exchange rates, so the change against last year leaves them out. Reload in a minute."
+        : undefined;
+  }
 }
 
 /** USD with cents, for a transaction or a total in a table. */
@@ -78,6 +106,9 @@ export function rateSourceText(l: Partial<Pick<CostLine, "rateSource" | "rate" |
 export const SOURCE_NOUN = { invoice: "Travel Invoice", perDiem: "Per Diem", card: "Credit Card Expense", claim: "Expense Claim" } as const;
 
 export const PAID_LABEL = { paid: "Paid", nonPaid: "Non-Paid", unknown: "Unknown" } as const;
+
+/** The engagement type a trip belongs to, as the Travel Costs filter offers it. */
+export const ENGAGEMENT_KIND_LABEL = { customer: "Customer", internal: "Internal", marketing: "Marketing Event", unknown: "Unknown" } as const;
 
 /** The chip tone for an engagement's paid kind. */
 export const PAID_TONE = { paid: "success", nonPaid: "default", unknown: "warning" } as const;

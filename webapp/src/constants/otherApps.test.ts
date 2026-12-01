@@ -173,16 +173,28 @@ describe("the registry", () => {
     const perspectiveOf = (id: string) => OTHER_APPS.find((app) => app.id === id)?.perspective;
     expect(perspectiveOf("msl-payslip")).toBe("finance");
     expect(perspectiveOf("hr-site")).toBe("people");
+    expect(perspectiveOf("ats")).toBe("people");
     expect(perspectiveOf("sa-site")).toBe("engineering");
     for (const id of ["explorecs", "cs-tools", "cs-tooling-site"]) expect(perspectiveOf(id), id).toBe("customer-success");
-    for (const id of ["vpn-setup-guide", "guest-wifi", "network-printer-guide", "diy-infra-portal", "new-software-request"]) {
+    for (const id of [
+      "vpn-setup-guide",
+      "vpn-qr-code",
+      "guest-wifi",
+      "network-printer-guide",
+      "diy-infra-portal",
+      "new-software-request",
+    ]) {
       expect(perspectiveOf(id), id).toBe("infra");
     }
   });
 
+  it("keeps the VPN QR code with the other network and VPN links", () => {
+    expect(OTHER_APPS.find((app) => app.id === "vpn-qr-code")?.group).toBe("network-vpn");
+  });
+
   it("links no retired app", () => {
     const ids = OTHER_APPS.map((app) => app.id);
-    for (const retired of ["github-committership-form", "support-portal-lite", "vpn-qr-code"]) {
+    for (const retired of ["github-committership-form", "support-portal-lite"]) {
       expect(ids).not.toContain(retired);
     }
   });

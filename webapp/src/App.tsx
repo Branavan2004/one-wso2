@@ -243,6 +243,7 @@ import ClaimApprovalPage, {
 import NeedsYouTab from "@features/finance/approvals/NeedsYouTab";
 import DecidedTab from "@features/finance/approvals/DecidedTab";
 import NdaPage from "@features/legal/pages/NdaPage";
+import SearchResultsPage from "@features/search/pages/SearchResultsPage";
 import { riskRoutes } from "@features/security/grc/modules/risk/routes";
 import { auditRoutes } from "@features/security/grc/modules/audit/routes";
 import { adminRoutes } from "@features/security/grc/modules/admin/routes";
@@ -672,8 +673,8 @@ export default function App() {
                 route, the same way the tab bar itself is filtered.
                 ParRequiresActiveCycleRoute wraps every tab but History and
                 Give feedback: none of them has anything to act on once the
-                cycle closes. In a PAR 2.0 cycle (par2 on) these four PAR 1.0
-                addresses open their PAR 2.0 pages (ParOpensPar2PageRoute). */}
+                cycle closes. In a PAR 2.0 cycle these four PAR 1.0 addresses
+                open their PAR 2.0 pages (ParOpensPar2PageRoute). */}
             <Route
               path="employee-feedback"
               element={
@@ -743,65 +744,61 @@ export default function App() {
                 a time) and Give feedback (PAR and Leadership 360° feedback for
                 others). ParGroupPage shows their tabs only for a cycle with
                 the structured 360° form; Give feedback is there all year. */}
-            {isPreviewEnabled("par2") && (
+            <Route
+              path="cycle"
+              element={
+                <ParRequiresActiveCycleRoute>
+                  <ParRequiresPar2CycleRoute>
+                    <ParRequiresLeadRoute fallback="/me/performance/give-feedback">
+                      <ParActiveCycleTab />
+                    </ParRequiresLeadRoute>
+                  </ParRequiresPar2CycleRoute>
+                </ParRequiresActiveCycleRoute>
+              }
+            >
+              <Route index element={<ParActiveCycleIndex />} />
               <Route
-                path="cycle"
+                path="self-review"
                 element={
-                  <ParRequiresActiveCycleRoute>
-                    <ParRequiresPar2CycleRoute>
-                      <ParRequiresLeadRoute fallback="/me/performance/give-feedback">
-                        <ParActiveCycleTab />
-                      </ParRequiresLeadRoute>
-                    </ParRequiresPar2CycleRoute>
-                  </ParRequiresActiveCycleRoute>
-                }
-              >
-                <Route index element={<ParActiveCycleIndex />} />
-                <Route
-                  path="self-review"
-                  element={
-                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                      <ParEmployeeFeedbackTab />
-                    </Suspense>
-                  }
-                />
-                <Route
-                  path="360"
-                  element={
-                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                      <ParCycleFeedbackSection />
-                    </Suspense>
-                  }
-                />
-                <Route
-                  path="lead-review"
-                  element={
-                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                      <ParCycleLeadReview />
-                    </Suspense>
-                  }
-                />
-                <Route
-                  path="f2f"
-                  element={
-                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                      <ParF2fTab activeCycle />
-                    </Suspense>
-                  }
-                />
-              </Route>
-            )}
-            {isPreviewEnabled("par2") && (
-              <Route
-                path="give-feedback"
-                element={
-                  // Not behind ParRequiresActiveCycleRoute: 360° feedback runs all year.
                   <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                    <ParGiveFeedbackTab />
+                    <ParEmployeeFeedbackTab />
                   </Suspense>
                 }
               />
-            )}
+              <Route
+                path="360"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <ParCycleFeedbackSection />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="lead-review"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <ParCycleLeadReview />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="f2f"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <ParF2fTab activeCycle />
+                  </Suspense>
+                }
+              />
+            </Route>
+            <Route
+              path="give-feedback"
+              element={
+                // Not behind ParRequiresActiveCycleRoute: 360° feedback runs all year.
+                <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                  <ParGiveFeedbackTab />
+                </Suspense>
+              }
+            />
           </Route>
           {/* People Ops → PAR → Lead Portal: par-app's LeadPortal.tsx, ported
               one tab at a time — all its tabs are now live. Reviewing and
@@ -1292,6 +1289,8 @@ export default function App() {
           {/* Behind the same preview flag as its rail entry, so the page is not
               reachable by URL either. */}
           {isPreviewEnabled("nda") && <Route path="legal/nda" element={<NdaPage />} />}
+          {/* Every result of a search: Enter in the top-bar search, or "Show all results". */}
+          <Route path="search" element={<SearchResultsPage />} />
           {/* Security — the GRC platform's Risk Hub and Admin Console, lifted
               from grc-tools rather than rewritten. The two route fragments are
               the SOURCE's own (modules/{risk,audit,admin}/routes.tsx), spread

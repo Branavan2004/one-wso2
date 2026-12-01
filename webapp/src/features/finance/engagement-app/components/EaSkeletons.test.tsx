@@ -68,6 +68,20 @@ describe("Refreshing", () => {
     expect(queryByRole("progressbar")).toBeTruthy();
   });
 
+  it("shows the placeholder instead of the old content when the answer is slow, and never a progress bar", () => {
+    const { queryByTestId, queryByRole } = render(
+      <Refreshing active placeholder={<div data-testid="skeleton" />}>
+        <div data-testid="old" />
+      </Refreshing>,
+    );
+    expect(queryByTestId("old")).toBeTruthy();
+    expect(queryByTestId("skeleton")).toBeNull();
+    act(() => void vi.advanceTimersByTime(151));
+    expect(queryByTestId("old")).toBeNull();
+    expect(queryByTestId("skeleton")).toBeTruthy();
+    expect(queryByRole("progressbar")).toBeNull();
+  });
+
   it("is plain content when nothing is being fetched", () => {
     const { queryByRole, container } = render(
       <Refreshing active={false}>

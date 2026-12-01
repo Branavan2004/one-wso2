@@ -62,7 +62,6 @@ import { useLeadRatingUpdate } from "../api/useLeadRatingUpdate";
 import { useParEmployeeReviews } from "../api/useLeadHistory";
 import { useGoogleDrivePicker } from "../hooks/useGoogleDrivePicker";
 import { decodeParComment, encodeParComment, isEmptyHtml, paragraphsToHtml } from "../util/parComment";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { deadlinePassedEverywhereAt, isDeadlinePassed } from "../util/parDeadline";
 import { formatShortDate, formatShortDateTime } from "../util/parDate";
 import { downloadParPdf } from "../util/parPdf";
@@ -118,7 +117,7 @@ export default function ParLeadReviewPanel({
   const reviews = useParEmployeeReviews(cycle.parCycleId, employeeEmail);
   // A PAR 2.0 cycle's guided self-review (null for a cycle that keeps the
   // single comment). Its answers arrive empty until the employee shares.
-  const selfReview = useSelfReview(cycle.parCycleId, employeeEmail, isPreviewEnabled("par2"));
+  const selfReview = useSelfReview(cycle.parCycleId, employeeEmail);
   // A PAR 2.0 cycle puts the evidence (self-review, 360° summary) beside the
   // assessment, with the 360° guidance under the rating.
   const { showsPar2 } = useParShowsPar2(cycle.parCycleId);
@@ -515,9 +514,7 @@ export default function ParLeadReviewPanel({
   // can. An admin can share regardless of where the employee's side is.
   const employeeShared =
     parRatingData.parEmployeeStatus === "SHARED" || parRatingData.parEmployeeStatus === "SHARED_BLOCKED";
-  // Sharing once the self-review has closed comes with PAR 2.0 (par2); until then, once the employee shares.
-  const employeeReady =
-    isAdminView || employeeShared || (isPreviewEnabled("par2") && selfReviewClosed);
+  const employeeReady = isAdminView || employeeShared || selfReviewClosed;
   const canSaveDraft = !readOnly && !editingClosed && !ratingUpdate.isPending && !saveSummary.isPending && dirty;
   const canShare =
     !readOnly &&
@@ -976,7 +973,7 @@ export default function ParLeadReviewPanel({
 
               {!readOnly && !selfReviewMissed && (
                 <>
-                  {!employeeReady && isPreviewEnabled("par2") && (
+                  {!employeeReady && (
                     <Alert severity="info" sx={{ py: 0.25 }}>
                       You can share once {parRatingData.parEmployeeName?.split(" ")[0] ?? "the employee"} shares their{" "}
                       {showsPar2 ? "self-review" : "PAR"}

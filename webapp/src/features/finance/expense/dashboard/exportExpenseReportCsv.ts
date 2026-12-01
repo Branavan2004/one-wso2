@@ -15,7 +15,18 @@
 // under the License.
 
 import { saveBlob } from "@utils/saveFile";
-import type { ExpenseClaimsReport, ExpenseDashboardPeriod } from "../expenseTypes";
+import { expenseStatusMeta } from "../../components/FinanceChips";
+import {
+  ALL_CATEGORIES,
+  ALL_EMPLOYEES,
+  ALL_ENTITIES,
+  ALL_REGIONS,
+  ALL_STATUSES,
+  getCategoryBreakdown,
+  type BreakdownTab,
+  type ExpenseDashboardFilterSelection,
+} from "./expenseDashboardUtils";
+import type { ExpenseClaimsReport } from "../expenseTypes";
 
 // A leading =, +, -, @, tab or carriage return can make spreadsheet software
 // treat the cell as a formula, so free-text values are prefixed with a quote
@@ -25,99 +36,202 @@ import type { ExpenseClaimsReport, ExpenseDashboardPeriod } from "../expenseType
 // with embedded quotes doubled.
 const NUMERIC_LIKE = /^[-+]?\d+(\.\d+)?%?$/;
 
+/**
+ * One cell, guarded and quoted for CSV.
+ *
+ * @param value - The cell's value.
+ * @returns The value as a CSV field.
+ */
 function escapeCell(value: string | number): string {
   const text = String(value ?? "");
   const guarded = !NUMERIC_LIKE.test(text) && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 
+/** One CSV line from `cells`, each escaped. */
 const toRow = (cells: (string | number)[]): string => cells.map(escapeCell).join(",");
 
+/**
+ * One titled block: a heading, a header row, the body rows and a blank line.
+ *
+ * @param title - The block's heading.
+ * @param header - The column names.
+ * @param rows - The body rows.
+ * @returns The block's lines.
+ */
 function section(title: string, header: string[], rows: (string | number)[][]): string[] {
   return [title, toRow(header), ...rows.map(toRow), ""];
 }
 
 /**
- * The dashboard's four tables, stacked into one file under their own
- * headings. One file rather than one per table, because finance reviews them
- * together and four separate downloads for one Export click is not what the
- * button promises.
+ * The applied filters, one row each, so a file read months later still says
+ * what produced it. A filter left at its "All ..." sentinel narrows nothing,
+ * so it is left out rather than written as a row saying "All".
+ *
+ * @param filters - The applied filters.
+ * @returns A label/value row per narrowed filter, period first.
  */
-export function buildExpenseReportCsv(report: ExpenseClaimsReport, period: ExpenseDashboardPeriod): string {
-  const currency = report.reportingCurrency;
-  const change = (value?: number): string => (value === undefined ? "n/a" : `${value}%`);
+function appliedFilterRows(filters: ExpenseDashboardFilterSelection): (string | number)[][] {
+  const rows: (string | number)[][] = [
+    [
+      "Period",
+      // A custom period's name says nothing on its own, so it carries the
+      // range it stands for.
+      filters.period === "Custom" ? `${filters.startDate} to ${filters.endDate}` : filters.period,
+    ],
+  ];
 
+  const narrowed: [string, string, string][] = [
+    ["Business entity", filters.entity, ALL_ENTITIES],
+    ["Sales region", filters.region, ALL_REGIONS],
+    ["Category", filters.category, ALL_CATEGORIES],
+    ["Employee", filters.employee, ALL_EMPLOYEES],
+  ];
+  for (const [label, value, sentinel] of narrowed) {
+    if (value !== sentinel) rows.push([label, value]);
+  }
+  if (filters.status !== ALL_STATUSES) {
+    // The wording the filter bar shows, not the raw enum.
+    rows.push(["Status", expenseStatusMeta(filters.status).label]);
+  }
+
+  return rows;
+}
+
+/**
+ * The one breakdown `tab` names, as its own section.
+ *
+ * @param report - The report the dashboard is showing.
+ * @param tab - The breakdown tab to write.
+ * @returns That section's lines.
+ */
+function breakdownSection(report: ExpenseClaimsReport, tab: BreakdownTab): string[] {
+  const currency = report.reportingCurrency;
+
+  switch (tab) {
+    case "Business Entity": {
+      const change = (value?: number): string => (value === undefined ? "n/a" : `${value}%`);
+      return section(
+        "CLAIMS BY BUSINESS ENTITY",
+        ["Business Entity", "Count", `Total Value (${currency})`, `Avg Value (${currency})`, "vs Prior Period"],
+        report.entityBreakdown.map((item) => [
+          item.legalName,
+          item.claimCount,
+          item.totalValue,
+          item.averageClaimValue,
+          change(item.totalValueChangePercentage),
+        ]),
+      );
+    }
+
+    case "Monthly": {
+      // Grouped by the shared helper, so the file and the screen cannot
+      // disagree about a figure.
+      const breakdown = getCategoryBreakdown(report.expenseTypeColumns, report.monthlyBreakdown);
+      return section(
+        "MONTHLY BREAKDOWN BY EXPENSE TYPE",
+        ["Category", ...report.monthlyBreakdown.map((item) => item.label), `Total (${currency})`, "% of Total"],
+        [
+          ...breakdown.rows.map((row) => [
+            row.expenseType,
+            ...row.amountsByMonth,
+            row.total,
+            `${row.percentageOfTotal}%`,
+          ]),
+          // The totals row, carried into the file so a reader can reconcile a
+          // month's column against it without re-adding it.
+          [
+            "Total",
+            ...breakdown.monthTotals,
+            breakdown.periodTotal,
+            `${breakdown.footerPercentage}%`,
+          ],
+        ],
+      );
+    }
+
+    case "Employee":
+      return section(
+        "CLAIMS BY EMPLOYEE",
+        ["Employee", "Email", "Claims", "Pending", "Claims / Month", `Total Value (${currency})`],
+        report.employeeBreakdown.map((item) => [
+          item.employeeName,
+          item.employeeEmail,
+          item.claimCount,
+          item.pendingCount,
+          item.claimsPerMonth,
+          item.totalValue,
+        ]),
+      );
+
+    default: {
+      // A tab added to BREAKDOWN_TABS without a section here fails to compile
+      // rather than silently exporting the wrong table.
+      const exhaustive: never = tab;
+      throw new Error(`No CSV section for breakdown tab: ${String(exhaustive)}`);
+    }
+  }
+}
+
+/**
+ * The breakdown on screen, as a CSV under its own heading, above a header
+ * naming the filters the figures were produced under and the currency they
+ * are in.
+ *
+ * @param report - The report the dashboard is showing, already narrowed by the applied filters.
+ * @param filters - The applied filters, recorded in the header.
+ * @param tab - The breakdown tab on screen, and the only one written.
+ * @returns The CSV's full text.
+ */
+export function buildExpenseReportCsv(
+  report: ExpenseClaimsReport,
+  filters: ExpenseDashboardFilterSelection,
+  tab: BreakdownTab,
+): string {
   const lines: string[] = [
     "Expense Claims Dashboard",
-    toRow(["Period", period]),
-    toRow(["Reporting currency", currency]),
+    ...appliedFilterRows(filters).map(toRow),
+    toRow(["Reporting currency", report.reportingCurrency]),
     "",
-    ...section(
-      "SUMMARY",
-      ["Metric", "Value", "vs Prior Period"],
-      [
-        ["Claim Count", report.current.claimCount, change(report.claimCountChangePercentage)],
-        ["Total Value", report.current.totalValue, change(report.totalValueChangePercentage)],
-        [
-          "Average Claim Value",
-          report.current.averageClaimValue,
-          change(report.averageClaimValueChangePercentage),
-        ],
-      ],
-    ),
-    ...section(
-      "CLAIMS BY STATUS",
-      ["Status", "Count", "Avg Days Pending"],
-      report.statusBreakdown.map((item) => [item.status, item.count, item.averageDaysPending]),
-    ),
-    ...section(
-      "CLAIMS BY BUSINESS ENTITY",
-      ["Business Entity", "Count", `Total Value (${currency})`, `Avg Value (${currency})`, "vs Prior Period"],
-      report.entityBreakdown.map((item) => [
-        item.legalName,
-        item.claimCount,
-        item.totalValue,
-        item.averageClaimValue,
-        change(item.totalValueChangePercentage),
-      ]),
-    ),
-    ...section(
-      "MONTHLY BREAKDOWN BY EXPENSE TYPE",
-      ["Month", ...report.expenseTypeColumns, `Total (${currency})`, "% of Total"],
-      report.monthlyBreakdown.map((item) => [
-        item.label,
-        // Realigned against expenseTypeColumns rather than trusting array
-        // order, so a month missing an expense type cannot shift every
-        // later column.
-        ...report.expenseTypeColumns.map(
-          (column) => item.amounts.find((amount) => amount.expenseType === column)?.amount ?? 0,
-        ),
-        item.total,
-        `${item.percentageOfTotal}%`,
-      ]),
-    ),
-    ...section(
-      "CLAIMS BY EMPLOYEE",
-      ["Employee", "Email", "Claims", "Pending", "Claims / Month", `Total Value (${currency})`],
-      report.employeeBreakdown.map((item) => [
-        item.employeeName,
-        item.employeeEmail,
-        item.claimCount,
-        item.pendingCount,
-        item.claimsPerMonth,
-        item.totalValue,
-      ]),
-    ),
+    ...breakdownSection(report, tab),
   ];
 
   return lines.join("\n");
 }
 
-export function downloadExpenseReportCsv(report: ExpenseClaimsReport, period: ExpenseDashboardPeriod): void {
+/** `text` lowercased with its spaces hyphenated, for use in a filename. */
+const slug = (text: string): string => text.toLowerCase().replace(/\s+/g, "-");
+
+/**
+ * The period part of the filename. "Custom" names no dates, so every custom
+ * export would otherwise be written as the same file.
+ *
+ * @param filters - The applied filters, read for the period and its range.
+ * @returns A filename-safe fragment identifying the period.
+ */
+function periodSlug(filters: ExpenseDashboardFilterSelection): string {
+  if (filters.period !== "Custom") return slug(filters.period);
+  return `custom-${filters.startDate}-to-${filters.endDate}`;
+}
+
+/**
+ * Saves the breakdown on screen as a CSV file named for its tab and period.
+ *
+ * @param report - The report the dashboard is showing.
+ * @param filters - The applied filters, recorded in the header and the filename.
+ * @param tab - The breakdown tab on screen, and the only one written.
+ */
+export function downloadExpenseReportCsv(
+  report: ExpenseClaimsReport,
+  filters: ExpenseDashboardFilterSelection,
+  tab: BreakdownTab,
+): void {
   // A leading BOM so Excel reads the file as UTF-8 rather than the local
   // codepage.
-  const blob = new Blob(["﻿", buildExpenseReportCsv(report, period)], {
+  const blob = new Blob(["﻿", buildExpenseReportCsv(report, filters, tab)], {
     type: "text/csv;charset=utf-8",
   });
-  saveBlob(blob, `expense-claims-dashboard-${period.toLowerCase().replace(/\s+/g, "-")}.csv`);
+  // The tab is in the name too, so two breakdowns of one period do not collide
+  // in the downloads folder.
+  saveBlob(blob, `expense-claims-${slug(tab)}-${periodSlug(filters)}.csv`);
 }

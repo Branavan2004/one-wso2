@@ -23,6 +23,7 @@ import type {
   ExpenseDashboardPeriod,
   ExpenseEmployee,
   ExpenseReportEmployeeOption,
+  ExpenseReportMonthlyItem,
   ExpenseSubsidiarySummary,
   ExpenseTypeData,
 } from "../expenseTypes";
@@ -167,4 +168,98 @@ export function getEntityCodeForLabel(
   subsidiaries: readonly ExpenseSubsidiarySummary[],
 ): string | undefined {
   return subsidiaries.find((subsidiary) => getEntityLabel(subsidiary, subsidiaries) === label)?.code;
+}
+
+/** One expense category's figures across the period. */
+export interface ExpenseCategoryBreakdownRow {
+  /** The category these figures belong to. */
+  expenseType: string;
+  /** One amount per month, positionally matching the report's months. */
+  amountsByMonth: number[];
+  /** The category's total across every month of the period. */
+  total: number;
+  /** The category's share of the period total, to one decimal place. */
+  percentageOfTotal: number;
+}
+
+/** A period's figures read by category rather than by month. */
+export interface ExpenseCategoryBreakdown {
+  /** One row per category, in the order the categories were given. */
+  rows: ExpenseCategoryBreakdownRow[];
+  /** One total per month, positionally matching the report's months. */
+  monthTotals: number[];
+  /** The period total; both `rows` and `monthTotals` sum to it. */
+  periodTotal: number;
+  /**
+   * The share the totals row represents: 100 for a period with value, and 0
+   * for one without, so the footer agrees with rows that are all at 0%.
+   */
+  footerPercentage: number;
+}
+
+/**
+ * Regroups a report's months into one row per expense category.
+ *
+ * Returns a row per category holding that category's amount in each month,
+ * its period total and its share of the period, alongside the per-month
+ * totals and the period total the two axes reconcile to.
+ *
+ * @param expenseTypeColumns - Every expense category the report covers, in the order to return rows in.
+ * @param monthlyBreakdown - The report's months, in the order their amounts are returned in.
+ * @returns The same figures grouped by category instead of by month.
+ */
+export function getCategoryBreakdown(
+  expenseTypeColumns: readonly string[],
+  monthlyBreakdown: readonly ExpenseReportMonthlyItem[],
+): ExpenseCategoryBreakdown {
+  const monthTotals = monthlyBreakdown.map((item) => item.total);
+  const periodTotal = monthTotals.reduce((sum, total) => sum + total, 0);
+
+  const rows = expenseTypeColumns.map((expenseType) => {
+    // Found by name in each month rather than taken by position, so a month
+    // whose amounts omit a category cannot shift the rest of that row.
+    const amountsByMonth = monthlyBreakdown.map(
+      (item) => item.amounts.find((amount) => amount.expenseType === expenseType)?.amount ?? 0,
+    );
+    const total = amountsByMonth.reduce((sum, amount) => sum + amount, 0);
+    return {
+      expenseType,
+      amountsByMonth,
+      total,
+      // One decimal, matching the month shares the backend sends.
+      percentageOfTotal: periodTotal === 0 ? 0 : Math.round((total / periodTotal) * 1000) / 10,
+    };
+  });
+
+  return { rows, monthTotals, periodTotal, footerPercentage: periodTotal === 0 ? 0 : 100 };
+}
+
+/** The breakdown tables, one per tab, in the order the tabs are shown. */
+export const BREAKDOWN_TABS = ["Business Entity", "Monthly", "Employee"] as const;
+
+/** One of the breakdown tabs in {@link BREAKDOWN_TABS}. */
+export type BreakdownTab = (typeof BREAKDOWN_TABS)[number];
+
+/**
+ * The dashboard's filter selections. Each of `entity`, `region`, `category`,
+ * `employee` and `status` is either a chosen value or the matching "All ..."
+ * sentinel, which stands for "not narrowed".
+ */
+export interface ExpenseDashboardFilterSelection {
+  /** The selected period. */
+  period: ExpenseDashboardPeriod;
+  /** A subsidiary's display label, or `ALL_ENTITIES`. */
+  entity: string;
+  /** A sales region, or `ALL_REGIONS`. */
+  region: string;
+  /** An expense category name, or `ALL_CATEGORIES`. */
+  category: string;
+  /** The selected employee's work email, or `ALL_EMPLOYEES`. */
+  employee: string;
+  /** An `ExpenseClaimStatus`, or `ALL_STATUSES`. */
+  status: string;
+  /** Only read when `period` is "Custom". */
+  startDate: string;
+  /** Only read when `period` is "Custom". */
+  endDate: string;
 }

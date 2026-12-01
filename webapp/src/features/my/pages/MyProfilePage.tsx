@@ -25,6 +25,7 @@ import PersonalInfo from "../components/PersonalInfo";
 import EmergencyContacts from "../components/EmergencyContacts";
 import ConnectedServices from "../components/ConnectedServices";
 import EmployeeHistory from "../history/EmployeeHistory";
+import GroupMemberships from "../components/GroupMemberships";
 import SectionHeader from "../../people-ops/components/SectionHeader";
 import { isPeopleBackendConfigured, useMeProfile, useMePersonalInfo } from "../api/useMeProfile";
 import CollapsibleSection from "../components/CollapsibleSection";
@@ -153,6 +154,10 @@ export default function MyProfilePage() {
           request people-app makes when its History accordion first expands. */}
       <CollapsibleSection title="History" rememberAs="me-history">
         <EmployeeHistory employeeId={userInfo?.employeeId ?? employee?.employeeId} />
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Your groups" rememberAs="me-groups">
+        <GroupMemberships />
       </CollapsibleSection>
 
       {/* Main dropped the dead scroll-anchor ids from these headers; the rail

@@ -64,7 +64,13 @@ export default function InfraRepositoryAccessPage() {
     );
 }
 
-function DefaultRepositoryAccess() {
+/**
+ * Default org and team repositories granted for the signed-in GitHub account.
+ *
+ * `connected` forces the connected state before the id token or user-info
+ * query catches up after a fresh OAuth verify.
+ */
+export function DefaultRepositoryAccess({ connected = false }: { connected?: boolean }) {
     const userInfo = useInfraUserInfo();
     const claims = useIdTokenClaims();
     const getAccessToken = useAccessToken();
@@ -77,9 +83,10 @@ function DefaultRepositoryAccess() {
 
     const jwtGithubUserId =
         typeof claims?.githubUserId === "string" ? claims.githubUserId : null;
-    const { isConnected } = resolveGitHubConnection({
+    const { isConnected: accountConnected } = resolveGitHubConnection({
         jwtGithubUserId: jwtGithubUserId ?? userInfo.data?.githubUserId,
     });
+    const isConnected = connected || accountConnected;
 
     const access = useQuery<DefaultRepositoryAccess>({
         queryKey: ["infra-default-repository-access"],

@@ -297,15 +297,6 @@ export const parBackendUrl: string =
 export const googleOAuthClientId: string =
   window.config?.ONE_WSO2_PAR_GOOGLE_OAUTH_CLIENT_ID ?? "";
 
-// The ratings that unlock Top 5%/20% and need evidence, for deployments
-// where `par2` is off: there the cycle doesn't carry its own rating rules
-// (see ratingRulesFor in features/par/util/parLeadership.ts). They go with
-// the flag.
-export const top5p20pEnabledRating: string =
-  window.config?.ONE_WSO2_PAR_TOP5P20P_ENABLED_RATING ?? "Successful";
-export const evidenceEnabledRating: string =
-  window.config?.ONE_WSO2_PAR_EVIDENCE_ENABLED_RATING ?? "Needs Improvements";
-
 export const parServiceUrls = {
   // GET /employees/{workEmail} — par-app's OWN employee record, distinct
   // from people-app's. Carries `leadEmail: string?` — the exact field
@@ -2272,6 +2263,7 @@ export const procurementServiceUrls = {
   unassignRequest: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/unassign`,
   requestPriority: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/priority`,
   decideRequest: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/decision`,
+  overrideRequest: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/override`,
   createRequest: `${procurementBackendUrl}/requests`,
   request: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}`,
   submitRequest: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/submit`,
@@ -2795,6 +2787,9 @@ export const echoServiceUrls = {
   deals: `${echoBackendUrl}/deals`,
   deal: (opportunityId: string): string =>
     `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}`,
+  // What happened on the deal through Echo, newest first.
+  dealHistory: (opportunityId: string): string =>
+    `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}/history`,
   approve: (opportunityId: string): string =>
     `${echoBackendUrl}/deals/${encodeURIComponent(opportunityId)}/approve`,
   rejectProposal: (opportunityId: string, fieldKey: string): string =>
@@ -2944,4 +2939,18 @@ export const swagStoreServiceUrls = {
       `${swagStoreBackendUrl}/admin/variants/${encodeURIComponent(variantId)}/stock-movements`,
     categories: `${swagStoreBackendUrl}/admin/categories`,
   },
+};
+
+// Novera, WSO2's digital assistant: the agent orchestrator, called directly
+// with the user's token. Independent of every One WSO2 app backend.
+export const noveraUrl: string = (window.config?.ONE_WSO2_NOVERA_URL ?? "").replace(/\/+$/, "");
+
+export function isNoveraConfigured(): boolean {
+  return Boolean(noveraUrl);
+}
+
+export const noveraUrls = {
+  // POST { message, session_id?, context: { channel, timezone } }
+  chat: `${noveraUrl}/chat`,
+  health: `${noveraUrl}/health`,
 };

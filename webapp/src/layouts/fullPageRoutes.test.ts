@@ -15,7 +15,7 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { isFullPageLocation } from "./fullPageRoutes";
+import { isFullPageLocation, isRaillessLocation } from "./fullPageRoutes";
 
 describe("isFullPageLocation", () => {
   it("drops the shell for an entry read as an article", () => {
@@ -30,5 +30,23 @@ describe("isFullPageLocation", () => {
   it("keeps it everywhere else, even with the same parameter", () => {
     expect(isFullPageLocation({ pathname: "/knowledge/today-i-learned", search: "?view=article" })).toBe(false);
     expect(isFullPageLocation({ pathname: "/me", search: "?view=article" })).toBe(false);
+  });
+});
+
+describe("isRaillessLocation", () => {
+  it("drops the side rail on the search results page, whatever the query", () => {
+    expect(isRaillessLocation({ pathname: "/search" })).toBe(true);
+    expect(isRaillessLocation({ pathname: "/search/" })).toBe(true);
+  });
+
+  it("keeps it on every app's pages, including ones that mention search", () => {
+    expect(isRaillessLocation({ pathname: "/legal/nda" })).toBe(false);
+    expect(isRaillessLocation({ pathname: "/me" })).toBe(false);
+    expect(isRaillessLocation({ pathname: "/search/anything" })).toBe(false);
+    expect(isRaillessLocation({ pathname: "/legal/search" })).toBe(false);
+  });
+
+  it("keeps the shell itself: the search page is not a full page", () => {
+    expect(isFullPageLocation({ pathname: "/search", search: "?q=legal" })).toBe(false);
   });
 });

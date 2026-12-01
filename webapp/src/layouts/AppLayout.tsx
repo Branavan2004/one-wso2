@@ -30,7 +30,7 @@ import AppShellLayout from "@layouts/AppShellLayout";
 import IdleTimeoutProvider from "@context/idle-timeout/IdleTimeoutProvider";
 import SessionExpiryWatcher from "@components/session-expiry/SessionExpiryWatcher";
 import PageErrorBoundary from "@components/error-boundary/PageErrorBoundary";
-import { isFullPageLocation } from "@layouts/fullPageRoutes";
+import { isFullPageLocation, isRaillessLocation } from "@layouts/fullPageRoutes";
 
 const SIDEBAR_COLLAPSED_KEY = "one-wso2.sidebar.collapsed";
 
@@ -121,7 +121,8 @@ export default function AppLayout(): JSX.Element {
               waffleOpen={waffleAnchor !== null}
             />
           }
-          sidebar={<SideRail collapsed={shellState.sidebarCollapsed} />}
+          // No rail on a page that searches every app (see fullPageRoutes).
+          sidebar={isRaillessLocation(location) ? undefined : <SideRail collapsed={shellState.sidebarCollapsed} />}
         >
           {/* The footer sits OUTSIDE the scroller, pinned to the bottom of the
               content column, which is where it was before this shell rewrite.

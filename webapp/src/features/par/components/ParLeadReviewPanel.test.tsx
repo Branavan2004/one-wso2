@@ -15,7 +15,7 @@
 // under the License.
 
 import { useImperativeHandle, type ReactNode, type Ref } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ParCycle, ParRating } from "../api/types";
 import { encodeParComment } from "../util/parComment";
@@ -110,7 +110,14 @@ const cycle = {
   parLeadDeadline: "2999-12-31",
   parEmployeeDeadline: "2999-12-01",
   parThreeSixtyRatingDeadline: "2999-12-01",
-  parCycleConfigurations: { parRatings: ["Successful"] },
+  // As the backend sends a cycle's rating rules with it.
+  parCycleConfigurations: {
+    parRatings: ["Successful"],
+    employeeRatings: ["Successful"],
+    leadershipAllowedRatings: ["Successful"],
+    top5p20pEnabledRating: "Successful",
+    evidenceEnabledRating: "Needs Improvements",
+  },
 } as unknown as ParCycle;
 const FIELD = "Summarise the 360° feedback";
 // Deadlines that have passed, in a cycle's order: a PAR 2.0 PAR is shared only after both.
@@ -396,13 +403,6 @@ describe("ParLeadReviewPanel: 360° summary", () => {
 });
 
 describe("ParLeadReviewPanel: sharing before the employee has", () => {
-  const originalConfig = window.config;
-  const setPar2 = (on: boolean) => {
-    window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { par2: on } } as Window["config"];
-  };
-  afterEach(() => {
-    window.config = originalConfig;
-  });
   // A cycle that can't give the missed-deadline rating (Needs Improvements isn't one of its ratings): the
   // backend leaves such a PAR to its lead, who can share it once the self-review has closed.
   const closedCycle = {
@@ -421,15 +421,13 @@ describe("ParLeadReviewPanel: sharing before the employee has", () => {
     parLeadComment: encodeParComment("<p>Great cycle.</p>"),
   } as ParRating;
 
-  it("can share once the self-review has closed, with PAR 2.0, in a cycle with no missed-deadline rating", () => {
-    setPar2(true);
+  it("can share once the self-review has closed, in a cycle with no missed-deadline rating", () => {
     rating = ready;
     render(<ParLeadReviewPanel cycle={closedCycle} employeeEmail="alex@example.com" />);
     expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
   });
 
   it("turns Share on when the self-review closes while the panel is open, in a cycle with no missed-deadline rating", () => {
-    setPar2(true);
     rating = ready;
     // The self-review deadline has passed everywhere from the end of that day at UTC-12: 2026-12-02 12:00 UTC.
     vi.useFakeTimers({ now: new Date("2026-12-02T11:59:00Z") });
@@ -451,7 +449,6 @@ describe("ParLeadReviewPanel: sharing before the employee has", () => {
   });
 
   it("turns Share on when the self-review closes between showing the panel and setting its timer", () => {
-    setPar2(true);
     rating = ready;
     vi.useFakeTimers({ now: new Date("2026-12-02T11:59:00Z") });
     // Rendered while it's open; by the time the timer is set, it has closed.
@@ -472,21 +469,9 @@ describe("ParLeadReviewPanel: sharing before the employee has", () => {
       vi.useRealTimers();
     }
   });
-
-  it("waits for the employee to share without PAR 2.0", () => {
-    setPar2(false);
-    rating = ready;
-    render(<ParLeadReviewPanel cycle={closedCycle} employeeEmail="alex@example.com" />);
-    expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
-    expect(screen.queryByText(/You can share once/)).not.toBeInTheDocument();
-  });
 });
 
 describe("ParLeadReviewPanel: a PAR not shared by its deadline", () => {
-  const originalConfig = window.config;
-  afterEach(() => {
-    window.config = originalConfig;
-  });
   const missedCycle = {
     ...cycle,
     parEmployeeDeadline: "2020-01-01",
@@ -551,8 +536,7 @@ describe("ParLeadReviewPanel: a PAR not shared by its deadline", () => {
     expect(screen.queryByLabelText("Rating auto-assigned and locked")).not.toBeInTheDocument();
   });
 
-  it("tells the lead, before the deadline, that they can share once the self-review is shared, with PAR 2.0", () => {
-    window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { par2: true } } as Window["config"];
+  it("tells the lead, before the deadline, that they can share once the self-review is shared", () => {
     rating = missed;
     const openCycle = { ...missedCycle, parEmployeeDeadline: "2999-12-01" } as unknown as ParCycle;
     render(<ParLeadReviewPanel cycle={openCycle} employeeEmail="alex@example.com" />);
@@ -790,7 +774,7 @@ describe("ParLeadReviewPanel: sharing once all 360° feedback is in", () => {
       parEmployeeDeadline: employee,
       parThreeSixtyRatingDeadline: threeSixty,
       parCycleConfigurations: {
-        parRatings: ["Successful"],
+        ...cycle.parCycleConfigurations,
         departmentEmployeeDeadlines: departmentDeadline ? [{ department: "FIELD OPS", deadline: departmentDeadline }] : [],
       },
     }) as unknown as ParCycle;

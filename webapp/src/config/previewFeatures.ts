@@ -70,6 +70,14 @@ export type PreviewFeature =
    */
   | "nda"
   /**
+   * Novera, WSO2's assistant: the `/novera` chat, the Novera button in the
+   * top-bar search and the Ask Novera panel that ends every search. Held back
+   * until the agent orchestrator is deployed for One WSO2: its address in
+   * ONE_WSO2_NOVERA_URL, the One WSO2 origin allowed by its CORS, and the One
+   * WSO2 access token accepted by it. The app search itself is unaffected.
+   */
+  | "novera"
+  /**
    * Marketing Ops → Marketing Calendar, the month view of events, content, social
    * posts and emails planned in GitHub: its rail group, the
    * `/marketing-ops/marketing-calendar` route, and its backend calls. Held back
@@ -113,19 +121,7 @@ export type PreviewFeature =
    * backend calls. Held back while the app is being built: attachments,
    * Marketing & Events and the rest of the team's screens are not in yet.
    */
-  | "procurement"
-  /**
-   * Leadership 360° feedback on members of the leadership group, in Give
-   * feedback, with the results in a leader's PAR and their lead's review. Held
-   * back until the PAR backend's `/leadership-360` endpoints are deployed.
-   */
-  | "leadership360"
-  /**
-   * PAR 2.0 in a PAR 2.0 cycle: Active cycle, Give feedback and History
-   * under Me → Performance, and the 360° evidence in the Lead View. Held back
-   * until the PAR backend's structured 360 endpoints are deployed.
-   */
-  | "par2";
+  | "procurement";
 
 /**
  * Whether a preview feature should be shown.

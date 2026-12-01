@@ -32,3 +32,16 @@ export function isFullPageLocation(location: { pathname: string; search: string 
     isTilArticleSearch(location.search)
   );
 }
+
+/**
+ * Locations that keep the shell (top bar, footer…) but show no side rail.
+ *
+ * Today that is only the search results page (`/search?q=`). It searches every
+ * app and lists the results in its own "Search Results" sections. No app owns
+ * the route, so a rail would show whichever app the user was in last
+ * (PerspectiveProvider falls back to it), e.g. Legal's NDA and Due Diligence
+ * beside results for Finance and Sales.
+ */
+export function isRaillessLocation(location: { pathname: string }): boolean {
+  return matchPath("/search", location.pathname) !== null;
+}

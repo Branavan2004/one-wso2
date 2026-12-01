@@ -14,14 +14,13 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { isPreviewEnabled } from "@config/previewFeatures";
 import type { ParCycle } from "./types";
 import { isDeadlinePassed } from "../util/parDeadline";
 import { useActiveParCycle, useParHasActiveCycle, useParHasLead } from "./useParData";
 import { useParShowsPar2 } from "./useReview360";
 
 // The open PAR 2.0 cycle and where feedback given now goes, for Give feedback.
-// Leadership 360° runs with the cycle, behind its own preview flag.
+// Leadership 360° runs with the cycle.
 //
 // 360° feedback runs all year: inside a cycle's 360° window it goes to that
 // cycle (`feedbackCycle` is the cycle); outside it, to cycle 0, held for the
@@ -38,13 +37,12 @@ export function useParFeedbackParts(workEmail: string | undefined, profileLoadin
   const error = (activeCycles.data ? null : activeCycles.error) ?? par2Error;
   const par2Cycle = Boolean(cycle) && isActive && showsPar2;
   const windowOpen = !error && par2Cycle && !isDeadlinePassed(cycle!.parThreeSixtyRatingDeadline);
-  const held = !error && !windowOpen && isPreviewEnabled("par2");
+  const held = !error && !windowOpen;
   return {
     cycle: par2Cycle ? cycle : undefined,
     feedbackCycle: windowOpen ? cycle : held ? heldCycle(cycle) : undefined,
     held,
     hasLead,
-    leadership: isPreviewEnabled("leadership360"),
     isLoading: profileLoading || leadLoading || activeLoading || activeCycles.isLoading || par2Loading,
     error,
   };
