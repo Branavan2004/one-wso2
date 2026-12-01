@@ -81,8 +81,8 @@ const SHOW_DESCRIPTION: Partial<Record<Show, string>> = {
 // Provide Feedback: one list of everyone who asked for your feedback and the
 // feedback you've given, waiting ones first. Who it's about decides the form:
 // Leadership 360° for a member of the leadership team, PAR feedback for anyone
-// else. The search above the list starts feedback nobody asked for, the person
-// first.
+// else. Under Voluntary, a search above the list starts feedback nobody asked
+// for, the person first.
 export default function ParGiveFeedbackTab() {
   const profile = useMeProfile();
   const workEmail = profile.data?.userInfo.workEmail;
@@ -185,20 +185,13 @@ export default function ParGiveFeedbackTab() {
 
   return (
     <Stack spacing={2} sx={{ pt: 0.5 }}>
-      <Typography variant="body2" color="text.secondary">
-        Share your feedback to help your colleagues recognise their strengths and find opportunities to grow.
-      </Typography>
-      <Par360GiveFeedbackPicker
-        workEmail={workEmail}
-        cycle={cycle}
-        workedWith={workedWith}
-        held={held}
-        survey={openSurvey}
-        leaders={leaders.data ?? []}
-        items={items}
-        disabled={Boolean(loading || leadersFailed || surveyFailed || mineFailed)}
-        onStart={setGiving}
-      />
+      {/* Between cycles there's no filter, and Voluntary's description stands in for the tab's: voluntary
+          feedback is all the tab offers then. */}
+      {!held && (
+        <Typography variant="body2" color="text.secondary">
+          Share your feedback to help your colleagues recognise their strengths and find opportunities to grow.
+        </Typography>
+      )}
       {!held && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
           <ToggleButtonGroup
@@ -218,11 +211,24 @@ export default function ParGiveFeedbackTab() {
           </ToggleButtonGroup>
         </Box>
       )}
-      {/* Between cycles there's no filter, but everything is voluntary: Voluntary's description stays. */}
       {SHOW_DESCRIPTION[show] && (
         <Typography variant="body2" color="text.secondary">
           {SHOW_DESCRIPTION[show]}
         </Typography>
+      )}
+      {/* The search starts feedback nobody asked for, so only Voluntary has it (between cycles, all of it is). */}
+      {show === "voluntary" && (
+        <Par360GiveFeedbackPicker
+          workEmail={workEmail}
+          cycle={cycle}
+          workedWith={workedWith}
+          held={held}
+          survey={openSurvey}
+          leaders={leaders.data ?? []}
+          items={items}
+          disabled={Boolean(loading || leadersFailed || surveyFailed || mineFailed)}
+          onStart={setGiving}
+        />
       )}
 
       {loading ? (
