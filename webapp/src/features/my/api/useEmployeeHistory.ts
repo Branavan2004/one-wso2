@@ -24,9 +24,13 @@ import type { EmployeeHistoryResponse } from "./types";
 
 // GET /employees/{id}/history — the employment history timeline.
 //
-// Mounted only inside the History section, which mounts its children only
-// once opened, so nothing is requested for a section nobody opened. (The
-// People App fetched it with the page, for its per-field history icons.)
+// When it's fetched depends on the page:
+// - Me page: only once the History section is opened (the section mounts its
+//   children only then), so nothing is requested for a section nobody opened.
+// - A team member's page (My Team) and an employee's record (People Ops): with
+//   the page, for each field's history icon, as the People App did; the
+//   History section shares that fetch. Not on your own record, where those
+//   icons aren't shown.
 //
 // What comes back depends on who asks, and that is the backend's call: on
 // your own profile it leaves out who made each change and the system runs.
