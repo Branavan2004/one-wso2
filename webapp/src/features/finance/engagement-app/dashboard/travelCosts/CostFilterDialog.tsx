@@ -33,9 +33,9 @@ import { FILTER_KEYS, joinFilter, type CostView, type CostViewPatch, type Filter
 
 type Draft = Partial<Record<FilterKey, string[]>>;
 
-const MULTI: readonly FilterKey[] = ["tcSource", "tcCountry", "tcAgent", "tcPaid", "tcCustomer", "tcCostType"];
+const MULTI: readonly FilterKey[] = ["tcSource", "tcCountry", "tcAgent", "tcPaid", "tcKind", "tcCustomer", "tcCostType"];
 
-/** Source, Employee, Job Number, Destination Country, Travel Agent, Engagement, Customer and Cost Type: every filter the cost widgets share. */
+/** Source, Employee, Job Number, Destination Country, Travel Agent, Engagement, Engagement Type, Customer and Cost Type: every filter the cost widgets share. */
 export default function CostFilterDialog({
   view,
   facets,

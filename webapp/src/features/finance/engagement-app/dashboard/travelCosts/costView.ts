@@ -19,7 +19,7 @@ import { rangeFor, rangeProblem, type DateRange, type RangePreset } from "./date
 
 // The Travel Costs controls bar's state, in the address bar. It owns only the keys that start with "tc".
 
-export const FILTER_KEYS = ["tcSource", "tcEmployee", "tcJob", "tcCountry", "tcAgent", "tcPaid", "tcCustomer", "tcCostType", "tcUnlinked"] as const;
+export const FILTER_KEYS = ["tcSource", "tcEmployee", "tcJob", "tcCountry", "tcAgent", "tcPaid", "tcKind", "tcCustomer", "tcCostType", "tcUnlinked"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 /** The API parameter each filter key becomes. */
@@ -30,6 +30,7 @@ const PARAM: Readonly<Record<FilterKey, string>> = {
   tcCountry: "country",
   tcAgent: "travelAgent",
   tcPaid: "paid",
+  tcKind: "engagementKind",
   tcCustomer: "customer",
   tcCostType: "costType",
   tcUnlinked: "unlinked",

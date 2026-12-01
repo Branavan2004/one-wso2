@@ -107,6 +107,9 @@ export const SOURCE_NOUN = { invoice: "Travel Invoice", perDiem: "Per Diem", car
 
 export const PAID_LABEL = { paid: "Paid", nonPaid: "Non-Paid", unknown: "Unknown" } as const;
 
+/** The engagement type a trip belongs to, as the Travel Costs filter offers it. */
+export const ENGAGEMENT_KIND_LABEL = { customer: "Customer", internal: "Internal", marketing: "Marketing Event", unknown: "Unknown" } as const;
+
 /** The chip tone for an engagement's paid kind. */
 export const PAID_TONE = { paid: "success", nonPaid: "default", unknown: "warning" } as const;
 
