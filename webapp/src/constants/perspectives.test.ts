@@ -413,6 +413,32 @@ describe("the Marketing Ops rail", () => {
     );
     expect(ids?.slice(0, 3)).toEqual(["sec-app-marketing-calendar", "mops-isac", "sec-app-email-workbench"]);
   });
+
+  async function marketingSections(preview: Record<string, boolean>) {
+    vi.resetModules();
+    window.config = {
+      ...(window.config ?? {}),
+      ONE_WSO2_PREVIEW_FEATURES: preview,
+      ONE_WSO2_MARKETINGOPS_ISAC_URL: "https://isac.example",
+    } as Window["config"];
+    const { PERSPECTIVES } = await import("./perspectives");
+    return PERSPECTIVES.find((perspective) => perspective.key === "marketing")?.sections ?? [];
+  }
+
+  it("keeps the outbound ISAC link, and no hosted ISAC, while the isac flag is off", async () => {
+    const ids = (await marketingSections({})).map((section) => section.id);
+    expect(ids).toContain("mops-isac");
+    expect(ids).not.toContain("sec-app-isac");
+  });
+
+  it("swaps the outbound link for the hosted ISAC group, in the same place, when the flag is on", async () => {
+    const sections = await marketingSections({ isac: true });
+    const ids = sections.map((section) => section.id);
+    expect(ids).not.toContain("mops-isac");
+    expect(ids[0]).toBe("sec-app-isac");
+    const isac = sections.find((section) => section.id === "sec-app-isac");
+    expect(isac?.children?.map((child) => child.path)).toEqual(["/marketing-ops/isac/leads"]);
+  });
 });
 
 describe("the Swag Store perspective", () => {
