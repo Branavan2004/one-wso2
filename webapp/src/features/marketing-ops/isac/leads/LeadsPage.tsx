@@ -111,7 +111,9 @@ function LeadsScreen() {
   const [bulkRunId, setBulkRunId] = useState<string | null>(null);
   const startBulk = useStartIsacBulkEnrich();
   const bulkRun = useIsacBulkRun(bulkRunId);
-  const bulkRunning = bulkRunId !== null && (bulkRun.data?.status ?? "running") === "running";
+  // A failed poll means the run's state is unknown, so it doesn't hold back a new run.
+  const bulkRunning =
+    bulkRunId !== null && !bulkRun.isError && (bulkRun.data?.status ?? "running") === "running";
   const runBulk = () =>
     startBulk.mutate(Array.from(selected).slice(0, MAX_BULK), {
       onSuccess: (r) => {
@@ -182,6 +184,8 @@ function LeadsScreen() {
         <BulkEnrichProgress
           run={bulkRun.data}
           error={bulkRun.error}
+          retrying={bulkRun.isFetching}
+          onRetry={() => void bulkRun.refetch()}
           onDismiss={() => setBulkRunId(null)}
         />
       )}

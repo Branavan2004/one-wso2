@@ -83,23 +83,41 @@ function headline(status: string, applied: number, total: number): string {
 export function BulkEnrichProgress({
   run,
   error,
+  retrying,
+  onRetry,
   onDismiss,
 }: {
   run: IsacBulkRun | undefined;
+  /** The latest poll's failure, if it failed. May sit beside earlier progress. */
   error: unknown;
+  retrying: boolean;
+  onRetry: () => void;
   onDismiss: () => void;
 }) {
-  if (error && !run) {
-    return (
-      <Alert severity="error" onClose={onDismiss} sx={{ mb: 2 }}>
-        Couldn't read the bulk run's progress. {isacErrorMessage(error)}
-      </Alert>
-    );
-  }
-  const status = run?.status ?? "running";
-  const done = run?.done ?? 0;
-  const total = run?.total ?? 0;
-  const c = run?.counts ?? {};
+  const pollError = error ? (
+    <Alert
+      severity="error"
+      sx={{ mb: run ? 0 : 2, mt: run ? 1 : 0 }}
+      action={
+        <Box sx={{ display: "flex", gap: 0.5 }}>
+          <Button color="inherit" size="small" onClick={onRetry} disabled={retrying}>
+            Retry
+          </Button>
+          <Button color="inherit" size="small" onClick={onDismiss}>
+            Dismiss
+          </Button>
+        </Box>
+      }
+    >
+      Couldn't read the bulk run's {run ? "latest " : ""}progress. {isacErrorMessage(error)}
+    </Alert>
+  ) : null;
+  if (!run) return pollError;
+
+  const status = run.status;
+  const done = run.done ?? 0;
+  const total = run.total ?? 0;
+  const c = run.counts ?? {};
   return (
     <Box sx={{ mb: 2, p: 1.5, border: 1, borderColor: "divider", borderRadius: 1.5 }} role="status">
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>
@@ -110,7 +128,7 @@ export function BulkEnrichProgress({
           {done}/{total}
         </Typography>
         <Box sx={{ flex: 1 }} />
-        {status !== "running" && (
+        {status !== "running" && !error && (
           <Button size="small" onClick={onDismiss}>
             Dismiss
           </Button>
@@ -132,6 +150,7 @@ export function BulkEnrichProgress({
           {!!c.failed && <Chip size="small" color="error" variant="outlined" label={`${c.failed} failed`} />}
         </Box>
       )}
+      {pollError}
     </Box>
   );
 }
