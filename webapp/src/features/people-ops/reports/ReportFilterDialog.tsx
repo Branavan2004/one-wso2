@@ -45,11 +45,15 @@ import { useLeadershipGroups } from "../api/useLeadershipGroups";
 // control would refire the search (and the count) on every keystroke of an
 // autocomplete, which is both wasteful and visually unstable.
 //
-// The org lists narrow by the parent chosen in the draft — Team by Business
-// unit, and so on — using the same lists as My Team (decision 2026-11-23). In
-// the People App they were unrelated, so a mismatched pair silently matched
-// nobody. The dialog fetches them itself, keyed on the draft, so choosing a
-// parent and then cancelling leaves nothing narrowed behind.
+// Each org list narrows by the level directly above it, when that level is
+// chosen in the draft — Team by Business unit, Sub team by Team, Unit by Sub
+// team — using the same lists as My Team (decision 2026-11-23); in the People
+// App they never narrowed. With the level directly above left empty, a list
+// offers the whole organisation, on purpose: a sub team or unit can sit under
+// several teams, so "a business unit's Sales sub team, in any team" is a
+// filter people use. (The backend's lists narrow only by their direct parent.)
+// The dialog fetches them itself, keyed on the draft, so choosing a parent and
+// then cancelling leaves nothing narrowed behind.
 
 export interface ReportFilterDialogProps {
   open: boolean;
@@ -241,7 +245,7 @@ function ReportFilterDialogBody({
             alignItems: "start",
           }}
         >
-          {/* Column 1 — Organisation, each level narrowed by the one above. */}
+          {/* Column 1 — Organisation, each list narrowed by the level directly above once it's chosen. */}
           <Stack spacing={2}>
             <Typography variant="overline" color="text.secondary">
               Organisation
