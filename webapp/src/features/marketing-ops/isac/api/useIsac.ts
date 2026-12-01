@@ -193,8 +193,15 @@ export function useIsacBulkRun(runId: string | null) {
       if (run.status !== "running") invalidateLeads();
       return run;
     },
-    refetchInterval: (query) =>
-      query.state.data && query.state.data.status !== "running" ? false : BULK_POLL_MS,
+    // Keep polling while the run is running, or after a transient failure (5xx,
+    // network) so it can recover. Stop once the run has finished, and on a 4xx
+    // (an unknown or expired run), which no amount of re-asking will change.
+    refetchInterval: (query) => {
+      const { data, error } = query.state;
+      if (data && data.status !== "running") return false;
+      if (error instanceof HttpError && error.status >= 400 && error.status < 500) return false;
+      return BULK_POLL_MS;
+    },
     retry: httpRetry,
   });
 }
