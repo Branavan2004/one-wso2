@@ -49,6 +49,7 @@ import { useUserInfo } from "@api/useUserInfo";
 import { capabilitiesFromPrivileges } from "@constants/appMenu";
 import AskNoveraPalette from "@components/ask-novera/AskNoveraPalette";
 import SearchSuggestions from "@components/ask-novera/SearchSuggestions";
+import { isRaillessLocation } from "@layouts/fullPageRoutes";
 import { suggestionDomId, suggestionsFor, type Suggestion } from "@components/ask-novera/suggestionRows";
 import { useSearchResults } from "@components/ask-novera/useSearchResults";
 import ThemeSelect from "./ThemeSelect";
@@ -208,6 +209,9 @@ export default function TopBar({
         onToggle={onToggleSidebar}
         expandIcon={<MenuIcon size={20} />}
         collapseIcon={<MenuIcon size={20} />}
+        // A page with no side rail (the search results) has nothing to toggle.
+        // Hidden rather than removed, so the logo doesn't shift.
+        sx={isRaillessLocation(location) ? { visibility: "hidden" } : undefined}
       />
 
       <Header.Brand sx={{ flexShrink: 0, mr: BRAND_CLEAR_SPACE }}>

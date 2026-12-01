@@ -70,6 +70,11 @@ window resizes.
 Opened by "Show all results" or by Enter with no row highlighted. The search bar keeps the text while
 the page is open.
 
+- **Its own page, not an app's.** The page searches every app, so it shows no app's side rail (and
+  the top bar hides its sidebar button there). No app owns `/search`; a rail would show the app the
+  user was in last, e.g. Legal's NDA and Due Diligence beside results for Finance and Sales. The top
+  bar, the search field and the footer stay.
+
 - **Left: "Search Results".** Top Results; Apps, with the number of apps found; each of those apps with
   the number of its matching features (all of them when only the app's name matched); More results,
   for entries outside any app.
