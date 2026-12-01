@@ -50,6 +50,16 @@ describe("leaveTypeLabel", () => {
     }
   });
 
+  it("names the UK types, keeping casual as Casual/Annual", () => {
+    expect(leaveTypeLabel("UK", "casual")).toBe("Casual/Annual");
+    expect(leaveTypeLabel("UK", "adoption")).toBe("Adoption");
+    expect(leaveTypeLabel("UK", "shared_parental")).toBe("Shared Parental");
+    expect(leaveTypeLabel("UK", "parental_bereavement")).toBe("Parental Bereavement");
+    expect(leaveTypeLabel("UK", "maternity")).toBe("Maternity");
+    expect(leaveTypeLabel("UK", "paternity")).toBe("Paternity");
+    expect(leaveTypeLabel("UK", "lieu")).toBe("Lieu");
+  });
+
   it("falls back to Sri Lanka for an unknown or missing location", () => {
     expect(leaveTypeLabel("Atlantis", "casual")).toBe("Casual/Annual");
     expect(leaveTypeLabel(null, "casual")).toBe("Casual/Annual");
@@ -68,6 +78,12 @@ describe("GENERIC_LABEL", () => {
     for (const [type, label] of Object.entries(GENERIC_LABEL)) {
       expect(label, type).toBeTruthy();
     }
+  });
+
+  it("labels the UK-only types for report rows and history cards", () => {
+    expect(GENERIC_LABEL.adoption).toBe("Adoption");
+    expect(GENERIC_LABEL.shared_parental).toBe("Shared Parental");
+    expect(GENERIC_LABEL.parental_bereavement).toBe("Parental Bereavement");
   });
 
   it("labels annual leave Casual/Annual, the same as casual leave", () => {

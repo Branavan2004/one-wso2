@@ -241,6 +241,9 @@ const LEAVE_LABEL = {
   SPAIN_CASUAL: "Casual Leave",
   INDIA_ANNUAL: "Annual / Earned",
   INDIA_CASUAL: "Casual",
+  ADOPTION: "Adoption",
+  SHARED_PARENTAL: "Shared Parental",
+  PARENTAL_BEREAVEMENT: "Parental Bereavement",
 } as const;
 
 /** Shown in every location — `LeaveSelection.tsx:51-55`. */
@@ -268,6 +271,13 @@ const LOCATION_LABELS: Record<string, Partial<Record<LeaveType, string>>> = {
     annual: LEAVE_LABEL.SPAIN_ANNUAL,
     casual: LEAVE_LABEL.SPAIN_CASUAL,
     sick: LEAVE_LABEL.SICK,
+  },
+  // Keyed by the HRIS location value — keep in step with LOCATION_LEAVE_TYPES.
+  UK: {
+    casual: LEAVE_LABEL.CASUAL,
+    adoption: LEAVE_LABEL.ADOPTION,
+    shared_parental: LEAVE_LABEL.SHARED_PARENTAL,
+    parental_bereavement: LEAVE_LABEL.PARENTAL_BEREAVEMENT,
   },
 };
 
@@ -301,6 +311,9 @@ export const GENERIC_LABEL: Record<LeaveType, string> = {
   rtt: LEAVE_LABEL.RTT,
   compassionate: "Compassionate",
   other_authorized: "Other Authorized",
+  adoption: LEAVE_LABEL.ADOPTION,
+  shared_parental: LEAVE_LABEL.SHARED_PARENTAL,
+  parental_bereavement: LEAVE_LABEL.PARENTAL_BEREAVEMENT,
 };
 
 // ---------------------------------------------------------------------------

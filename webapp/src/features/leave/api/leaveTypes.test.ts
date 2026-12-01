@@ -15,7 +15,11 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { quotaTrackedTypesForLocation } from "./leaveTypes";
+import {
+  GENERAL_LEAVE_TYPES,
+  leaveTypesForLocation,
+  quotaTrackedTypesForLocation,
+} from "./leaveTypes";
 
 describe("quotaTrackedTypesForLocation", () => {
   // Compassionate and Other Authorized are offered in France but have no
@@ -26,5 +30,47 @@ describe("quotaTrackedTypesForLocation", () => {
 
   it("leaves Spain unchanged", () => {
     expect(quotaTrackedTypesForLocation("Spain")).toEqual(["annual", "casual", "sick"]);
+  });
+});
+
+const UK_ONLY = ["adoption", "shared_parental", "parental_bereavement"] as const;
+
+describe("leaveTypesForLocation", () => {
+  // Casual plus the three UK-only types, then the common Maternity/Paternity/Lieu.
+  it("offers UK employees all seven of their types", () => {
+    expect(leaveTypesForLocation("UK")).toEqual([
+      "casual",
+      "adoption",
+      "shared_parental",
+      "parental_bereavement",
+      "maternity",
+      "paternity",
+      "lieu",
+    ]);
+  });
+
+  it("leaves Sri Lanka unchanged", () => {
+    expect(leaveTypesForLocation("Sri Lanka")).toEqual(["casual", "maternity", "paternity", "lieu"]);
+  });
+
+  it("offers the UK-only types nowhere else", () => {
+    for (const location of ["Sri Lanka", "India", "France", "Spain", "Atlantis", null, undefined]) {
+      for (const type of UK_ONLY) {
+        expect(leaveTypesForLocation(location), `${location}: ${type}`).not.toContain(type);
+      }
+    }
+  });
+
+  it("does not show a balance panel for the UK", () => {
+    expect(quotaTrackedTypesForLocation("UK")).toEqual([]);
+  });
+});
+
+describe("GENERAL_LEAVE_TYPES", () => {
+  // Leave History only lists these, so a UK leave would vanish from it otherwise.
+  it("includes the UK-only types", () => {
+    for (const type of UK_ONLY) {
+      expect(GENERAL_LEAVE_TYPES).toContain(type);
+    }
   });
 });

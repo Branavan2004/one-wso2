@@ -20,12 +20,15 @@ import {
   CloudSunIcon,
   CompassIcon,
   FileCheckIcon,
+  Flower2Icon,
   HeartIcon,
   HeartHandshakeIcon,
+  HouseIcon,
   RepeatIcon,
   ThermometerIcon,
   TimerIcon,
   UmbrellaIcon,
+  UsersIcon,
   type LucideIcon,
 } from "@wso2/oxygen-ui-icons-react";
 
@@ -46,7 +49,10 @@ export type LeaveType =
   | "conges_payes"
   | "rtt"
   | "compassionate"
-  | "other_authorized";
+  | "other_authorized"
+  | "adoption"
+  | "shared_parental"
+  | "parental_bereavement";
 
 export type LeavePeriodType = "multiple" | "one" | "half";
 
@@ -252,6 +258,9 @@ export const GENERAL_LEAVE_TYPES: LeaveType[] = [
   "rtt",
   "compassionate",
   "other_authorized",
+  "adoption",
+  "shared_parental",
+  "parental_bereavement",
 ];
 
 export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
@@ -266,6 +275,9 @@ export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
   rtt: "RTT",
   compassionate: "Compassionate",
   other_authorized: "Other Authorized",
+  adoption: "Adoption",
+  shared_parental: "Shared Parental",
+  parental_bereavement: "Parental Bereavement",
 };
 
 // Leave that does not count toward a leave total. Time off in lieu is earned
@@ -308,6 +320,9 @@ export const LEAVE_TYPE_ICON: Record<LeaveType, LucideIcon> = {
   rtt: TimerIcon,
   compassionate: HeartIcon,
   other_authorized: FileCheckIcon,
+  adoption: HouseIcon,
+  shared_parental: UsersIcon,
+  parental_bereavement: Flower2Icon,
 };
 
 /** Icon for a leave type that isn't in the known set. */
@@ -332,6 +347,9 @@ export const LEAVE_TYPE_COLOR: Record<LeaveType, string> = {
   rtt: "#795548",
   compassionate: "#e91e63",
   other_authorized: "#ff5722",
+  adoption: "#8bc34a",
+  shared_parental: "#673ab7",
+  parental_bereavement: "#9e9e9e",
 };
 
 /** LeadReportTable.tsx:76 — the tint for a type the registry does not know. */
@@ -372,6 +390,15 @@ const LOCATION_LEAVE_TYPES: Record<string, { type: LeaveType; info?: string }[]>
     { type: "other_authorized" },
   ],
   Spain: [{ type: "annual" }, { type: "casual" }, { type: "sick" }],
+  // Must match the HRIS location value exactly, or UK employees fall back to
+  // the Sri Lanka list. The leave backend checks the same value
+  // (policy.bal UK) before accepting the three UK-only types.
+  UK: [
+    { type: "casual" },
+    { type: "adoption" },
+    { type: "shared_parental" },
+    { type: "parental_bereavement" },
+  ],
 };
 
 // Shown regardless of location — not quota-tracked, so there's nothing
