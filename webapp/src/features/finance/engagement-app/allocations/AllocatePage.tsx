@@ -48,6 +48,9 @@ import { FilterBar, FilterDate, FilterSelect } from "../components/FilterFields"
 import { HttpError } from "@api/http";
 import Timeline, { type TimelineRow } from "./Timeline";
 
+/** How far back an engagement may be and still take allocations (legacy ALLOWED_PAST_DAYS_ALLOC, backend allocPastDaysAlloc). */
+const PAST_DAYS_ALLOC = 365 * 5;
+
 type Mode = "email" | "team";
 
 /** The legacy Allocate page (/allocations/:id): the engagement's facts; Search by Email and Search by Team; the timeline over the engagement's dates ± 28 days; and the allocation records. */
@@ -121,7 +124,9 @@ function Allocate({ e }: { e: Engagement }): JSX.Element {
   const itemsOf = (email: string) => byEmail.get(email.toLowerCase())?.items ?? [];
 
   const allocate = (who: EmployeeOption) => {
-    if (e.end < today) return setNotice("You cannot allocate for past engagements");
+    // Legacy (and the backend): blocked only when the whole engagement is over 5 years in the past (ALLOWED_PAST_DAYS_ALLOC).
+    const pastLimit = addDays(today, -PAST_DAYS_ALLOC);
+    if (e.start < pastLimit && e.end < pastLimit) return setNotice("You cannot allocate for past engagements");
     // The legacy pre-check: a non-hourly allocation already covering the whole engagement.
     const covering = itemsOf(who.email).some((a) => a.kind === "engagement" && !a.hourly && a.start <= e.start && a.end >= e.end);
     if (covering) {
