@@ -112,12 +112,13 @@ export function BulkEnrichProgress({
       Couldn't read the bulk run's {run ? "latest " : ""}progress. {isacErrorMessage(error)}
     </Alert>
   ) : null;
-  if (!run) return pollError;
-
-  const status = run.status;
-  const done = run.done ?? 0;
-  const total = run.total ?? 0;
-  const c = run.counts ?? {};
+  // A failed first read shows the error alone. Before the first read answers at
+  // all, the run has just been started, so it reads as running.
+  if (!run && error) return pollError;
+  const status = run?.status ?? "running";
+  const done = run?.done ?? 0;
+  const total = run?.total ?? 0;
+  const c = run?.counts ?? {};
   return (
     <Box sx={{ mb: 2, p: 1.5, border: 1, borderColor: "divider", borderRadius: 1.5 }} role="status">
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.75 }}>
@@ -125,7 +126,7 @@ export function BulkEnrichProgress({
           {headline(status, c.applied ?? 0, total)}
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
-          {done}/{total}
+          {total ? `${done}/${total}` : ""}
         </Typography>
         <Box sx={{ flex: 1 }} />
         {status !== "running" && !error && (

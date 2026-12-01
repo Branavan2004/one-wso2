@@ -47,6 +47,13 @@ describe("BulkEnrichProgress", () => {
     expect(onDismiss).toHaveBeenCalled();
   });
 
+  it("shows Enriching… while the first read is still on its way", () => {
+    renderProgress({ run: undefined, error: null });
+    expect(screen.getByText("Enriching…")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).not.toBeInTheDocument();
+  });
+
   it("shows the error alone when no progress was ever read", () => {
     renderProgress({ run: undefined, error: GONE });
     expect(screen.getByText(/Couldn't read the bulk run's progress\. Run not found/)).toBeInTheDocument();
