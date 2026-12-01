@@ -29,7 +29,7 @@ export default function GroupMemberships() {
   if (!ready) {
     return (
       <Card variant="outlined" sx={{ p: 2, display: "flex", justifyContent: "center" }}>
-        <CircularProgress size={20} />
+        <CircularProgress size={20} aria-label="Loading your groups" />
       </Card>
     );
   }
@@ -46,10 +46,12 @@ export default function GroupMemberships() {
     );
   }
 
+  const listedGroups = [...new Set(groups)].sort((a, b) => a.localeCompare(b));
+
   return (
     <Card variant="outlined" sx={{ p: 2, maxHeight: GROUP_LIST_MAX_HEIGHT, overflowY: "auto" }}>
       <Stack component="ul" direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, m: 0, p: 0, listStyle: "none" }}>
-        {[...groups].sort((a, b) => a.localeCompare(b)).map((group) => (
+        {listedGroups.map((group) => (
           <li key={group}>
             <Chip label={group} size="small" variant="outlined" />
           </li>

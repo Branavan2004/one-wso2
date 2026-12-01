@@ -38,14 +38,14 @@ describe("GroupMemberships", () => {
   it("shows a placeholder while the token is still being decoded", () => {
     useAsgardeoGroups.mockReturnValue({ ready: false, groups: [], retry: vi.fn() });
     renderCard();
-    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Loading your groups" })).toBeInTheDocument();
     expect(screen.queryByText(/not in any groups/i)).not.toBeInTheDocument();
   });
 
-  it("lists every group, sorted alphabetically", () => {
+  it("lists every group once, sorted alphabetically", () => {
     useAsgardeoGroups.mockReturnValue({
       ready: true,
-      groups: ["Finance", "Admin", "Employee"],
+      groups: ["Finance", "Admin", "Employee", "Finance"],
       retry: vi.fn(),
     });
     renderCard();
