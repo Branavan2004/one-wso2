@@ -69,6 +69,10 @@ const { default: ResignationsReportPage } = await import("./ResignationsReportPa
 const { default: EmployeeDetailPage } = await import("./EmployeeDetailPage");
 const { default: OrgStructurePage } = await import("./OrgStructurePage");
 const { default: AllEmployeesPage } = await import("./AllEmployeesPage");
+const { default: CareerFunctionsPage } = await import("./CareerFunctionsPage");
+const { default: LeadershipAttributesPage } = await import("./LeadershipAttributesPage");
+const { default: SingleOnboardingPage } = await import("./SingleOnboardingPage");
+const { default: BulkOnboardingPage } = await import("./BulkOnboardingPage");
 
 // people-app's /user-info privilege numbers.
 const EMPLOYEE = 987;
@@ -162,6 +166,22 @@ describe("Master Data → Org Structure", () => {
   it.each(["Employee View", "Resignation", "lead"] as RoleName[])("stays closed to %s, as in people-app", (role) => {
     as(role);
     render(<OrgStructurePage />, { wrapper: MemoryRouter });
+    expect(screen.getByText(/limited to the People Ops admin team/)).toBeInTheDocument();
+  });
+});
+
+// The other admin-only pages: they rely on the shell's default access, so
+// this is what fails if one is ever widened. Each page's own tests open it
+// as an admin.
+describe.each([
+  ["Master Data → Career Functions", CareerFunctionsPage],
+  ["Master Data → Leadership Attributes", LeadershipAttributesPage],
+  ["Onboarding → Single", SingleOnboardingPage],
+  ["Onboarding → Bulk", BulkOnboardingPage],
+])("%s", (_name, Page) => {
+  it.each(["Employee View", "Resignation", "lead"] as RoleName[])("stays closed to %s, as in people-app", (role) => {
+    as(role);
+    render(<Page />, { wrapper: MemoryRouter });
     expect(screen.getByText(/limited to the People Ops admin team/)).toBeInTheDocument();
   });
 });
