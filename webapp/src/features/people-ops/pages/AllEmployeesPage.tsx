@@ -47,6 +47,7 @@ import {
   type SortableField,
 } from "@features/my/my-team/util/teamSearch";
 import PeopleOpsShell from "../components/PeopleOpsShell";
+import { lastRealPage } from "../components/paging";
 import { useEmployeeSearch } from "../api/useEmployeeReport";
 import type { Filters } from "../api/peopleOpsTypes";
 import ReportFilterDialog from "../reports/ReportFilterDialog";
@@ -122,6 +123,16 @@ function Directory() {
 
   const payload = useMemo(() => directorySearchPayload(state), [state]);
   const list = useEmployeeSearch(payload);
+
+  // A page past the end — an old link, or a list that shrank while a record
+  // was open — moves to the last page with rows, as Org Structure's tables do,
+  // and shows as loading meanwhile rather than as an empty list.
+  const listTotal = list.data?.totalCount;
+  const realPage = listTotal === undefined ? state.page : lastRealPage(state.page, listTotal, state.pageSize);
+  const pastTheEnd = realPage !== state.page;
+  useEffect(() => {
+    if (pastTheEnd) setParams(writeDirectoryParams({ ...state, page: realPage }), { replace: true });
+  }, [pastTheEnd, realPage, state, setParams]);
 
   const filterCount = activeDirectoryFilterCount(state.filters);
   const searching = state.search.trim().length > 0;
@@ -208,12 +219,12 @@ function Directory() {
         </ErrorNotice>
       ) : (
         <EmployeeDirectoryTable
-          rows={list.data?.employees ?? []}
+          rows={pastTheEnd ? [] : (list.data?.employees ?? [])}
           total={list.data?.totalCount ?? 0}
-          page={state.page}
+          page={realPage}
           pageSize={state.pageSize}
           sort={state.sort}
-          isLoading={list.isLoading}
+          isLoading={list.isLoading || pastTheEnd}
           emptyState={emptyState}
           onSort={onSort}
           onPageChange={(page) => update({ page }, true)}

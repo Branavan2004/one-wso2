@@ -36,7 +36,9 @@ vi.mock("../api/useEmployeeReport", () => ({
     backend.payloads.push(payload);
     // The one-row "Total" request answers with the whole count.
     const total = payload.pagination.limit === 1 ? 940 : backend.total;
-    return { data: { employees: backend.rows, totalCount: total }, isLoading: false, isError: false, refetch: vi.fn() };
+    // As the backend does, a page past the end has no rows, but still the count.
+    const employees = (payload.pagination.offset ?? 0) >= total ? [] : backend.rows;
+    return { data: { employees, totalCount: total }, isLoading: false, isError: false, refetch: vi.fn() };
   },
 }));
 vi.mock("@features/my/api/useOrgReference", () => ({
@@ -180,6 +182,7 @@ describe("All Employees", () => {
   });
 
   it("reads its page and sort from the address, and its search from this tab", () => {
+    backend.total = 40;
     rememberSearch("perera");
     show("/people-ops/employees?page=2&sort=startDate&dir=desc");
     expect(lastPayload()).toMatchObject({
@@ -219,6 +222,7 @@ describe("All Employees", () => {
 
   // An old link from before the search left the address.
   it("ignores a search left in an old link, and takes it out of the address", () => {
+    backend.total = 40;
     show("/people-ops/employees?q=199012345678&page=2");
     expect(screen.getByLabelText("Search employees")).toHaveValue("");
     expect(backend.payloads.some((p) => "searchString" in p)).toBe(false);
@@ -265,7 +269,9 @@ describe("All Employees", () => {
   });
 
   it("goes back to the first page when the sort changes", () => {
+    backend.total = 40;
     show("/people-ops/employees?page=3");
+    expect(lastPayload().pagination.offset).toBe(20);
     fireEvent.click(screen.getByRole("button", { name: "Start date" }));
     expect(lastPayload().pagination.offset).toBe(0);
   });
@@ -285,6 +291,25 @@ describe("All Employees", () => {
     expect(lastPayload().filters.businessUnitId).toBe(3);
     fireEvent.click(within(chip.closest(".MuiChip-root") as HTMLElement).getByTestId("CancelIcon"));
     expect(lastPayload().filters.businessUnitId).toBeUndefined();
+  });
+
+  // An old or shared link, or a list that shrank while a record was open.
+  it("moves a page past the end to the last page with rows", () => {
+    backend.total = 25;
+    show("/people-ops/employees?page=8");
+    expect(where()).toBe("?page=3");
+    expect(lastPayload().pagination.offset).toBe(20);
+    expect(screen.getByRole("link", { name: "Asha Perera" })).toBeInTheDocument();
+    expect(screen.queryByText("No employees found.")).not.toBeInTheDocument();
+  });
+
+  it("goes back to the first page when a filter finds nobody", () => {
+    backend.rows = [];
+    backend.total = 0;
+    show("/people-ops/employees?bu=3&page=3");
+    expect(where()).not.toContain("page=");
+    expect(lastPayload().pagination.offset).toBe(0);
+    expect(screen.getByText("No one matches these filters.")).toBeInTheDocument();
   });
 
   it("offers to clear a search that found nobody", () => {
