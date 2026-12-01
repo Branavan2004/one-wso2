@@ -42,7 +42,14 @@ vi.mock("@features/my/api/useOrgReference", () => ({
               { id: 10, label: "Platform" },
               { id: 20, label: "Channel Sales" },
             ],
-      subTeams: [],
+      // A sub team can sit under several teams; with no team chosen, every one.
+      subTeams:
+        selection.teamId === 10
+          ? [{ id: 31, label: "Support" }]
+          : [
+              { id: 30, label: "Sales" },
+              { id: 31, label: "Support" },
+            ],
       units: [],
       careerFunctions: [],
       designations: [{ id: 1, label: "Software Engineer" }],
@@ -129,10 +136,24 @@ describe("ReportFilterDialog", () => {
   });
 });
 
-// Decision 2026-11-23: narrow each list by the one above it, as My Team does.
-// In the People App the lists were unrelated, so a mismatched pair silently
-// matched nobody.
+// Decision 2026-11-23: narrow each list by the level directly above it, once
+// that's chosen, as My Team does. In the People App the lists never narrowed.
 describe("ReportFilterDialog org filters", () => {
+  // A sub team can sit under several teams and business units, so "a business
+  // unit's Sales sub team, in any team" is a filter People Ops uses.
+  it("takes a business unit and a sub team with no team between them", async () => {
+    const onApply = vi.fn();
+    show({ onApply });
+    const user = userEvent.setup();
+    await choose(user, "Business unit", "Engineering");
+    await choose(user, "Sub team", "Sales");
+    expect(lists.selections.at(-1)).toMatchObject({ businessUnitId: 1, teamId: null, subTeamId: 30 });
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    const applied = onApply.mock.calls[0][0] as Record<string, unknown>;
+    expect(applied).toMatchObject({ businessUnitId: 1, subTeamId: 30 });
+    expect(applied.teamId).toBeUndefined();
+  });
+
   it("narrows the teams to the business unit chosen", async () => {
     show();
     const user = userEvent.setup();
