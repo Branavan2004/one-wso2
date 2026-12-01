@@ -56,7 +56,7 @@ const KEY = {
 };
 
 // How often a running bulk enrichment is re-read. ISAC's own page used 1.5 s.
-const BULK_POLL_MS = 1500;
+export const BULK_POLL_MS = 1500;
 
 function useBase() {
   const { isSignedIn } = useAsgardeo();
@@ -180,6 +180,21 @@ export function useStartIsacBulkEnrich() {
   });
 }
 
+// When to read a bulk run's progress again, given the last read. Keep polling
+// while the run is running, or after a transient failure (5xx, network) so it can
+// recover. Stop once the run has finished, and on a 4xx (an unknown or expired
+// run), which no amount of re-asking will change.
+export function bulkRunPollInterval(state: {
+  data?: IsacBulkRun;
+  error: unknown;
+}): number | false {
+  if (state.data && state.data.status !== "running") return false;
+  if (state.error instanceof HttpError && state.error.status >= 400 && state.error.status < 500) {
+    return false;
+  }
+  return BULK_POLL_MS;
+}
+
 // Polls one bulk run until it leaves "running", then refreshes the leads it
 // touched. `runId` null means no run to watch.
 export function useIsacBulkRun(runId: string | null) {
@@ -193,15 +208,7 @@ export function useIsacBulkRun(runId: string | null) {
       if (run.status !== "running") invalidateLeads();
       return run;
     },
-    // Keep polling while the run is running, or after a transient failure (5xx,
-    // network) so it can recover. Stop once the run has finished, and on a 4xx
-    // (an unknown or expired run), which no amount of re-asking will change.
-    refetchInterval: (query) => {
-      const { data, error } = query.state;
-      if (data && data.status !== "running") return false;
-      if (error instanceof HttpError && error.status >= 400 && error.status < 500) return false;
-      return BULK_POLL_MS;
-    },
+    refetchInterval: (query) => bulkRunPollInterval(query.state),
     retry: httpRetry,
   });
 }
