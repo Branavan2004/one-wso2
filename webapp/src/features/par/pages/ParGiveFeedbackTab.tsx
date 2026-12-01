@@ -81,8 +81,8 @@ const SHOW_DESCRIPTION: Partial<Record<Show, string>> = {
 // Provide Feedback: one list of everyone who asked for your feedback and the
 // feedback you've given, waiting ones first. Who it's about decides the form:
 // Leadership 360° for a member of the leadership team, PAR feedback for anyone
-// else. The search above the list starts feedback nobody asked for, the person
-// first.
+// else. Under Voluntary, a search above the list starts feedback nobody asked
+// for, the person first.
 export default function ParGiveFeedbackTab() {
   const profile = useMeProfile();
   const workEmail = profile.data?.userInfo.workEmail;
@@ -92,12 +92,12 @@ export default function ParGiveFeedbackTab() {
   const requests = useReviewRequests(cycle?.parCycleId, workEmail);
   const reviewers = useReviewers(parts.hasLead ? parts.cycle?.parCycleId : undefined, workEmail);
   const parLeadEmail = useParEmployeeInfo(workEmail, Boolean(parts.cycle) && parts.hasLead).data?.leadEmail;
-  const survey = useCurrentLeadership360Survey(parts.leadership);
-  const surveys = useLeadership360Surveys(parts.leadership);
-  const openSurvey = parts.leadership ? (survey.data ?? undefined) : undefined;
+  const survey = useCurrentLeadership360Survey();
+  const surveys = useLeadership360Surveys();
+  const openSurvey = survey.data ?? undefined;
   const surveyId = openSurvey?.survey.surveyId;
   const mine = useMyLeadership360Feedback(surveyId);
-  const leaders = useLeadership360Leaders(parts.leadership);
+  const leaders = useLeadership360Leaders();
   const decline = useSubmitReview(cycle?.parCycleId);
   const discard = useDiscardReviewForm(cycle?.parCycleId);
   const discardLeadership = useDiscardLeadership360Draft(surveyId, workEmail);
@@ -175,26 +175,23 @@ export default function ParGiveFeedbackTab() {
         ? { kind: "LEADERSHIP", leader: leaderOf(item) }
         : { kind: "PAR", email: item.email, name: item.name ?? item.email },
     );
-  const loading = requests.isLoading || (parts.leadership && (leaders.isLoading || mine.isLoading));
+  const loading = requests.isLoading || survey.isLoading || leaders.isLoading || mine.isLoading;
   // Without the leadership team, a request for Leadership 360° feedback would open the PAR form.
-  const leadersFailed = parts.leadership && leaders.isError && !leaders.data;
+  const leadersFailed = leaders.isError && !leaders.data;
+  // Without the open survey, a Leadership 360° request would read as closed, and without your own feedback a saved
+  // draft would read as not started. No survey open (the backend's 404) is an answer, not a failure.
+  const surveyFailed = survey.isError && survey.data === undefined;
+  const mineFailed = mine.isError && !mine.data;
 
   return (
     <Stack spacing={2} sx={{ pt: 0.5 }}>
-      <Typography variant="body2" color="text.secondary">
-        Share your feedback to help your colleagues recognise their strengths and find opportunities to grow.
-      </Typography>
-      <Par360GiveFeedbackPicker
-        workEmail={workEmail}
-        cycle={cycle}
-        workedWith={workedWith}
-        held={held}
-        survey={openSurvey}
-        leaders={leaders.data ?? []}
-        items={items}
-        disabled={Boolean(loading || leadersFailed)}
-        onStart={setGiving}
-      />
+      {/* Between cycles there's no filter, and Voluntary's description stands in for the tab's: voluntary
+          feedback is all the tab offers then. */}
+      {!held && (
+        <Typography variant="body2" color="text.secondary">
+          Share your feedback to help your colleagues recognise their strengths and find opportunities to grow.
+        </Typography>
+      )}
       {!held && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
           <ToggleButtonGroup
@@ -214,11 +211,24 @@ export default function ParGiveFeedbackTab() {
           </ToggleButtonGroup>
         </Box>
       )}
-      {/* Between cycles there's no filter, but everything is voluntary: Voluntary's description stays. */}
       {SHOW_DESCRIPTION[show] && (
         <Typography variant="body2" color="text.secondary">
           {SHOW_DESCRIPTION[show]}
         </Typography>
+      )}
+      {/* The search starts feedback nobody asked for, so only Voluntary has it (between cycles, all of it is). */}
+      {show === "voluntary" && (
+        <Par360GiveFeedbackPicker
+          workEmail={workEmail}
+          cycle={cycle}
+          workedWith={workedWith}
+          held={held}
+          survey={openSurvey}
+          leaders={leaders.data ?? []}
+          items={items}
+          disabled={Boolean(loading || leadersFailed || surveyFailed || mineFailed)}
+          onStart={setGiving}
+        />
       )}
 
       {loading ? (
@@ -230,6 +240,14 @@ export default function ParGiveFeedbackTab() {
       ) : leadersFailed ? (
         <ErrorNotice error={leaders.error} onRetry={() => leaders.refetch()} retrying={leaders.isFetching}>
           Couldn't load the leadership team.
+        </ErrorNotice>
+      ) : surveyFailed ? (
+        <ErrorNotice error={survey.error} onRetry={() => survey.refetch()} retrying={survey.isFetching}>
+          Couldn't load the Leadership 360° survey.
+        </ErrorNotice>
+      ) : mineFailed ? (
+        <ErrorNotice error={mine.error} onRetry={() => mine.refetch()} retrying={mine.isFetching}>
+          Couldn't load your Leadership 360° feedback.
         </ErrorNotice>
       ) : (
         <Card variant="outlined" sx={{ p: 2 }}>

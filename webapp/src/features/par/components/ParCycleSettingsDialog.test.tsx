@@ -78,13 +78,7 @@ const cycle = {
   parCycleStatus: "OPEN",
 } as ParCycle;
 
-const originalConfig = window.config;
-const setPar2 = (on: boolean) => {
-  window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { par2: on } } as Window["config"];
-};
-
 afterEach(() => {
-  window.config = originalConfig;
   forms = resolved;
   mutate.mockReset();
 });
@@ -106,6 +100,8 @@ describe("ParCycleSettingsDialog", () => {
     expect(moveF2FDeadlineAndSave().parCycleConfigurations).toEqual({
       employeeParQuestion: "What went well?",
       threeSixtyReviewQuestion: "What could be better?",
+      evidenceExemptDepartments: [],
+      departmentEmployeeDeadlines: [],
     });
   });
 
@@ -140,7 +136,8 @@ describe("ParCycleSettingsDialog", () => {
 
     const payload = moveF2FDeadlineAndSave();
     expect(payload.parF2FDeadline).toBe("2027-07-28");
-    expect(payload).not.toHaveProperty("parCycleConfigurations");
+    // The departments only, without the questions.
+    expect(payload.parCycleConfigurations).toEqual({ evidenceExemptDepartments: [], departmentEmployeeDeadlines: [] });
   });
 
   it("keeps Save off while it's not yet known whether the cycle uses the PAR 2.0 forms", () => {
@@ -150,8 +147,7 @@ describe("ParCycleSettingsDialog", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("changes the departments while the cycle runs, with par2 on", () => {
-    setPar2(true);
+  it("changes the departments while the cycle runs", () => {
     forms = { ...resolved, showsPar2: true };
     const ownDeadlineCycle = {
       ...cycle,
@@ -187,7 +183,6 @@ describe("ParCycleSettingsDialog: a PAR 2.0 cycle's date order", () => {
 
   it("doesn't hold up a save that changes no date", () => {
     forms = { ...resolved, showsPar2: true };
-    setPar2(true);
     render(<ParCycleSettingsDialog open onClose={vi.fn()} cycle={oldCycle} />);
     expect(screen.queryByText(/Must be later than/)).not.toBeInTheDocument();
   });

@@ -18,6 +18,7 @@ import { useEffect, useState, type JSX } from "react";
 import { Box, Stack } from "@wso2/oxygen-ui";
 import type { CostGroup, CostLine } from "../../../api/dashboardTypes";
 import { useTravelCostTransactions } from "../../../api/useEngagementApi";
+import { isPreparing } from "../../../api/engagementHttp";
 import EaTable, { type Column } from "../../../components/EaTable";
 import { FilterSelect } from "../../../components/FilterFields";
 import { Empty, Failed } from "../../../components/ListCard";
@@ -140,9 +141,9 @@ export default function CostTransactions({ ctx }: { ctx: WidgetCtx }): JSX.Eleme
         ) : null}
         {d?.kind === "lines" ? <Box sx={{ ml: { sm: "auto" }, fontSize: 13, color: "text.secondary" }}>Total {usd2(d.totalUsd)} across {n0(d.total)} lines</Box> : null}
       </Stack>
-      {q.isError ? (
+      {q.isError && !isPreparing(q.error) ? (
         <Failed what="the transactions" error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} />
-      ) : q.isPending ? (
+      ) : q.isPending || q.isError ? (
         <DelayedSkeleton minHeight={260}>
           {view.group ? <TableSkeleton ariaLabel="Transactions by group" columns={groupColumns} /> : <TableSkeleton ariaLabel="Transactions" columns={LINE_COLUMNS} />}
         </DelayedSkeleton>

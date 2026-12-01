@@ -128,6 +128,8 @@ export interface WTravelCosts {
   truncated?: boolean;
   comparisonFailedSources?: string[] | null;
   comparisonTruncated?: boolean;
+  comparisonRatesPending?: boolean;
+  comparisonUnavailable?: string | null;
   facets?: { countries?: string[]; travelAgents?: { id: number; name: string }[]; customers?: string[]; costTypes?: string[] } | null;
 }
 

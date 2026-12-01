@@ -119,10 +119,6 @@ describe("ParRequiresLeadRoute", () => {
 });
 
 describe("ParOpensPar2PageRoute", () => {
-  const originalConfig = window.config;
-  const setPar2 = (on: boolean) => {
-    window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { par2: on } } as Window["config"];
-  };
   const showOld = () =>
     render(
       <MemoryRouter initialEntries={["/me/performance/provide-360"]}>
@@ -141,34 +137,15 @@ describe("ParOpensPar2PageRoute", () => {
       </MemoryRouter>,
     );
 
-  it("opens the PAR 2.0 page from a PAR 1.0 address in a PAR 2.0 cycle, with par2 on", () => {
-    setPar2(true);
-    try {
-      showOld();
-      expect(screen.getByTestId("where")).toHaveTextContent("/me/performance/give-feedback");
-      expect(screen.queryByText("Provide 360° Feedback (PAR 1.0)")).not.toBeInTheDocument();
-    } finally {
-      window.config = originalConfig;
-    }
+  it("opens the PAR 2.0 page from a PAR 1.0 address in a PAR 2.0 cycle", () => {
+    showOld();
+    expect(screen.getByTestId("where")).toHaveTextContent("/me/performance/give-feedback");
+    expect(screen.queryByText("Provide 360° Feedback (PAR 1.0)")).not.toBeInTheDocument();
   });
 
-  it("keeps the PAR 1.0 page in a PAR 1.0 cycle, or with par2 off", () => {
-    setPar2(true);
+  it("keeps the PAR 1.0 page in a PAR 1.0 cycle", () => {
     par2 = { ...par2, showsPar2: false };
-    try {
-      const inPar1Cycle = showOld();
-      expect(screen.getByText("Provide 360° Feedback (PAR 1.0)")).toBeInTheDocument();
-      inPar1Cycle.unmount();
-    } finally {
-      window.config = originalConfig;
-    }
-    setPar2(false);
-    par2 = { ...par2, showsPar2: true };
-    try {
-      showOld();
-      expect(screen.getByText("Provide 360° Feedback (PAR 1.0)")).toBeInTheDocument();
-    } finally {
-      window.config = originalConfig;
-    }
+    showOld();
+    expect(screen.getByText("Provide 360° Feedback (PAR 1.0)")).toBeInTheDocument();
   });
 });

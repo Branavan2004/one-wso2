@@ -118,7 +118,10 @@ export function formatFieldValue(value: FieldValue | RoleProposalValue | undefin
  * add the title heard, and two Contacts can share a name. Without a Contact to go by, the
  * name decides. Anything else is the same when it reads the same.
  */
-export function sameValue(proposed: FieldValue | RoleProposalValue | undefined, held: FieldValue): boolean {
+export function sameValue(
+  proposed: FieldValue | RoleProposalValue | undefined,
+  held: FieldValue | RoleProposalValue,
+): boolean {
   if (isRoleProposal(proposed)) {
     if (!isRoleHolder(held)) return false;
     return proposed.suggestedContactId !== null

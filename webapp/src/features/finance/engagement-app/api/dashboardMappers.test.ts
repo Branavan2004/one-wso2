@@ -68,7 +68,9 @@ describe("travelCosts", () => {
     expect(travelCosts({ ...costs, compare: null }).compare).toBeUndefined();
     const incomplete = travelCosts({ ...costs, comparisonFailedSources: ["card"], comparisonTruncated: true });
     expect(incomplete).toMatchObject({ comparisonFailedSources: ["card"], comparisonTruncated: true });
-    expect(t).toMatchObject({ comparisonFailedSources: [], comparisonTruncated: false });
+    expect(t).toMatchObject({ comparisonFailedSources: [], comparisonTruncated: false, comparisonRatesPending: false, comparisonUnavailable: undefined });
+    expect(travelCosts({ ...costs, compare: null, comparisonUnavailable: "ratesPending", comparisonRatesPending: true })).toMatchObject({ comparisonUnavailable: "ratesPending", comparisonRatesPending: true });
+    expect(travelCosts({ ...costs, comparisonUnavailable: "bogus" }).comparisonUnavailable).toBeUndefined();
   });
 
   it("fills what the backend leaves out with empty lists and false", () => {

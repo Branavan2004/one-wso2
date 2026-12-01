@@ -17,7 +17,6 @@
 import { useState } from "react";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, TextField, Typography } from "@wso2/oxygen-ui";
 import { describeError } from "@api/errors";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import ParDateField from "./ParDateField";
 import ParDepartmentSettingsFields from "./ParDepartmentSettingsFields";
@@ -47,7 +46,7 @@ function fieldsFromCycle(cycle: ParCycle) {
 // Same fields as ParCycleCreationDialog.tsx minus the name, the (always
 // disabled) PAR creation date and the ratings, prefilled from the current
 // cycle instead of useParGlobalConfig. Unlike the ratings, the departments can
-// change while the cycle runs (where `par2` is on).
+// change while the cycle runs.
 export default function ParCycleSettingsDialog({
   open,
   onClose,
@@ -69,7 +68,6 @@ export default function ParCycleSettingsDialog({
   const [form, setForm] = useState(fieldsFromCycle(cycle));
   const [employeeQuestion, setEmployeeQuestion] = useState(cycle.parCycleConfigurations?.employeeParQuestion ?? "");
   const [reviewQuestion, setReviewQuestion] = useState(cycle.parCycleConfigurations?.threeSixtyReviewQuestion ?? "");
-  const showsDepartments = isPreviewEnabled("par2");
   const savedNoEvidence = cycle.parCycleConfigurations?.evidenceExemptDepartments ?? [];
   const savedDeadlines = cycle.parCycleConfigurations?.departmentEmployeeDeadlines ?? [];
   const [noEvidence, setNoEvidence] = useState<string[]>(savedNoEvidence);
@@ -80,13 +78,11 @@ export default function ParCycleSettingsDialog({
 
   const evalStart = cycle.parEvaluationStartDate;
 
-  const deadlinesProblem = showsDepartments
-    ? departmentDeadlinesProblem(departmentDeadlines, {
-        evaluationStart: evalStart,
-        evaluationEnd: form.parEvaluationEndDate,
-        leadDeadline: form.parLeadDeadline,
-      })
-    : null;
+  const deadlinesProblem = departmentDeadlinesProblem(departmentDeadlines, {
+    evaluationStart: evalStart,
+    evaluationEnd: form.parEvaluationEndDate,
+    leadDeadline: form.parLeadDeadline,
+  });
 
   // A PAR 2.0 cycle's dates follow one order, checked once a date changes, as the backend does: a cycle saved
   // before the order can still change its other settings, and the first date edit puts them all in order.
@@ -148,21 +144,16 @@ export default function ParCycleSettingsDialog({
             ...(par2.showsPar2 ? { parSpecialRatingDeadline: form.parLeadDeadline } : {}),
             // Partial update — rating scales aren't edited by this dialog, so
             // only the two question fields and the departments go out.
-            ...(showsQuestions || showsDepartments
-              ? {
-                  parCycleConfigurations: {
-                    ...(showsQuestions
-                      ? {
-                          employeeParQuestion: employeeQuestion.trim(),
-                          threeSixtyReviewQuestion: reviewQuestion.trim(),
-                        }
-                      : {}),
-                    ...(showsDepartments
-                      ? { evidenceExemptDepartments: noEvidence, departmentEmployeeDeadlines: departmentDeadlines }
-                      : {}),
-                  },
-                }
-              : {}),
+            parCycleConfigurations: {
+              ...(showsQuestions
+                ? {
+                    employeeParQuestion: employeeQuestion.trim(),
+                    threeSixtyReviewQuestion: reviewQuestion.trim(),
+                  }
+                : {}),
+              evidenceExemptDepartments: noEvidence,
+              departmentEmployeeDeadlines: departmentDeadlines,
+            },
           },
           {
             onSuccess: () => {
@@ -350,26 +341,22 @@ export default function ParCycleSettingsDialog({
               />
             </Grid>
 
-            {showsDepartments && (
-              <>
-                <Grid size={12} sx={{ mt: 1 }}>
-                  <ParDepartmentSettingsFields
-                    evidenceRating={cycle.parCycleConfigurations?.evidenceEnabledRating ?? ""}
-                    noEvidence={noEvidence}
-                    onNoEvidenceChange={setNoEvidence}
-                    deadlines={departmentDeadlines}
-                    onDeadlinesChange={setDepartmentDeadlines}
-                    dates={{ min: evalStart, max: form.parEvaluationEndDate || undefined }}
-                  />
-                </Grid>
-                {deadlinesProblem && (
-                  <Grid size={12}>
-                    <Typography variant="caption" color="error">
-                      {deadlinesProblem}
-                    </Typography>
-                  </Grid>
-                )}
-              </>
+            <Grid size={12} sx={{ mt: 1 }}>
+              <ParDepartmentSettingsFields
+                evidenceRating={cycle.parCycleConfigurations?.evidenceEnabledRating ?? ""}
+                noEvidence={noEvidence}
+                onNoEvidenceChange={setNoEvidence}
+                deadlines={departmentDeadlines}
+                onDeadlinesChange={setDepartmentDeadlines}
+                dates={{ min: evalStart, max: form.parEvaluationEndDate || undefined }}
+              />
+            </Grid>
+            {deadlinesProblem && (
+              <Grid size={12}>
+                <Typography variant="caption" color="error">
+                  {deadlinesProblem}
+                </Typography>
+              </Grid>
             )}
 
             {par2.error && (

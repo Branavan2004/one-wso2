@@ -49,13 +49,14 @@ export interface Review360Response {
   answers: FormAnswers;
 }
 
-// GET .../review-responses — for the employee's lead, report chain and PAR admins.
+// GET .../review-responses — for the employee's lead, additional lead, report chain and PAR admins.
+// No team average (teamIndex, teamMembersWithResponses) for an additional lead.
 export interface Review360Responses {
   template: FormTemplate;
   responseCount: number;
   index?: number;
   teamIndex?: number;
-  teamMembersWithResponses: number;
+  teamMembersWithResponses?: number;
   questionAverages: QuestionAverage[];
   responses: Review360Response[];
 }

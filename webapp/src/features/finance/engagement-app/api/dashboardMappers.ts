@@ -141,6 +141,9 @@ export function travelCosts(w: DW.WTravelCosts): D.TravelCosts {
     truncated: Boolean(w.truncated),
     comparisonFailedSources: (w.comparisonFailedSources ?? []).map(costSource),
     comparisonTruncated: Boolean(w.comparisonTruncated),
+    comparisonRatesPending: Boolean(w.comparisonRatesPending),
+    comparisonUnavailable:
+      w.comparisonUnavailable === "failedSources" || w.comparisonUnavailable === "truncated" || w.comparisonUnavailable === "ratesPending" ? w.comparisonUnavailable : undefined,
     facets: {
       countries: w.facets?.countries ?? [],
       travelAgents: w.facets?.travelAgents ?? [],

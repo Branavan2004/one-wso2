@@ -38,6 +38,14 @@ const viteConfig = defineConfig({
         rewrite: (path) => path.replace(/^\/legal-backend/, ""),
         changeOrigin: true,
       },
+      // Dev-only proxy for Novera (the agent orchestrator on localhost:8000).
+      // Not "/novera": that is the Novera page. In production, set
+      // ONE_WSO2_NOVERA_URL in config.js.
+      "/novera-api": {
+        target: "http://localhost:8000",
+        rewrite: (path) => path.replace(/^\/novera-api/, ""),
+        changeOrigin: true,
+      },
       // Dev-only proxy for a Swag Store backend on localhost:8080. The backend
       // reads the caller from x-jwt-assertion, which the API gateway sets in a
       // real deployment; here the browser's bearer token is copied into it.

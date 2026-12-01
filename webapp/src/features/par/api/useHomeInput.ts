@@ -14,7 +14,6 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { useParRating } from "./useParData";
 import { useReviewers } from "./usePar360";
 import { useReviewCount } from "./useReview360";
@@ -38,7 +37,7 @@ export function useHomeInput(
   const rating = useParRating(cycle.parCycleId, workEmail);
   const reviewers = useReviewers(cycle.parCycleId, workEmail);
   // A leader's 360° feedback is Leadership 360°: what counts is how many responded to the cycle's survey.
-  const leader = Boolean(rating.data?.parIsLeadershipEmployee) && isPreviewEnabled("leadership360");
+  const leader = Boolean(rating.data?.parIsLeadershipEmployee);
   const surveys = useLeadership360Surveys(leader);
   const leadershipResults = useLeadership360Results(
     leader ? cycleSurvey(surveys.data, cycle.parCycleId)?.surveyId : undefined,

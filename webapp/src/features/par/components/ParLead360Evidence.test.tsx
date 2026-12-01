@@ -75,6 +75,19 @@ describe("ParLead360Evidence", () => {
     expect(screen.queryByText(/shows after 3/)).not.toBeInTheDocument();
   });
 
+  it("beside the rating, compares the index with the team's", () => {
+    data = responses(3, true);
+    render(<ParLead360Guidance parCycleId={2} employeeEmail="gina@example.com" threeSixtyDeadline={OPEN} />);
+    expect(screen.getByText(/across 2 members/)).toBeInTheDocument();
+  });
+
+  it("without the team average, which an additional lead doesn't get, shows the index alone", () => {
+    data = { ...responses(3, true), teamIndex: undefined, teamMembersWithResponses: undefined };
+    render(<ParLead360Guidance parCycleId={2} employeeEmail="gina@example.com" threeSixtyDeadline={OPEN} />);
+    expect(screen.getByText(/from 3 responses/)).toBeInTheDocument();
+    expect(screen.queryByText(/across/)).not.toBeInTheDocument();
+  });
+
   it("beside the rating, says when the index will show", () => {
     data = responses(1, false);
     render(<ParLead360Guidance parCycleId={2} employeeEmail="gina@example.com" threeSixtyDeadline={OPEN} />);

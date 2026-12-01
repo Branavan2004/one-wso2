@@ -38,7 +38,6 @@ import {
 } from "@wso2/oxygen-ui";
 import { CalendarIcon, CopyIcon, EyeIcon, PencilIcon, SearchIcon } from "@wso2/oxygen-ui-icons-react";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { describeError } from "@api/errors";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import { useLeaveEmployees } from "@features/leave/api/useLeaveData";
@@ -156,7 +155,7 @@ export default function ParLeadTeamRoster({
   );
   // Members in the leadership team get Leadership 360° feedback, not PAR 360°: how many responded
   // to the cycle's survey shows instead.
-  const leadership = showsPar2 && isPreviewEnabled("leadership360");
+  const leadership = showsPar2;
   const surveys = useLeadership360Surveys(leadership);
   const leaderResults = useLeadership360Results(
     leadership ? cycleSurvey(surveys.data, cycle.parCycleId)?.surveyId : undefined,

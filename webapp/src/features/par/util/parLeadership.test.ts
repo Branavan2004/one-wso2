@@ -14,17 +14,9 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ParCycleConfigurations } from "../api/types";
 import { isEvidenceMissing, missedDeadlineRatingFor, ratingOptions, ratingRulesFor, type RatingRules } from "./parLeadership";
-
-const originalConfig = window.config;
-const setPar2 = (on: boolean) => {
-  window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { par2: on } } as Window["config"];
-};
-afterEach(() => {
-  window.config = originalConfig;
-});
 
 const RULES: RatingRules = {
   parRatings: ["Needs Improvements", "Successful", "Step Up"],
@@ -50,8 +42,7 @@ describe("ratingRulesFor", () => {
     leadershipMissedDeadlineRating: "Outstanding",
   };
 
-  it("takes the cycle's own lists and rules with par2 on, and adds none of its own", () => {
-    setPar2(true);
+  it("takes the cycle's own lists and rules, and adds none of its own", () => {
     expect(ratingRulesFor(sent)).toEqual({
       parRatings: sent.parRatings,
       employeeRatings: sent.employeeRatings,
@@ -65,27 +56,8 @@ describe("ratingRulesFor", () => {
     expect(ratingRulesFor(listOnly)).toMatchObject({ employeeRatings: [], top5p20pEnabledRating: undefined });
   });
 
-  it("fills a list-only cycle with the old rules with par2 off", () => {
-    setPar2(false);
-    const listOnly = { parRatings: ["Successful", "Needs Improvements", "Step Up"] } as ParCycleConfigurations;
-    expect(ratingRulesFor(listOnly)).toMatchObject({
-      employeeRatings: ["Successful", "Needs Improvements"],
-      leadershipAllowedRatings: ["Successful", "Step Up"],
-      top5p20pEnabledRating: "Successful",
-      missedDeadlineRating: "Needs Improvements",
-      leadershipMissedDeadlineRating: "Step Up",
-    });
-  });
-
-  it("takes the lists and rules a cycle carries with par2 off", () => {
-    setPar2(false);
-    expect(ratingRulesFor(sent)).toMatchObject({
-      employeeRatings: ["Great", "Needs Improvements"],
-      leadershipAllowedRatings: ["Great", "Outstanding"],
-      top5p20pEnabledRating: "Great",
-      leadershipMissedDeadlineRating: "Outstanding",
-    });
-    // "Outstanding" is only the leadership group's, whatever the old rules say.
+  it("offers someone outside the leadership group only the cycle's employee ratings", () => {
+    // "Outstanding" is only the leadership group's.
     expect(ratingOptions(ratingRulesFor(sent), { isLeadership: false, currentRating: "" })).toEqual([
       "Great",
       "Needs Improvements",
