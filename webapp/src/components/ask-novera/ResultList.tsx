@@ -15,31 +15,41 @@
 // under the License.
 
 import { Box, Chip, Typography } from "@wso2/oxygen-ui";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import type { DirectoryEntry } from "./directoryCatalog";
 
 /** One row list for the panel under the Best Match card: related results. */
 export default function ResultList<T extends DirectoryEntry>({
+  id,
   heading,
   label,
   items,
   onOpen,
   showCategory = true,
+  trailing,
 }: {
-  heading: string;
+  /** The list's id, e.g. for a button that expands it (aria-controls). */
+  id?: string;
+  /** The small heading over the list; none when the section already has a title. */
+  heading?: string;
   label: string;
   items: readonly T[];
   onOpen: (item: T) => void;
   /** Off for related apps: the heading already names their category. */
   showCategory?: boolean;
+  /** Shown at the right end of a row, e.g. the app a feature belongs to. */
+  trailing?: (item: T) => ReactNode;
 }): JSX.Element {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-      <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 600, letterSpacing: 0.5 }}>
-        {heading}
-      </Typography>
+      {heading ? (
+        <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 600, letterSpacing: 0.5 }}>
+          {heading}
+        </Typography>
+      ) : null}
       <Box
         component="ul"
+        id={id}
         aria-label={label}
         sx={{
           listStyle: "none",
@@ -80,7 +90,10 @@ export default function ResultList<T extends DirectoryEntry>({
               </Box>
               <Box sx={{ minWidth: 0, flex: 1 }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-                  <Typography sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.3, color: "text.primary" }}>
+                  <Typography
+                    data-testid="result-title"
+                    sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.3, color: "text.primary" }}
+                  >
                     {item.title}
                   </Typography>
                   {showCategory ? (
@@ -95,6 +108,11 @@ export default function ResultList<T extends DirectoryEntry>({
                   {item.hint}
                 </Typography>
               </Box>
+              {trailing ? (
+                <Box data-testid="result-trailing" sx={{ flexShrink: 0, ml: 1 }}>
+                  {trailing(item)}
+                </Box>
+              ) : null}
             </Box>
           </Box>
         ))}

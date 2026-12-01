@@ -78,10 +78,12 @@ the page is open.
 - **Left: "Search Results".** Top Results; Apps, with the number of apps found; each of those apps with
   the number of its matching features (all of them when only the app's name matched); More results,
   for entries outside any app.
-- **Top Results.** The Apps first (5, then "View all"); a row opens the app. Then each app's features
-  (5, then "View all"); a feature opens its screen. Then More results.
-- **An app's header** reads "8 features · 1 match": all of its features, and how many the text
-  matched. It reads the same in Top Results and in the app's own view.
+- **Top Results.** The Apps first (5, then "View all"); a row opens the app. Then **Features**: the
+  matching features from every app in one list, best match first (5, then "View more"); each row
+  shows its app's icon and name on the right, and opens its screen. An app found by its name alone
+  adds all of its features after the matched ones. Then More results.
+- **An app's own view** (chosen on the left) lists all of its features; its header reads
+  "8 features · 1 match".
 - **Views** are in the URL as `?view=`: `apps`, `other`, or an app's key. An unknown view, or one with
   nothing in it, shows Top Results.
 - **Empty states.** No text: "Type in the search bar to find apps." Nothing matched: "No results

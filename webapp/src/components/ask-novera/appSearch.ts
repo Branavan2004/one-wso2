@@ -217,6 +217,8 @@ export interface AppMatch {
   screens: AppResult[];
   /** Its screens the text matched, best first (the results page lists these). */
   matched: AppResult[];
+  /** Each matched screen's scoreEntry() score, by screen id (ranks features across apps). */
+  scores: ReadonlyMap<string, number>;
   /** The app's score: the best scoreEntry() of its name, screens and catalog entries. */
   score: number;
 }
@@ -283,6 +285,7 @@ export function rankApps(query: string, userCaps?: Set<Capability>): AppRanking 
       app: appResult(app, target, screens),
       screens: sorted,
       matched: sorted.filter((s) => scored.has(s.id)),
+      scores: scored,
       score,
     });
   }
