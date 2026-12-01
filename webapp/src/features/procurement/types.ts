@@ -29,6 +29,12 @@ export type ProcurementCategory = "IT" | "NON-IT" | "EVENTS";
 /** The most collaborators the backend keeps on a request. */
 export const MAX_COLLABORATORS = 20;
 
+/** The most characters the backend keeps in the code of a form option. */
+export const MAX_OPTION_CODE_LENGTH = 50;
+
+/** The most characters the backend keeps in the label of a form option. */
+export const MAX_OPTION_LABEL_LENGTH = 150;
+
 export type RequestStatus = "draft" | "submitted" | "approved" | "rejected" | "assigned" | "cancelled";
 
 export type YesNo = "yes" | "no";

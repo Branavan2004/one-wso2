@@ -38,7 +38,7 @@ import type {
   ReferenceOptionChange,
   ReferenceSetting,
 } from "../types";
-import { MAX_COLLABORATORS } from "../types";
+import { MAX_COLLABORATORS, MAX_OPTION_CODE_LENGTH, MAX_OPTION_LABEL_LENGTH } from "../types";
 import { emptyDetails, emptyEvent } from "../request-form/requestFormModel";
 import type { ProcurementApi } from "./procurementApi";
 
@@ -416,9 +416,9 @@ function buildMockProcurementApi(user: Person): ProcurementApi {
     products: offered("PRODUCT"),
     regions: offered("REGION"),
   });
-  /** Refuses a blank label, or one over the backend's 150 characters. */
+  /** Refuses a blank label, or one over the backend's limit. */
   const assertLabel = (label: string): void => {
-    if (label.trim() === "" || label.trim().length > 150) throw new Error("Invalid label.");
+    if (label.trim() === "" || label.trim().length > MAX_OPTION_LABEL_LENGTH) throw new Error("Invalid label.");
   };
 
   /** Refuses the call unless the sample user is a Procurement admin. */
@@ -722,7 +722,7 @@ function buildMockProcurementApi(user: Person): ProcurementApi {
     addReferenceOption: async ({ kind, code, label }: NewReferenceOption) => {
       assertAdmin();
       const trimmed = code.trim();
-      if (trimmed === "" || trimmed.length > 50) throw new Error("Invalid code.");
+      if (trimmed === "" || trimmed.length > MAX_OPTION_CODE_LENGTH) throw new Error("Invalid code.");
       assertLabel(label);
       if (options.some((o) => o.kind === kind && o.code === trimmed)) {
         throw new Error("That code is in the list already.");

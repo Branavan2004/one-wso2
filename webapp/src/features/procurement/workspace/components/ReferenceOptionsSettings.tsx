@@ -47,7 +47,12 @@ import { describeError } from "@api/errors";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import { useAddReferenceOption, useChangeReferenceOption, useReferenceSettings } from "../../api/useProcurement";
 import { useUrlViewState, type UrlViewCodec } from "@hooks/useUrlViewState";
-import type { ReferenceKind, ReferenceSetting } from "../../types";
+import {
+  MAX_OPTION_CODE_LENGTH,
+  MAX_OPTION_LABEL_LENGTH,
+  type ReferenceKind,
+  type ReferenceSetting,
+} from "../../types";
 
 /** The form's lists, each with the name the menu shows and the word that names it in the address. */
 const LISTS: { value: ReferenceKind; label: string; slug: string }[] = [
@@ -65,9 +70,6 @@ const listInAddress: UrlViewCodec<ReferenceKind> = {
   parse: (search) => (LISTS.find((l) => l.slug === new URLSearchParams(search).get("list")) ?? DEFAULT_LIST).value,
   serialize: (kind) => (kind === DEFAULT_LIST.value ? "" : `list=${LISTS.find((l) => l.value === kind)?.slug ?? ""}`),
 };
-
-const MAX_CODE_LENGTH = 50;
-const MAX_LABEL_LENGTH = 150;
 
 /**
  * The pop-up for adding an option or changing one, which cannot be dismissed while a save runs. The code is set when
@@ -95,7 +97,7 @@ function OptionForm({
     change.reset();
   };
   const valid = label.trim() !== "" && (option !== null || code.trim() !== "");
-  const done = (message: string) => ({
+  const closeWithMessage = (message: string) => ({
     onSuccess: () => {
       showSuccess(message);
       onClose();
@@ -103,8 +105,11 @@ function OptionForm({
   });
   const save = () => {
     if (option)
-      change.mutate({ id: option.id, change: { label: label.trim(), isActive } }, done(`${label.trim()} was updated.`));
-    else add.mutate({ kind, code: code.trim(), label: label.trim() }, done(`${label.trim()} was added.`));
+      change.mutate(
+        { id: option.id, change: { label: label.trim(), isActive } },
+        closeWithMessage(`${label.trim()} was updated.`),
+      );
+    else add.mutate({ kind, code: code.trim(), label: label.trim() }, closeWithMessage(`${label.trim()} was added.`));
   };
 
   return (
@@ -134,7 +139,7 @@ function OptionForm({
                 clearSaveError();
                 setCode(e.target.value);
               }}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_CODE_LENGTH } }}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_OPTION_CODE_LENGTH } }}
               helperText="What the option is stored as. It cannot be changed later."
             />
           )}
@@ -149,7 +154,7 @@ function OptionForm({
               clearSaveError();
               setLabel(e.target.value);
             }}
-            slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_LABEL_LENGTH } }}
+            slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_OPTION_LABEL_LENGTH } }}
             helperText="What requesters see."
           />
           {option && (
@@ -185,7 +190,7 @@ function OptionForm({
 /** The options of the request form's lists, which an admin adds to, renames and switches on or off. */
 export default function ReferenceOptionsSettings() {
   const settings = useReferenceSettings();
-  const toggle = useChangeReferenceOption();
+  const switchOffered = useChangeReferenceOption();
   const { showSuccess } = useNotifications();
   const { view: kind, setView: setKind } = useUrlViewState(listInAddress);
   const [search, setSearch] = useState("");
@@ -213,17 +218,21 @@ export default function ReferenceOptionsSettings() {
   const rows = inList.filter(
     (o) => term === "" || o.label.toLowerCase().includes(term) || o.code.toLowerCase().includes(term),
   );
-  const switchOffered = (option: ReferenceSetting, isActive: boolean) =>
-    toggle.mutate(
+  const openDialog = (target: ReferenceSetting | "new") => {
+    switchOffered.reset();
+    setEditing(target);
+  };
+  const saveOffered = (option: ReferenceSetting, isActive: boolean) =>
+    switchOffered.mutate(
       { id: option.id, change: { label: option.label, isActive } },
       { onSuccess: () => showSuccess(`${option.label} is ${isActive ? "now" : "no longer"} offered on the form.`) },
     );
 
   return (
     <>
-      {toggle.isError && (
+      {switchOffered.isError && (
         <Alert severity="error" sx={{ mb: 2 }}>
-          {describeError(toggle.error)}
+          {describeError(switchOffered.error)}
         </Alert>
       )}
       <Stack direction={{ xs: "column", md: "row" }} spacing={3} alignItems="flex-start">
@@ -269,7 +278,7 @@ export default function ReferenceOptionsSettings() {
               }}
             />
             <Box sx={{ flex: 1 }} />
-            <Button variant="contained" onClick={() => setEditing("new")}>
+            <Button variant="contained" onClick={() => openDialog("new")}>
               Add option
             </Button>
           </Stack>
@@ -307,20 +316,20 @@ export default function ReferenceOptionsSettings() {
                       <TableCell>
                         <Switch
                           checked={option.isActive}
-                          disabled={toggle.isPending}
+                          disabled={switchOffered.isPending}
                           slotProps={{
                             input: { role: "switch", "aria-label": `Offered on the form, ${option.label}` },
                           }}
-                          onChange={(_, checked) => switchOffered(option, checked)}
+                          onChange={(_, checked) => saveOffered(option, checked)}
                         />
                       </TableCell>
                       <TableCell align="right">
                         <Button
                           size="small"
                           variant="outlined"
-                          disabled={toggle.isPending}
+                          disabled={switchOffered.isPending}
                           aria-label={`Change ${option.label}`}
-                          onClick={() => setEditing(option)}
+                          onClick={() => openDialog(option)}
                         >
                           Change
                         </Button>

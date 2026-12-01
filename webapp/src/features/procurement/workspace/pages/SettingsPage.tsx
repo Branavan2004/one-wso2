@@ -14,29 +14,23 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { Link as RouterLink, Outlet, useLocation } from "react-router";
-import { Tab, Tabs } from "@wso2/oxygen-ui";
+import { Outlet } from "react-router";
+import RoutedTabs, { type RoutedTabDef } from "@components/routed-tabs/RoutedTabs";
 import { workspacePaths } from "../workspacePaths";
 
-const SECTIONS = [
-  { path: workspacePaths.settingsBudgetApprovers, label: "Budget approvers" },
-  { path: workspacePaths.settingsOptions, label: "Form options" },
-] as const;
+const TABS: RoutedTabDef[] = [
+  { segment: "budget-approvers", label: "Budget approvers" },
+  { segment: "options", label: "Form options" },
+];
 
 /**
  * What a Procurement admin keeps for the request form: who the budget approvers are, and the options of its lists.
  * Each section is its own route.
  */
 export default function SettingsPage() {
-  const { pathname } = useLocation();
-  const current = SECTIONS.find((s) => pathname.startsWith(s.path))?.path ?? false;
   return (
     <>
-      <Tabs value={current} aria-label="Settings" sx={{ mb: 2.5, borderBottom: 1, borderColor: "divider" }}>
-        {SECTIONS.map((s) => (
-          <Tab key={s.path} value={s.path} label={s.label} component={RouterLink} to={s.path} />
-        ))}
-      </Tabs>
+      <RoutedTabs basePath={workspacePaths.settings} tabs={TABS} ariaLabel="Settings" />
       <Outlet />
     </>
   );

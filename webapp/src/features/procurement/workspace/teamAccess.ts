@@ -34,7 +34,7 @@ export const hasAdminRole = (roles: readonly string[]): boolean => roles.include
 
 export interface ProcurementTeamRailGate {
   canSee: boolean;
-  /** Whether the settings row shows too: only Procurement admins have it. */
+  /** Whether the person holds the Procurement admin role. */
   isAdmin: boolean;
   isResolving: boolean;
   error: string | undefined;

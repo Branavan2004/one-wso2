@@ -179,7 +179,8 @@ describe("BudgetApproversSettings", () => {
     render(<BudgetApproversSettings />);
     await user.click(screen.getByRole("button", { name: "Change Budget Owner" }));
     const dialog = screen.getByRole("dialog", { name: "Change Budget Owner" });
-    expect(state.change.reset).not.toHaveBeenCalled();
+    state.add.reset.mockClear();
+    state.change.reset.mockClear();
     await user.click(within(within(dialog).getByRole("group", { name: "Business units" })).getByRole("checkbox", { name: "Engineering" }));
     expect(state.change.reset).toHaveBeenCalledTimes(1);
     await user.click(within(within(dialog).getByRole("group", { name: "Regions" })).getByRole("checkbox", { name: "Global" }));
@@ -222,14 +223,29 @@ describe("BudgetApproversSettings", () => {
     expect(within(covering).getByRole("checkbox", { name: "Legacy unit" })).toBeChecked();
   });
 
-  it("says so when the options that name the scopes could not be read, and offers a Retry", async () => {
+  it("keeps the table, with codes for names, when only the options could not be read, and waits for them before adding or changing", async () => {
     const refetch = vi.fn();
     state.reference = { data: undefined, isError: true, error: new Error("Forbidden."), refetch };
     const user = userEvent.setup();
     render(<BudgetApproversSettings />);
-    expect(screen.getByText("Forbidden.")).toBeInTheDocument();
+    expect(screen.getByText(/Forbidden\./)).toBeInTheDocument();
+    expect(screen.getByText("Budget Owner")).toBeInTheDocument();
+    expect(screen.getByText("BU-1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add budget approver" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Change Budget Owner" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it("clears the error of a failed row switch when the Add or Change dialog opens", async () => {
+    const user = userEvent.setup();
+    render(<BudgetApproversSettings />);
+    expect(state.change.reset).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Change Budget Owner" }));
+    expect(state.change.reset).toHaveBeenCalledTimes(1);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Add budget approver" }));
+    expect(state.change.reset).toHaveBeenCalledTimes(2);
   });
 
   it("says so when the approvers could not be read, and offers a Retry", async () => {

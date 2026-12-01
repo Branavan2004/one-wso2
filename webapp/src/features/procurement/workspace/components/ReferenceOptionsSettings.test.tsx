@@ -184,8 +184,20 @@ describe("ReferenceOptionsSettings", () => {
     await user.click(within(add).getByRole("button", { name: "Cancel" }));
     state.change.reset.mockClear();
     await user.click(screen.getByRole("button", { name: "Change Hardware" }));
+    state.change.reset.mockClear();
     await user.click(within(screen.getByRole("dialog", { name: "Change Hardware" })).getByRole("switch", { name: "Offered to requesters" }));
     expect(state.change.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the error of a failed row switch when the Add or Change dialog opens", async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    expect(state.change.reset).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Change Hardware" }));
+    expect(state.change.reset).toHaveBeenCalledTimes(1);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Add option" }));
+    expect(state.change.reset).toHaveBeenCalledTimes(2);
   });
 
   it("does not let Change open while an offered switch is still saving, so the dialog cannot hold a stale status", () => {

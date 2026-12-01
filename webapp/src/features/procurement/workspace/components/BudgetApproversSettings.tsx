@@ -195,11 +195,11 @@ function ScopeChecklist({
 /** The pop-up for adding a budget approver, or changing one, which cannot be dismissed while a save runs. */
 function ApproverForm({
   approver,
-  reference,
+  referenceOptions,
   onClose,
 }: {
   approver: BudgetApproverSetting | null;
-  reference: ReferenceSetting[];
+  referenceOptions: ReferenceSetting[];
   onClose: () => void;
 }) {
   const add = useAddBudgetApprover();
@@ -226,8 +226,8 @@ function ApproverForm({
   );
   const person: { name: string; email: string } | null = approver ?? chosen;
   const hasScope = scopes.businessUnits.length + scopes.regions.length > 0;
-  const unitChoices = choicesOf(reference, "BUSINESS_UNIT");
-  const regionChoices = choicesOf(reference, "REGION");
+  const unitChoices = choicesOf(referenceOptions, "BUSINESS_UNIT");
+  const regionChoices = choicesOf(referenceOptions, "REGION");
   const covered = [
     ...scopes.businessUnits.map((code) => labelOf(unitChoices, code)),
     ...scopes.regions.map((code) => labelOf(regionChoices, code)),
@@ -320,7 +320,7 @@ function ApproverForm({
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5}>
             <ScopeChecklist
               label="Business units"
-              list={checklistChoicesOf(reference, "BUSINESS_UNIT", approver?.businessUnits ?? [])}
+              list={checklistChoicesOf(referenceOptions, "BUSINESS_UNIT", approver?.businessUnits ?? [])}
               codes={scopes.businessUnits}
               disabled={saving}
               onChange={(businessUnits) => {
@@ -330,7 +330,7 @@ function ApproverForm({
             />
             <ScopeChecklist
               label="Regions"
-              list={checklistChoicesOf(reference, "REGION", approver?.regions ?? [])}
+              list={checklistChoicesOf(referenceOptions, "REGION", approver?.regions ?? [])}
               codes={scopes.regions}
               disabled={saving}
               onChange={(regions) => {
@@ -379,49 +379,66 @@ type OfferedFilter = "all" | "offered" | "off";
 export default function BudgetApproversSettings() {
   const approvers = useBudgetApproverSettings();
   const reference = useReferenceSettings();
-  const toggle = useChangeBudgetApprover();
+  const switchOffered = useChangeBudgetApprover();
   const { showSuccess } = useNotifications();
   const [editing, setEditing] = useState<BudgetApproverSetting | "new" | null>(null);
   const [search, setSearch] = useState("");
-  const [show, setShow] = useState<OfferedFilter>("all");
+  const [offeredFilter, setOfferedFilter] = useState<OfferedFilter>("all");
 
-  const failed = approvers.isError ? approvers : reference.isError ? reference : null;
-  if (failed) {
+  if (approvers.isError) {
     return (
       <Alert
         severity="error"
         action={
-          <Button color="inherit" size="small" onClick={() => void failed.refetch()}>
+          <Button color="inherit" size="small" onClick={() => void approvers.refetch()}>
             Retry
           </Button>
         }
       >
-        {describeError(failed.error)}
+        {describeError(approvers.error)}
       </Alert>
     );
   }
-  if (!approvers.data || !reference.data) return <Skeleton variant="rounded" height={240} />;
+  if (!approvers.data || (!reference.data && !reference.isError)) return <Skeleton variant="rounded" height={240} />;
 
-  const unitChoices = choicesOf(reference.data, "BUSINESS_UNIT");
-  const regionChoices = choicesOf(reference.data, "REGION");
+  const unitChoices = choicesOf(reference.data ?? [], "BUSINESS_UNIT");
+  const regionChoices = choicesOf(reference.data ?? [], "REGION");
+  const openDialog = (target: BudgetApproverSetting | "new") => {
+    switchOffered.reset();
+    setEditing(target);
+  };
   const offeredCount = approvers.data.filter((a) => a.isActive).length;
   const term = search.trim().toLowerCase();
   const rows = approvers.data.filter(
     (a) =>
-      (show === "all" || a.isActive === (show === "offered")) &&
+      (offeredFilter === "all" || a.isActive === (offeredFilter === "offered")) &&
       (term === "" || a.name.toLowerCase().includes(term) || a.email.toLowerCase().includes(term)),
   );
-  const switchOffered = (approver: BudgetApproverSetting, isActive: boolean) =>
-    toggle.mutate(
+  const saveOffered = (approver: BudgetApproverSetting, isActive: boolean) =>
+    switchOffered.mutate(
       { id: approver.id, change: { isActive, businessUnits: approver.businessUnits, regions: approver.regions } },
       { onSuccess: () => showSuccess(`${approver.name} is ${isActive ? "now" : "no longer"} offered to requesters.`) },
     );
 
   return (
     <>
-      {toggle.isError && (
+      {reference.isError && (
+        <Alert
+          severity="warning"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => void reference.refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          The business units and regions could not be loaded, so they show as codes, and approvers cannot be added or
+          changed until they load. {describeError(reference.error)}
+        </Alert>
+      )}
+      {switchOffered.isError && (
         <Alert severity="error" sx={{ mb: 2 }}>
-          {describeError(toggle.error)}
+          {describeError(switchOffered.error)}
         </Alert>
       )}
       <Stack direction="row" spacing={2} alignItems="flex-start" sx={{ mb: 2 }}>
@@ -446,8 +463,8 @@ export default function BudgetApproversSettings() {
         <ToggleButtonGroup
           size="small"
           exclusive
-          value={show}
-          onChange={(_, next: OfferedFilter | null) => next && setShow(next)}
+          value={offeredFilter}
+          onChange={(_, next: OfferedFilter | null) => next && setOfferedFilter(next)}
           aria-label="Show"
         >
           <ToggleButton value="all">All {approvers.data.length}</ToggleButton>
@@ -455,7 +472,7 @@ export default function BudgetApproversSettings() {
           <ToggleButton value="off">Not offered {approvers.data.length - offeredCount}</ToggleButton>
         </ToggleButtonGroup>
         <Box sx={{ flex: 1 }} />
-        <Button variant="contained" onClick={() => setEditing("new")}>
+        <Button variant="contained" disabled={!reference.data} onClick={() => openDialog("new")}>
           Add budget approver
         </Button>
       </Stack>
@@ -507,18 +524,18 @@ export default function BudgetApproversSettings() {
                   <TableCell>
                     <Switch
                       checked={approver.isActive}
-                      disabled={toggle.isPending}
+                      disabled={switchOffered.isPending}
                       slotProps={{ input: { role: "switch", "aria-label": `Offered to requesters, ${approver.name}` } }}
-                      onChange={(_, checked) => switchOffered(approver, checked)}
+                      onChange={(_, checked) => saveOffered(approver, checked)}
                     />
                   </TableCell>
                   <TableCell align="right">
                     <Button
                       size="small"
                       variant="outlined"
-                      disabled={toggle.isPending}
+                      disabled={switchOffered.isPending || !reference.data}
                       aria-label={`Change ${approver.name}`}
-                      onClick={() => setEditing(approver)}
+                      onClick={() => openDialog(approver)}
                     >
                       Change
                     </Button>
@@ -529,10 +546,10 @@ export default function BudgetApproversSettings() {
           </Table>
         </TableContainer>
       )}
-      {editing && (
+      {editing && reference.data && (
         <ApproverForm
           approver={editing === "new" ? null : editing}
-          reference={reference.data}
+          referenceOptions={reference.data}
           onClose={() => setEditing(null)}
         />
       )}
