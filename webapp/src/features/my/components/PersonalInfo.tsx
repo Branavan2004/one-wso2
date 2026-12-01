@@ -384,18 +384,24 @@ const NOT_REMOVABLE: Partial<Record<EditableKey, string>> = {
 
 function validate(f: FormState, saved: FormState, withIdentity = false): ValidationErrors {
   const errors: ValidationErrors = {};
+  // Checked only once changed, as the identity fields are: only what buildPatch
+  // sends reaches the backend, so an old phone or email that wouldn't pass
+  // today doesn't stop an address from being corrected.
+  const sent = buildPatch(saved, f);
+  const changed = (key: EditableKey) => key in sent;
   for (const [key, label] of Object.entries(NOT_REMOVABLE) as [EditableKey, string][]) {
     if (saved[key].trim() && !f[key].trim()) errors[key] = `${label} can't be removed, only changed`;
   }
   for (const [key, limit] of Object.entries(MAX_LENGTHS) as [EditableKey, { label: string; max: number }][]) {
-    if (f[key].trim().length > limit.max) errors[key] = `${limit.label} must be at most ${limit.max} characters`;
+    if (changed(key) && f[key].trim().length > limit.max) {
+      errors[key] = `${limit.label} must be at most ${limit.max} characters`;
+    }
   }
-  if (!errors.personalEmail && f.personalEmail.trim() && !isEmailAddress(f.personalEmail.trim()))
-    errors.personalEmail = "Enter a valid email address";
-  if (!errors.personalPhone && f.personalPhone.trim() && !isPhoneNumber(f.personalPhone.trim()))
-    errors.personalPhone = "Enter a valid phone number";
-  if (!errors.residentNumber && f.residentNumber.trim() && !isPhoneNumber(f.residentNumber.trim()))
-    errors.residentNumber = "Enter a valid resident number";
+  const invalid = (key: keyof typeof NOT_REMOVABLE, ok: (value: string) => boolean) =>
+    !errors[key] && changed(key) && f[key].trim() !== "" && !ok(f[key].trim());
+  if (invalid("personalEmail", isEmailAddress)) errors.personalEmail = "Enter a valid email address";
+  if (invalid("personalPhone", isPhoneNumber)) errors.personalPhone = "Enter a valid phone number";
+  if (invalid("residentNumber", isPhoneNumber)) errors.residentNumber = "Enter a valid resident number";
   if (withIdentity) validateIdentity(f, saved, errors);
   return errors;
 }

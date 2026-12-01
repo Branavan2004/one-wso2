@@ -246,6 +246,35 @@ describe("PersonalInfo", () => {
 
   // The backend's EMAIL_PATTERN. Anything it would refuse at save time is
   // refused here first, so the reason shows on the field.
+  // Only a changed field is sent, so an old value that wouldn't pass today
+  // doesn't stop someone correcting their address.
+  it("doesn't hold an unchanged email, phone or address to today's rules", async () => {
+    mutate.mockReset();
+    render(
+      card({
+        ...info("Colombo"),
+        personalEmail: "jane@",
+        personalPhone: "call me",
+        residentNumber: "N/A",
+        addressLine1: "a".repeat(256),
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "City" }), " North");
+    expect(screen.queryByText(/Enter a valid|must be at most/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(mutate).toHaveBeenCalledWith({ city: "Colombo North" }, expect.anything());
+  });
+
+  it("still holds a changed phone to today's rules", async () => {
+    render(card({ ...info("Colombo"), personalPhone: "call me" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Personal phone" }), " now");
+    expect(screen.getByText("Enter a valid phone number")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
   describe("Personal email", () => {
     const enter = async (value: string) => {
       render(card(info("Colombo")));
