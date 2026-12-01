@@ -34,6 +34,7 @@ import {
 } from "../api/useIsac";
 import IsacShell from "../components/IsacShell";
 import { isacErrorMessage } from "../lib/isacError";
+import { exportMessage } from "../lib/exportMessage";
 import { leadName } from "../lib/leadFormat";
 import { BulkEnrichProgress, ConfirmBulkEnrichDialog, MAX_BULK } from "./BulkEnrich";
 import EnrichLeadDialog from "./EnrichLeadDialog";
@@ -142,11 +143,7 @@ function LeadsScreen() {
     try {
       const r = await fetchIsacLeadExport(leadExportParams(filters, format), await getAccessToken());
       saveBlob(r.blob, r.filename ?? "leads-export.csv");
-      setExportMsg(
-        r.truncated
-          ? `Downloaded the first 50,000 of ${r.total?.toLocaleString()} leads. Narrow the filters for the rest.`
-          : `Downloaded ${r.total?.toLocaleString() ?? "the"} leads as CSV.`,
-      );
+      setExportMsg(exportMessage(r));
     } catch (err) {
       setExportMsg(`CSV export failed. ${isacErrorMessage(err)}`);
     } finally {
