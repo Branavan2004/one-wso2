@@ -90,9 +90,11 @@ export default function LeadFilterBar({
         value={filters.region}
         onChange={(e) => {
           const region = e.target.value;
-          // A country outside the new region matches nothing; drop it too.
+          // A country outside the new region matches nothing; drop it too. Until the
+          // region map has loaded (or if it failed), membership is unknown, so a
+          // picked region drops the country rather than keep one that may not belong.
           const country =
-            filters.country && region && !countryInRegion(regionMap, region, filters.country)
+            filters.country && region && (!regionMap || !countryInRegion(regionMap, region, filters.country))
               ? ""
               : filters.country;
           onChange({ region, country, state: keepState(region, country) });
