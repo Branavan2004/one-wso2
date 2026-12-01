@@ -138,6 +138,18 @@ describe("ISAC Leads", () => {
     expect(screen.getByRole("checkbox", { name: "Select every lead on this page" })).toBeDisabled();
   });
 
+  it("moves a page past the end back to the last real page", async () => {
+    state.leads = query({ items: [], total: 1 }, { isSuccess: true });
+    renderPage("/marketing-ops/isac/leads?stage=mql&page=99");
+    expect(await screen.findByTestId("url")).toHaveTextContent(/^\?stage=mql$/);
+  });
+
+  it("leaves a valid page alone", () => {
+    state.leads = query({ items: [ROW], total: 120 }, { isSuccess: true });
+    renderPage("/marketing-ops/isac/leads?page=2");
+    expect(screen.getByTestId("url")).toHaveTextContent("?page=2");
+  });
+
   it("asks before a bulk enrichment, which spends provider credits", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Ada Lovelace" }));

@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Alert, Box, Button, CircularProgress, Pagination, Snackbar, Typography } from "@wso2/oxygen-ui";
 import { WandSparkles, X } from "@wso2/oxygen-ui-icons-react";
@@ -156,6 +156,16 @@ function LeadsScreen() {
 
   const total = leads.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / LEADS_PAGE_SIZE));
+
+  // A link can ask for a page past the end (page=99 of 1), which returns no rows
+  // and reads as "No leads match". Once this list's own answer is in (never a
+  // previous list's placeholder total), move the URL to the last real page.
+  const pageTooFar = leads.isSuccess && !leads.isPlaceholderData && filters.page > pageCount;
+  useEffect(() => {
+    if (pageTooFar) setSp(writeLeadFilters({ ...filters, page: pageCount }), { replace: true });
+    // `filters` is rebuilt from the URL each render; the two values below decide.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageTooFar, pageCount]);
 
   return (
     <Box>
