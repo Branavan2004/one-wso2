@@ -16,7 +16,7 @@
 
 import type { TravelCosts } from "../../api/dashboardTypes";
 import { COST_SOURCE_LABEL } from "../travelCostText";
-import { PAID_LABEL } from "./costFormat";
+import { ENGAGEMENT_KIND_LABEL, PAID_LABEL } from "./costFormat";
 import type { FilterKey } from "./costView";
 
 type Option = readonly [string, string];
@@ -28,7 +28,8 @@ export const FILTER_LABEL: Readonly<Record<FilterKey, string>> = {
   tcJob: "Travel Job Number",
   tcCountry: "Destination Country",
   tcAgent: "Travel Agent",
-  tcPaid: "Engagement",
+  tcPaid: "Paid / Non-Paid",
+  tcKind: "Engagement Type",
   tcCustomer: "Customer",
   tcCostType: "Cost Type",
   tcUnlinked: "Without a Job Number",
@@ -45,6 +46,8 @@ export function filterOptions(key: FilterKey, facets: TravelCosts["facets"] | un
       return [["0", "No travel agent"] as const, ...(facets?.travelAgents ?? []).map((a) => [String(a.id), a.name] as const)];
     case "tcPaid":
       return (Object.keys(PAID_LABEL) as (keyof typeof PAID_LABEL)[]).map((p) => [p, PAID_LABEL[p]] as const);
+    case "tcKind":
+      return (Object.keys(ENGAGEMENT_KIND_LABEL) as (keyof typeof ENGAGEMENT_KIND_LABEL)[]).map((k) => [k, ENGAGEMENT_KIND_LABEL[k]] as const);
     case "tcCustomer":
       return (facets?.customers ?? []).map((c) => [c, c] as const);
     case "tcCostType":

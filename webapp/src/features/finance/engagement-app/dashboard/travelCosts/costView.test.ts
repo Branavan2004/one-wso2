@@ -87,6 +87,11 @@ describe("costParams", () => {
     expect(p).toMatchObject({ compare: false, source: ["card"], jobNumber: ["TRV-1", "TRV-2"], travelAgent: ["0"], unlinked: "true", costType: ["Air Ticket"] });
   });
 
+  it("sends the engagement type filter as engagementKind", () => {
+    const p = costParams(readCostView({ tcKind: "marketing|internal" }, today));
+    expect(p).toMatchObject({ engagementKind: ["marketing", "internal"] });
+  });
+
   it("keeps a name with a comma whole and sends country, customer and cost type as repeated parameters", () => {
     const p = costParams(readCostView({ tcCountry: "Korea, Republic of|India", tcCustomer: "Acme, Inc" }, today));
     expect(p).toMatchObject({ country: ["Korea, Republic of", "India"], customer: ["Acme, Inc"] });

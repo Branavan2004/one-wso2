@@ -33,9 +33,12 @@ import { FILTER_KEYS, joinFilter, type CostView, type CostViewPatch, type Filter
 
 type Draft = Partial<Record<FilterKey, string[]>>;
 
-const MULTI: readonly FilterKey[] = ["tcSource", "tcCountry", "tcAgent", "tcPaid", "tcCustomer", "tcCostType"];
+const MULTI: readonly FilterKey[] = ["tcSource", "tcCountry", "tcAgent", "tcKind", "tcPaid", "tcCustomer", "tcCostType"];
 
-/** Source, Employee, Job Number, Destination Country, Travel Agent, Engagement, Customer and Cost Type: every filter the cost widgets share. */
+/** Paid / Non-Paid only applies to customer engagements, so it follows Engagement Type: shown once Customer is picked, or while it already holds a value (from a chart) so an active filter is never hidden. */
+const showPaid = (draft: Draft): boolean => (draft.tcKind ?? []).includes("customer") || (draft.tcPaid ?? []).length > 0;
+
+/** Source, Employee, Job Number, Destination Country, Travel Agent, Engagement Type, Paid / Non-Paid, Customer and Cost Type: every filter the cost widgets share. */
 export default function CostFilterDialog({
   view,
   facets,
@@ -57,7 +60,8 @@ export default function CostFilterDialog({
   const canSuggest = access.travelRequests && jq.length >= 2;
   // Suggestions count only once they answer what is typed now, not the previous search kept while the new one loads.
   const suggested = useTravelRequests({ segment: "all", search: jq, limit: 8 }, canSuggest);
-  const set = (k: FilterKey, v: string[]) => setDraft((d) => ({ ...d, [k]: v }));
+  // Taking Customer out of Engagement Type also clears Paid / Non-Paid, which applies to customer engagements only.
+  const set = (k: FilterKey, v: string[]) => setDraft((d) => (k === "tcKind" && !v.includes("customer") ? { ...d, tcKind: v, tcPaid: [] } : { ...d, [k]: v }));
   const addJob = (raw: string) => {
     const v = raw.trim();
     if (v && !(draft.tcJob ?? []).includes(v)) set("tcJob", [...(draft.tcJob ?? []), v]);
@@ -82,7 +86,7 @@ export default function CostFilterDialog({
   return (
     <EaDialog title="Filters" subtitle="These apply to every Travel Costs widget." confirmLabel="Apply" onConfirm={apply} onClose={onClose} maxWidth="sm">
       <Box sx={{ display: "grid", gap: 2, pt: 1 }}>
-        {MULTI.map((k) => {
+        {MULTI.filter((k) => k !== "tcPaid" || showPaid(draft)).map((k) => {
           const options = filterOptions(k, facets);
           return (
             <Autocomplete

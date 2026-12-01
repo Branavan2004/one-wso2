@@ -96,11 +96,29 @@ export function DetailSkeleton({
 }
 
 /**
- * Something on screen being fetched again (a new period or filter): the old content stays, dimmed, and a thin progress bar
- * appears over it if the answer takes a moment. Nothing moves, and the dimming says the figures are not the new ones yet.
+ * Something on screen being fetched again (a new period or filter): the old content stays, dimmed, and if the answer takes
+ * a moment either `placeholder` (a skeleton) takes its place or, without one, a thin progress bar appears over it.
+ * A quick answer never flashes: before the delay only the dimming shows.
  */
-export function Refreshing({ active, delay = SKELETON_DELAY_MS, children }: { readonly active: boolean; readonly delay?: number; readonly children: ReactNode }): JSX.Element {
+export function Refreshing({
+  active,
+  delay = SKELETON_DELAY_MS,
+  placeholder,
+  children,
+}: {
+  readonly active: boolean;
+  readonly delay?: number;
+  readonly placeholder?: ReactNode;
+  readonly children: ReactNode;
+}): JSX.Element {
   const late = useAfterDelay(active, delay);
+  if (late && placeholder) {
+    return (
+      <Box aria-busy="true" aria-label="Loading">
+        {placeholder}
+      </Box>
+    );
+  }
   return (
     <Box sx={{ position: "relative" }} aria-busy={active || undefined}>
       {late ? <LinearProgress aria-label="Loading" sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, zIndex: 1 }} /> : null}
