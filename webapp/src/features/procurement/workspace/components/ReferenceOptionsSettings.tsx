@@ -46,20 +46,42 @@ import { SearchIcon } from "@wso2/oxygen-ui-icons-react";
 import { describeError } from "@api/errors";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import { useAddReferenceOption, useChangeReferenceOption, useReferenceSettings } from "../../api/useProcurement";
+import { useUrlViewState, type UrlViewCodec } from "@hooks/useUrlViewState";
 import type { ReferenceKind, ReferenceSetting } from "../../types";
 
-const LISTS: { value: ReferenceKind; label: string }[] = [
-  { value: "BUDGET_CATEGORY", label: "Budget categories" },
-  { value: "BUSINESS_UNIT", label: "Business units" },
-  { value: "PRODUCT", label: "Products" },
-  { value: "REGION", label: "Regions" },
+/** The form's lists, each with the name the menu shows and the word that names it in the address. */
+const LISTS: { value: ReferenceKind; label: string; slug: string }[] = [
+  { value: "BUDGET_CATEGORY", label: "Budget categories", slug: "budget-categories" },
+  { value: "BUSINESS_UNIT", label: "Business units", slug: "business-units" },
+  { value: "PRODUCT", label: "Products", slug: "products" },
+  { value: "REGION", label: "Regions", slug: "regions" },
 ];
+
+/** The list the menu opens on, which the address leaves out. */
+const DEFAULT_LIST = LISTS[0];
+
+/** The open list lives in the address as `?list=`, so a refresh and a shared link keep it. */
+const listInAddress: UrlViewCodec<ReferenceKind> = {
+  parse: (search) => (LISTS.find((l) => l.slug === new URLSearchParams(search).get("list")) ?? DEFAULT_LIST).value,
+  serialize: (kind) => (kind === DEFAULT_LIST.value ? "" : `list=${LISTS.find((l) => l.value === kind)?.slug ?? ""}`),
+};
 
 const MAX_CODE_LENGTH = 50;
 const MAX_LABEL_LENGTH = 150;
 
-/** The pop-up for adding an option or changing one, which cannot be dismissed while a save runs. The code is set when the option is added. */
-function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: ReferenceSetting | null; onClose: () => void }) {
+/**
+ * The pop-up for adding an option or changing one, which cannot be dismissed while a save runs. The code is set when
+ * the option is added.
+ */
+function OptionForm({
+  kind,
+  option,
+  onClose,
+}: {
+  kind: ReferenceKind;
+  option: ReferenceSetting | null;
+  onClose: () => void;
+}) {
   const add = useAddReferenceOption();
   const change = useChangeReferenceOption();
   const { showSuccess } = useNotifications();
@@ -68,7 +90,7 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
   const [isActive, setIsActive] = useState(option?.isActive ?? true);
   const saving = add.isPending || change.isPending;
   const failure = add.error ?? change.error;
-  const edited = () => {
+  const clearSaveError = () => {
     add.reset();
     change.reset();
   };
@@ -80,7 +102,8 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
     },
   });
   const save = () => {
-    if (option) change.mutate({ id: option.id, change: { label: label.trim(), isActive } }, done(`${label.trim()} was updated.`));
+    if (option)
+      change.mutate({ id: option.id, change: { label: label.trim(), isActive } }, done(`${label.trim()} was updated.`));
     else add.mutate({ kind, code: code.trim(), label: label.trim() }, done(`${label.trim()} was added.`));
   };
 
@@ -90,7 +113,15 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {option ? (
-            <TextField size="small" fullWidth label="Code" value={option.code} disabled helperText="The code cannot be changed." slotProps={{ inputLabel: { shrink: true } }} />
+            <TextField
+              size="small"
+              fullWidth
+              label="Code"
+              value={option.code}
+              disabled
+              helperText="The code cannot be changed."
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
           ) : (
             <TextField
               size="small"
@@ -100,7 +131,7 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
               value={code}
               disabled={saving}
               onChange={(e) => {
-                edited();
+                clearSaveError();
                 setCode(e.target.value);
               }}
               slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_CODE_LENGTH } }}
@@ -115,7 +146,7 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
             value={label}
             disabled={saving}
             onChange={(e) => {
-              edited();
+              clearSaveError();
               setLabel(e.target.value);
             }}
             slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_LABEL_LENGTH } }}
@@ -123,14 +154,16 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
           />
           {option && (
             <FormControlLabel
-              control={<Switch
+              control={
+                <Switch
                   checked={isActive}
                   disabled={saving}
                   onChange={(_, checked) => {
-                    edited();
+                    clearSaveError();
                     setIsActive(checked);
                   }}
-                />}
+                />
+              }
               label="Offered to requesters"
             />
           )}
@@ -149,12 +182,12 @@ function OptionForm({ kind, option, onClose }: { kind: ReferenceKind; option: Re
   );
 }
 
-/** The options of the request form's lists, which can be added to and taken off the form without losing the requests that use them. */
+/** The options of the request form's lists, which an admin adds to, renames and switches on or off. */
 export default function ReferenceOptionsSettings() {
   const settings = useReferenceSettings();
   const toggle = useChangeReferenceOption();
   const { showSuccess } = useNotifications();
-  const [kind, setKind] = useState<ReferenceKind>("BUDGET_CATEGORY");
+  const { view: kind, setView: setKind } = useUrlViewState(listInAddress);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<ReferenceSetting | "new" | null>(null);
 
@@ -177,7 +210,9 @@ export default function ReferenceOptionsSettings() {
   const listLabel = LISTS.find((l) => l.value === kind)?.label ?? "";
   const inList = settings.data.filter((o) => o.kind === kind);
   const term = search.trim().toLowerCase();
-  const rows = inList.filter((o) => term === "" || o.label.toLowerCase().includes(term) || o.code.toLowerCase().includes(term));
+  const rows = inList.filter(
+    (o) => term === "" || o.label.toLowerCase().includes(term) || o.code.toLowerCase().includes(term),
+  );
   const switchOffered = (option: ReferenceSetting, isActive: boolean) =>
     toggle.mutate(
       { id: option.id, change: { label: option.label, isActive } },
@@ -204,7 +239,10 @@ export default function ReferenceOptionsSettings() {
                   setSearch("");
                 }}
               >
-                <ListItemText primary={list.label} slotProps={{ primary: { variant: "body2", fontWeight: list.value === kind ? 600 : 400 } }} />
+                <ListItemText
+                  primary={list.label}
+                  slotProps={{ primary: { variant: "body2", fontWeight: list.value === kind ? 600 : 400 } }}
+                />
                 <Chip size="small" label={settings.data.filter((o) => o.kind === list.value).length} />
               </ListItemButton>
             ))}
@@ -259,18 +297,31 @@ export default function ReferenceOptionsSettings() {
                         </Typography>
                       </TableCell>
                       <TableCell>
-                        <Chip size="small" variant="outlined" label={option.code} sx={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }} />
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label={option.code}
+                          sx={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}
+                        />
                       </TableCell>
                       <TableCell>
                         <Switch
                           checked={option.isActive}
                           disabled={toggle.isPending}
-                          slotProps={{ input: { role: "switch", "aria-label": `Offered on the form, ${option.label}` } }}
+                          slotProps={{
+                            input: { role: "switch", "aria-label": `Offered on the form, ${option.label}` },
+                          }}
                           onChange={(_, checked) => switchOffered(option, checked)}
                         />
                       </TableCell>
                       <TableCell align="right">
-                        <Button size="small" variant="outlined" disabled={toggle.isPending} aria-label={`Change ${option.label}`} onClick={() => setEditing(option)}>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          disabled={toggle.isPending}
+                          aria-label={`Change ${option.label}`}
+                          onClick={() => setEditing(option)}
+                        >
                           Change
                         </Button>
                       </TableCell>
@@ -282,7 +333,9 @@ export default function ReferenceOptionsSettings() {
           )}
         </Box>
       </Stack>
-      {editing && <OptionForm kind={kind} option={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <OptionForm kind={kind} option={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
+      )}
     </>
   );
 }

@@ -399,30 +399,44 @@ function buildMockProcurementApi(user: Person): ProcurementApi {
   };
   let optionCounter = 0;
   const options: ReferenceSetting[] = (Object.keys(LIST_KINDS) as (keyof ProcurementLookups)[]).flatMap((list) =>
-    MOCK_LOOKUPS[list].map((c) => ({ id: String((optionCounter += 1)), kind: LIST_KINDS[list], code: c.value, label: c.label, isActive: true })),
+    MOCK_LOOKUPS[list].map((c) => ({
+      id: String((optionCounter += 1)),
+      kind: LIST_KINDS[list],
+      code: c.value,
+      label: c.label,
+      isActive: true,
+    })),
   );
+  const offered = (kind: ReferenceKind): Choice[] =>
+    options.filter((o) => o.kind === kind && o.isActive).map(({ code, label }) => ({ value: code, label }));
   /** The lists as the form sees them: only the options that are offered. */
-  const offered = (kind: ReferenceKind): Choice[] => options.filter((o) => o.kind === kind && o.isActive).map(({ code, label }) => ({ value: code, label }));
   const currentLookups = (): ProcurementLookups => ({
     budgetCategories: offered("BUDGET_CATEGORY"),
     businessUnits: offered("BUSINESS_UNIT"),
     products: offered("PRODUCT"),
     regions: offered("REGION"),
   });
+  /** Refuses a blank label, or one over the backend's 150 characters. */
   const assertLabel = (label: string): void => {
     if (label.trim() === "" || label.trim().length > 150) throw new Error("Invalid label.");
   };
 
+  /** Refuses the call unless the sample user is a Procurement admin. */
   const assertAdmin = (): void => {
     if (!me.roles.includes("procurement_admin")) throw new Error("You are not allowed to do this.");
   };
 
+  /** Refuses an approver who covers nothing, or a business unit or region the lists do not have. */
   const assertScopes = ({ businessUnits, regions }: BudgetApproverScopes): void => {
     if (businessUnits.length + regions.length === 0) throw new Error("Add at least one business unit or region.");
-    const known = (kind: ReferenceKind, codes: string[]) => codes.every((code) => options.some((o) => o.kind === kind && o.code === code));
-    if (!known("BUSINESS_UNIT", businessUnits) || !known("REGION", regions)) throw new Error("A business unit or region cannot be used.");
+    const known = (kind: ReferenceKind, codes: string[]) =>
+      codes.every((code) => options.some((o) => o.kind === kind && o.code === code));
+    if (!known("BUSINESS_UNIT", businessUnits) || !known("REGION", regions)) {
+      throw new Error("A business unit or region cannot be used.");
+    }
   };
 
+  /** The sample budget approver with this id, or an error when there is none. */
   const findApprover = (id: string): BudgetApproverSetting => {
     const found = approvers.find((a) => a.id === id);
     if (!found) throw new Error("The budget approver was not found.");
@@ -673,16 +687,26 @@ function buildMockProcurementApi(user: Person): ProcurementApi {
     },
     listBudgetApproverSettings: async () => {
       assertAdmin();
-      return approvers.map((a) => ({ ...a, businessUnits: [...a.businessUnits], regions: [...a.regions] })).sort((a, b) => a.name.localeCompare(b.name));
+      return approvers
+        .map((a) => ({ ...a, businessUnits: [...a.businessUnits], regions: [...a.regions] }))
+        .sort((a, b) => a.name.localeCompare(b.name));
     },
     addBudgetApprover: async (email, scopes) => {
       assertAdmin();
       assertScopes(scopes);
       const employee = MOCK_DIRECTORY.find((p) => p.email.toLowerCase() === email.trim().toLowerCase());
       if (!employee) throw new Error("The approver must be an active employee.");
-      if (approvers.some((a) => a.email.toLowerCase() === employee.email.toLowerCase())) throw new Error("That person is a budget approver already.");
+      if (approvers.some((a) => a.email.toLowerCase() === employee.email.toLowerCase())) {
+        throw new Error("That person is a budget approver already.");
+      }
       approverCounter += 1;
-      approvers.push({ id: String(approverCounter), name: employee.name, email: employee.email, isActive: true, ...scopes });
+      approvers.push({
+        id: String(approverCounter),
+        name: employee.name,
+        email: employee.email,
+        isActive: true,
+        ...scopes,
+      });
     },
     changeBudgetApprover: async (id, { isActive, ...scopes }) => {
       assertAdmin();
@@ -691,14 +715,18 @@ function buildMockProcurementApi(user: Person): ProcurementApi {
     },
     listReferenceSettings: async () => {
       assertAdmin();
-      return options.map((o) => ({ ...o })).sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
+      return options
+        .map((o) => ({ ...o }))
+        .sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
     },
     addReferenceOption: async ({ kind, code, label }: NewReferenceOption) => {
       assertAdmin();
       const trimmed = code.trim();
       if (trimmed === "" || trimmed.length > 50) throw new Error("Invalid code.");
       assertLabel(label);
-      if (options.some((o) => o.kind === kind && o.code === trimmed)) throw new Error("That code is in the list already.");
+      if (options.some((o) => o.kind === kind && o.code === trimmed)) {
+        throw new Error("That code is in the list already.");
+      }
       options.push({ id: String((optionCounter += 1)), kind, code: trimmed, label: label.trim(), isActive: true });
     },
     changeReferenceOption: async (id: string, { label, isActive }: ReferenceOptionChange) => {

@@ -60,7 +60,8 @@ export function useProcurementTeamRailGate(enabled: boolean): ProcurementTeamRai
 }
 
 export function procurementTeamVisibility(gate: ProcurementTeamRailGate): VisibilityAnswer {
-  const canSee = (sectionId: string) => (sectionId === PROCUREMENT_WORKSPACE_ITEM.settings ? gate.isAdmin : gate.canSee);
+  const canSee = (sectionId: string) =>
+    sectionId === PROCUREMENT_WORKSPACE_ITEM.settings ? gate.isAdmin : gate.canSee;
   return gate.error
     ? { canSee, resolving: gate.isResolving, error: gate.error, retry: gate.retry }
     : { canSee, resolving: gate.isResolving, retry: () => undefined };

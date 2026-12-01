@@ -23,7 +23,10 @@ const SECTIONS = [
   { path: workspacePaths.settingsOptions, label: "Form options" },
 ] as const;
 
-/** What a Procurement admin keeps for the request form: who the budget approvers are, and the options of its lists. Each section is its own route. */
+/**
+ * What a Procurement admin keeps for the request form: who the budget approvers are, and the options of its lists.
+ * Each section is its own route.
+ */
 export default function SettingsPage() {
   const { pathname } = useLocation();
   const current = SECTIONS.find((s) => pathname.startsWith(s.path))?.path ?? false;

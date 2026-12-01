@@ -355,43 +355,59 @@ export type ReferenceKind = "BUDGET_CATEGORY" | "BUSINESS_UNIT" | "PRODUCT" | "R
 
 /** An option of one of those lists, offered to requesters or not. */
 export interface ReferenceSetting {
+  /** The option's identifier. */
   id: string;
+  /** The list the option belongs to. */
   kind: ReferenceKind;
   /** What the option is stored as; it cannot be changed once added. */
   code: string;
+  /** The name requesters see. */
   label: string;
+  /** Whether requesters are offered the option. */
   isActive: boolean;
 }
 
 /** A new option for one of the lists. */
 export interface NewReferenceOption {
+  /** The list to add the option to. */
   kind: ReferenceKind;
+  /** What the option is stored as; it cannot be changed once added. */
   code: string;
+  /** The name requesters see. */
   label: string;
 }
 
 /** What Settings changes about an option: its label, and whether it is offered. */
 export interface ReferenceOptionChange {
+  /** The new name requesters see. */
   label: string;
+  /** Whether requesters are offered the option. */
   isActive: boolean;
 }
 
 /** The business units and regions a budget approver covers, by code. */
 export interface BudgetApproverScopes {
+  /** The codes of the business units. */
   businessUnits: string[];
+  /** The codes of the regions. */
   regions: string[];
 }
 
 /** A budget approver as Settings shows them, offered to requesters or not. */
 export interface BudgetApproverSetting extends BudgetApproverScopes {
+  /** The approver's identifier. */
   id: string;
+  /** The approver's name. */
   name: string;
+  /** The approver's email. */
   email: string;
+  /** Whether requesters are offered the approver. */
   isActive: boolean;
 }
 
 /** What Settings changes about a budget approver; the scopes replace the old ones. */
 export interface BudgetApproverChange extends BudgetApproverScopes {
+  /** Whether requesters are offered the approver. */
   isActive: boolean;
 }
 

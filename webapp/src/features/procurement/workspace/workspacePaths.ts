@@ -20,8 +20,11 @@ export const workspacePaths = {
   approvals: `${WORKSPACE_PATH}/approvals`,
   approval: (requestId: string): string => `${WORKSPACE_PATH}/approvals/${encodeURIComponent(requestId)}`,
   queue: `${WORKSPACE_PATH}/requests`,
+  /** Settings, for Procurement admins; it opens the budget approvers. */
   settings: `${WORKSPACE_PATH}/settings`,
+  /** The budget approvers section of Settings. */
   settingsBudgetApprovers: `${WORKSPACE_PATH}/settings/budget-approvers`,
+  /** The form options section of Settings. */
   settingsOptions: `${WORKSPACE_PATH}/settings/options`,
   request: (requestId: string): string => `${WORKSPACE_PATH}/requests/${encodeURIComponent(requestId)}`,
 } as const;

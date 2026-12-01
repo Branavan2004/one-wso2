@@ -47,45 +47,73 @@ export interface BackendBudgetApprover {
   name: string;
 }
 
+/** An option of one of the request form's lists, as the settings show it, offered or not. */
 export interface BackendReferenceSetting {
+  /** The option's identifier. */
   id: number;
+  /** The list the option belongs to. */
   type: "BUDGET_CATEGORY" | "BUSINESS_UNIT" | "PRODUCT" | "REGION";
+  /** What the option is stored as; it cannot change once added. */
   code: string;
+  /** The name requesters see. */
   label: string;
+  /** Whether requesters are offered the option. */
   isActive: boolean;
 }
 
+/** A new option for one of the form's lists. */
 export interface BackendNewReferenceItem {
+  /** The list to add the option to. */
   type: BackendReferenceSetting["type"];
+  /** What the option is stored as; at most 50 characters. */
   code: string;
+  /** The name requesters see; at most 150 characters. */
   label: string;
 }
 
+/** What a change to an option replaces. */
 export interface BackendReferenceItemChange {
+  /** The new name requesters see; at most 150 characters. */
   label: string;
+  /** Whether requesters are offered the option. */
   isActive: boolean;
 }
 
+/** A business unit or region that a budget approver covers. */
 export interface BackendBudgetScope {
+  /** Whether `code` is a business unit or a region. */
   scopeType: "BUSINESS_UNIT" | "REGION";
+  /** The code of the business unit or region. */
   code: string;
 }
 
+/** A budget approver as the settings show it, offered or not. */
 export interface BackendBudgetApproverSetting {
+  /** The approver's identifier. */
   id: number;
+  /** The approver's name. */
   name: string;
+  /** The approver's email. */
   email: string;
+  /** Whether requesters are offered the approver. */
   isActive: boolean;
+  /** The business units and regions the approver covers. */
   scopes: BackendBudgetScope[];
 }
 
+/** An employee to make a budget approver. */
 export interface BackendNewBudgetApprover {
+  /** The employee's email. */
   email: string;
+  /** The business units and regions the approver covers; at least one. */
   scopes: BackendBudgetScope[];
 }
 
+/** What a change to a budget approver replaces. */
 export interface BackendBudgetApproverChange {
+  /** Whether requesters are offered the approver. */
   isActive: boolean;
+  /** The business units and regions the approver covers, which replace the old ones; at least one. */
   scopes: BackendBudgetScope[];
 }
 

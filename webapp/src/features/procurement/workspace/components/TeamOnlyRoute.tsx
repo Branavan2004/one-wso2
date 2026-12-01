@@ -45,7 +45,8 @@ export default function TeamOnlyRoute({ adminOnly = false }: { adminOnly?: boole
       {me.isPending && !me.isError && <Skeleton variant="rounded" height={200} />}
       {me.data && !allowed(me.data.roles) && (
         <Alert severity="info">
-          These screens are for {adminOnly ? "Procurement admins" : "the Procurement team"}. You don't have access to them.
+          These screens are for {adminOnly ? "Procurement admins" : "the Procurement team"}. You don't have access to
+          them.
         </Alert>
       )}
       {me.data && allowed(me.data.roles) && <Outlet />}

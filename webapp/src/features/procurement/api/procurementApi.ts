@@ -149,6 +149,7 @@ export interface ProcurementApi {
   changeBudgetApprover: (id: string, change: BudgetApproverChange) => Promise<void>;
   /** The options of every list of the form, offered to requesters or not. Procurement admins only. */
   listReferenceSettings: () => Promise<ReferenceSetting[]>;
+  /** Add an option to one of the form's lists. */
   addReferenceOption: (option: NewReferenceOption) => Promise<void>;
   /** Change an option's label and whether it is offered. Its code cannot change. */
   changeReferenceOption: (id: string, change: ReferenceOptionChange) => Promise<void>;
@@ -349,7 +350,8 @@ function createHttpProcurementApi(getAccessToken: () => Promise<string>, user: P
     removeCollaborator: async (requestId, email) => {
       await authedDelete(urls.requestCollaborator(requestId, email), await getAccessToken());
     },
-    listBudgetApproverSettings: async () => toBudgetApproverSettings(await get<BackendBudgetApproverSetting[]>(urls.settingsBudgetApprovers)),
+    listBudgetApproverSettings: async () =>
+      toBudgetApproverSettings(await get<BackendBudgetApproverSetting[]>(urls.settingsBudgetApprovers)),
     addBudgetApprover: async (email, scopes) => {
       const body: BackendNewBudgetApprover = { email, scopes: toBackendScopes(scopes) };
       await authedPost(urls.settingsBudgetApprovers, await getAccessToken(), body);
@@ -358,7 +360,8 @@ function createHttpProcurementApi(getAccessToken: () => Promise<string>, user: P
       const body: BackendBudgetApproverChange = { isActive, scopes: toBackendScopes(scopes) };
       await authedPut(urls.settingsBudgetApprover(id), await getAccessToken(), body);
     },
-    listReferenceSettings: async () => toReferenceSettings(await get<BackendReferenceSetting[]>(urls.settingsReferenceData)),
+    listReferenceSettings: async () =>
+      toReferenceSettings(await get<BackendReferenceSetting[]>(urls.settingsReferenceData)),
     addReferenceOption: async ({ kind, code, label }) => {
       const body: BackendNewReferenceItem = { type: kind, code, label };
       await authedPost(urls.settingsReferenceData, await getAccessToken(), body);

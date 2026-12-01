@@ -53,21 +53,41 @@ import {
   useBudgetApproverSettings,
   useChangeBudgetApprover,
   useDirectorySearch,
-  useProcurementLookups,
+  useReferenceSettings,
 } from "../../api/useProcurement";
 import { MIN_DIRECTORY_QUERY } from "../../request-form/requestFormModel";
-import type { BudgetApproverScopes, BudgetApproverSetting, Choice, Person, ProcurementLookups } from "../../types";
+import type {
+  BudgetApproverScopes,
+  BudgetApproverSetting,
+  Choice,
+  Person,
+  ReferenceKind,
+  ReferenceSetting,
+} from "../../types";
 
+/** A person as the employee search lists them: their name, then their email in brackets. */
 const personLabel = (person: Person): string => `${person.name} (${person.email})`;
 
-/** The list's options, plus any saved code the list no longer offers, which stays chosen and shows as its code. */
+/** The list's options, plus any saved code the list does not hold, which stays chosen and shows as its code. */
 const withSaved = (list: Choice[], codes: string[]): Choice[] => [
   ...list,
   ...codes.filter((code) => !list.some((c) => c.value === code)).map((code) => ({ value: code, label: code })),
 ];
 
+/** The options of one list as choices, switched-off ones included, so a saved scope keeps its name. */
+const choicesOf = (options: ReferenceSetting[], kind: ReferenceKind): Choice[] =>
+  options.filter((o) => o.kind === kind).map(({ code, label }) => ({ value: code, label }));
+
+/** The options of one list that a checklist shows: those requesters are offered, and the ones already covered. */
+const checklistChoicesOf = (options: ReferenceSetting[], kind: ReferenceKind, covered: string[]): Choice[] =>
+  options
+    .filter((o) => o.kind === kind && (o.isActive || covered.includes(o.code)))
+    .map(({ code, label }) => ({ value: code, label }));
+
+/** The label of the option with this code, or the code itself when the list does not have it. */
 const labelOf = (list: Choice[], code: string): string => list.find((c) => c.value === code)?.label ?? code;
 
+/** The first letters of the first two words of a name, for an avatar. */
 const initials = (name: string): string =>
   name
     .split(/\s+/)
@@ -76,28 +96,35 @@ const initials = (name: string): string =>
     .map((part) => part[0].toUpperCase())
     .join("");
 
-const joinWithOr = (labels: string[]): string => (labels.length < 2 ? labels.join("") : `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}`);
+/** Labels as a phrase: "A", "A or B", "A, B or C". */
+const joinWithOr = (labels: string[]): string =>
+  labels.length < 2 ? labels.join("") : `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}`;
 
 const SHOWN_CHIPS = 2;
 
-/** The first few labels as chips, and the rest as a "+N" chip that names them on hover. */
-function ScopeChips({ labels }: { labels: string[] }) {
-  if (labels.length === 0) {
+/** The first few scopes as chips, and the rest as a "+N" chip that names them on hover. */
+function ScopeChips({ scopes }: { scopes: Choice[] }) {
+  if (scopes.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary">
         None
       </Typography>
     );
   }
-  const rest = labels.slice(SHOWN_CHIPS);
+  const rest = scopes.slice(SHOWN_CHIPS).map((scope) => scope.label);
   return (
     <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
-      {labels.slice(0, SHOWN_CHIPS).map((label) => (
-        <Chip key={label} size="small" label={label} />
+      {scopes.slice(0, SHOWN_CHIPS).map((scope) => (
+        <Chip key={scope.value} size="small" label={scope.label} />
       ))}
       {rest.length > 0 && (
         <Tooltip title={rest.join(", ")}>
-          <Chip size="small" variant="outlined" label={`+${rest.length}`} aria-label={`${rest.length} more: ${rest.join(", ")}`} />
+          <Chip
+            size="small"
+            variant="outlined"
+            label={`+${rest.length}`}
+            aria-label={`${rest.length} more: ${rest.join(", ")}`}
+          />
         </Tooltip>
       )}
     </Stack>
@@ -129,11 +156,19 @@ function ScopeChecklist({
             · {codes.length} of {options.length}
           </Typography>
         </Typography>
-        <Button size="small" disabled={disabled || options.length === 0} onClick={() => onChange(all ? [] : options.map((o) => o.value))}>
+        <Button
+          size="small"
+          disabled={disabled || options.length === 0}
+          onClick={() => onChange(all ? [] : options.map((o) => o.value))}
+        >
           {all ? "Clear" : "Select all"}
         </Button>
       </Stack>
-      <Box role="group" aria-label={label} sx={{ border: 1, borderColor: "divider", borderRadius: 1, height: 196, overflowY: "auto", px: 1.5, mt: 0.5 }}>
+      <Box
+        role="group"
+        aria-label={label}
+        sx={{ border: 1, borderColor: "divider", borderRadius: 1, height: 196, overflowY: "auto", px: 1.5, mt: 0.5 }}
+      >
         <Stack>
           {options.map((o) => (
             <FormControlLabel
@@ -144,7 +179,9 @@ function ScopeChecklist({
                 <Checkbox
                   size="small"
                   checked={codes.includes(o.value)}
-                  onChange={(_, checked) => onChange(checked ? [...codes, o.value] : codes.filter((code) => code !== o.value))}
+                  onChange={(_, checked) =>
+                    onChange(checked ? [...codes, o.value] : codes.filter((code) => code !== o.value))
+                  }
                 />
               }
             />
@@ -156,7 +193,15 @@ function ScopeChecklist({
 }
 
 /** The pop-up for adding a budget approver, or changing one, which cannot be dismissed while a save runs. */
-function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApproverSetting | null; lookups: ProcurementLookups; onClose: () => void }) {
+function ApproverForm({
+  approver,
+  reference,
+  onClose,
+}: {
+  approver: BudgetApproverSetting | null;
+  reference: ReferenceSetting[];
+  onClose: () => void;
+}) {
   const add = useAddBudgetApprover();
   const change = useChangeBudgetApprover();
   const { showSuccess } = useNotifications();
@@ -164,32 +209,48 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [isActive, setIsActive] = useState(approver?.isActive ?? true);
-  const [scopes, setScopes] = useState<BudgetApproverScopes>({ businessUnits: approver?.businessUnits ?? [], regions: approver?.regions ?? [] });
+  const [scopes, setScopes] = useState<BudgetApproverScopes>({
+    businessUnits: approver?.businessUnits ?? [],
+    regions: approver?.regions ?? [],
+  });
   const search = useDirectorySearch(query, false);
   const saving = add.isPending || change.isPending;
   const failure = add.error ?? change.error;
-  const edited = () => {
+  const clearSaveError = () => {
     add.reset();
     change.reset();
   };
   const options = [...(search.data ?? []), ...(chosen ? [chosen] : [])].filter(
-    (person, index, all) => all.findIndex((other) => other.email.toLowerCase() === person.email.toLowerCase()) === index,
+    (person, index, all) =>
+      all.findIndex((other) => other.email.toLowerCase() === person.email.toLowerCase()) === index,
   );
   const person: { name: string; email: string } | null = approver ?? chosen;
   const hasScope = scopes.businessUnits.length + scopes.regions.length > 0;
+  const unitChoices = choicesOf(reference, "BUSINESS_UNIT");
+  const regionChoices = choicesOf(reference, "REGION");
   const covered = [
-    ...scopes.businessUnits.map((code) => labelOf(lookups.businessUnits, code)),
-    ...scopes.regions.map((code) => labelOf(lookups.regions, code)),
+    ...scopes.businessUnits.map((code) => labelOf(unitChoices, code)),
+    ...scopes.regions.map((code) => labelOf(regionChoices, code)),
   ];
-  const done = (message: string) => ({
+  const offeredMessage = !hasScope
+    ? "Choose at least one business unit or region, so there is someone for requesters to be offered this approver."
+    : isActive
+      ? `Requesters in ${joinWithOr(covered)} will be offered ${person?.name ?? "this person"} as a budget approver.`
+      : `${person?.name ?? "This person"} is switched off, so requesters will not be offered them.`;
+  const closeWithMessage = (message: string) => ({
     onSuccess: () => {
       showSuccess(message);
       onClose();
     },
   });
   const save = () => {
-    if (approver) change.mutate({ id: approver.id, change: { isActive, ...scopes } }, done(`${approver.name} was updated.`));
-    else if (chosen) add.mutate({ email: chosen.email, scopes }, done(`${chosen.name} is now a budget approver.`));
+    if (approver)
+      change.mutate(
+        { id: approver.id, change: { isActive, ...scopes } },
+        closeWithMessage(`${approver.name} was updated.`),
+      );
+    else if (chosen)
+      add.mutate({ email: chosen.email, scopes }, closeWithMessage(`${chosen.name} is now a budget approver.`));
   };
 
   return (
@@ -198,7 +259,12 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
       <DialogContent>
         <Stack spacing={2.5} sx={{ pt: 1 }}>
           {person ? (
-            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ border: 1, borderColor: "divider", borderRadius: 1, px: 1.5, py: 1 }}>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              alignItems="center"
+              sx={{ border: 1, borderColor: "divider", borderRadius: 1, px: 1.5, py: 1 }}
+            >
               <Avatar sx={{ width: 36, height: 36, fontSize: 13 }}>{initials(person.name)}</Avatar>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography variant="body2" fontWeight={500}>
@@ -213,7 +279,7 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
                   size="small"
                   disabled={saving}
                   onClick={() => {
-                    edited();
+                    clearSaveError();
                     setChosen(null);
                   }}
                 >
@@ -236,7 +302,7 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
               filterOptions={(all) => all}
               noOptionsText="No matching employee"
               onChange={(_, next) => {
-                edited();
+                clearSaveError();
                 setChosen(next);
               }}
               onInputChange={(_, next, reason) => setQuery(reason === "input" ? next : "")}
@@ -254,40 +320,40 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5}>
             <ScopeChecklist
               label="Business units"
-              list={lookups.businessUnits}
+              list={checklistChoicesOf(reference, "BUSINESS_UNIT", approver?.businessUnits ?? [])}
               codes={scopes.businessUnits}
               disabled={saving}
               onChange={(businessUnits) => {
-                edited();
+                clearSaveError();
                 setScopes((s) => ({ ...s, businessUnits }));
               }}
             />
             <ScopeChecklist
               label="Regions"
-              list={lookups.regions}
+              list={checklistChoicesOf(reference, "REGION", approver?.regions ?? [])}
               codes={scopes.regions}
               disabled={saving}
               onChange={(regions) => {
-                edited();
+                clearSaveError();
                 setScopes((s) => ({ ...s, regions }));
               }}
             />
           </Stack>
           <Alert severity="info" icon={false} sx={{ bgcolor: "action.hover" }}>
-            {hasScope
-              ? `Requesters in ${joinWithOr(covered)} will be offered ${person?.name ?? "this person"} as a budget approver.`
-              : "Choose at least one business unit or region, so there is someone for requesters to be offered this approver."}
+            {offeredMessage}
           </Alert>
           {approver && (
             <FormControlLabel
-              control={<Switch
+              control={
+                <Switch
                   checked={isActive}
                   disabled={saving}
                   onChange={(_, checked) => {
-                    edited();
+                    clearSaveError();
                     setIsActive(checked);
                   }}
-                />}
+                />
+              }
               label="Offered to requesters"
             />
           )}
@@ -306,39 +372,44 @@ function ApproverForm({ approver, lookups, onClose }: { approver: BudgetApprover
   );
 }
 
-type Show = "all" | "offered" | "off";
+/** Which approvers the table shows: all of them, those requesters are offered, or those they are not. */
+type OfferedFilter = "all" | "offered" | "off";
 
 /** Who can be chosen as a budget approver on a request, and for which business units and regions. */
 export default function BudgetApproversSettings() {
   const approvers = useBudgetApproverSettings();
-  const lookups = useProcurementLookups();
+  const reference = useReferenceSettings();
   const toggle = useChangeBudgetApprover();
   const { showSuccess } = useNotifications();
   const [editing, setEditing] = useState<BudgetApproverSetting | "new" | null>(null);
   const [search, setSearch] = useState("");
-  const [show, setShow] = useState<Show>("all");
+  const [show, setShow] = useState<OfferedFilter>("all");
 
-  if (approvers.isError) {
+  const failed = approvers.isError ? approvers : reference.isError ? reference : null;
+  if (failed) {
     return (
       <Alert
         severity="error"
         action={
-          <Button color="inherit" size="small" onClick={() => void approvers.refetch()}>
+          <Button color="inherit" size="small" onClick={() => void failed.refetch()}>
             Retry
           </Button>
         }
       >
-        {describeError(approvers.error)}
+        {describeError(failed.error)}
       </Alert>
     );
   }
-  if (!approvers.data) return <Skeleton variant="rounded" height={240} />;
+  if (!approvers.data || !reference.data) return <Skeleton variant="rounded" height={240} />;
 
-  const names = lookups.data ?? { budgetCategories: [], businessUnits: [], products: [], regions: [] };
+  const unitChoices = choicesOf(reference.data, "BUSINESS_UNIT");
+  const regionChoices = choicesOf(reference.data, "REGION");
   const offeredCount = approvers.data.filter((a) => a.isActive).length;
   const term = search.trim().toLowerCase();
   const rows = approvers.data.filter(
-    (a) => (show === "all" || a.isActive === (show === "offered")) && (term === "" || a.name.toLowerCase().includes(term) || a.email.toLowerCase().includes(term)),
+    (a) =>
+      (show === "all" || a.isActive === (show === "offered")) &&
+      (term === "" || a.name.toLowerCase().includes(term) || a.email.toLowerCase().includes(term)),
   );
   const switchOffered = (approver: BudgetApproverSetting, isActive: boolean) =>
     toggle.mutate(
@@ -348,19 +419,6 @@ export default function BudgetApproversSettings() {
 
   return (
     <>
-      {lookups.isError && (
-        <Alert
-          severity="warning"
-          sx={{ mb: 2 }}
-          action={
-            <Button color="inherit" size="small" onClick={() => void lookups.refetch()}>
-              Retry
-            </Button>
-          }
-        >
-          The business units and regions could not be loaded, so they show as codes. {describeError(lookups.error)}
-        </Alert>
-      )}
       {toggle.isError && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {describeError(toggle.error)}
@@ -385,13 +443,19 @@ export default function BudgetApproversSettings() {
             },
           }}
         />
-        <ToggleButtonGroup size="small" exclusive value={show} onChange={(_, next: Show | null) => next && setShow(next)} aria-label="Show">
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={show}
+          onChange={(_, next: OfferedFilter | null) => next && setShow(next)}
+          aria-label="Show"
+        >
           <ToggleButton value="all">All {approvers.data.length}</ToggleButton>
           <ToggleButton value="offered">Offered {offeredCount}</ToggleButton>
           <ToggleButton value="off">Not offered {approvers.data.length - offeredCount}</ToggleButton>
         </ToggleButtonGroup>
         <Box sx={{ flex: 1 }} />
-        <Button variant="contained" disabled={!lookups.data} onClick={() => setEditing("new")}>
+        <Button variant="contained" onClick={() => setEditing("new")}>
           Add budget approver
         </Button>
       </Stack>
@@ -428,10 +492,17 @@ export default function BudgetApproversSettings() {
                     </Stack>
                   </TableCell>
                   <TableCell>
-                    <ScopeChips labels={approver.businessUnits.map((code) => labelOf(names.businessUnits, code))} />
+                    <ScopeChips
+                      scopes={approver.businessUnits.map((code) => ({
+                        value: code,
+                        label: labelOf(unitChoices, code),
+                      }))}
+                    />
                   </TableCell>
                   <TableCell>
-                    <ScopeChips labels={approver.regions.map((code) => labelOf(names.regions, code))} />
+                    <ScopeChips
+                      scopes={approver.regions.map((code) => ({ value: code, label: labelOf(regionChoices, code) }))}
+                    />
                   </TableCell>
                   <TableCell>
                     <Switch
@@ -442,7 +513,13 @@ export default function BudgetApproversSettings() {
                     />
                   </TableCell>
                   <TableCell align="right">
-                    <Button size="small" variant="outlined" disabled={toggle.isPending} aria-label={`Change ${approver.name}`} onClick={() => setEditing(approver)}>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={toggle.isPending}
+                      aria-label={`Change ${approver.name}`}
+                      onClick={() => setEditing(approver)}
+                    >
                       Change
                     </Button>
                   </TableCell>
@@ -452,8 +529,12 @@ export default function BudgetApproversSettings() {
           </Table>
         </TableContainer>
       )}
-      {editing && lookups.data && (
-        <ApproverForm approver={editing === "new" ? null : editing} lookups={lookups.data} onClose={() => setEditing(null)} />
+      {editing && (
+        <ApproverForm
+          approver={editing === "new" ? null : editing}
+          reference={reference.data}
+          onClose={() => setEditing(null)}
+        />
       )}
     </>
   );

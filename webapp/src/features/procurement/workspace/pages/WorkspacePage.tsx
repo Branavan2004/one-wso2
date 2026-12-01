@@ -32,14 +32,16 @@ const SETTINGS = {
   subtitle: "Choose who can be a budget approver, and the options that requesters pick from on the request form.",
 };
 
+/** The frames of the screens that have their own, found by how the address starts; any other screen takes REQUESTS. */
+const FRAMES = [
+  { path: workspacePaths.approvals, ...APPROVALS },
+  { path: workspacePaths.settings, ...SETTINGS },
+];
+
 /** The frame of the Procurement perspective's screens, worded for the screen the person is on. */
 export default function WorkspacePage() {
   const { pathname } = useLocation();
-  const { title, subtitle } = pathname.startsWith(workspacePaths.approvals)
-    ? APPROVALS
-    : pathname.startsWith(workspacePaths.settings)
-      ? SETTINGS
-      : REQUESTS;
+  const { title, subtitle } = FRAMES.find((frame) => pathname.startsWith(frame.path)) ?? REQUESTS;
   return (
     <ProcurementShell title={title} subtitle={subtitle}>
       <Outlet />

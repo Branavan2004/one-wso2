@@ -50,15 +50,23 @@ export const PROCUREMENT_APPS: readonly MenuApp[] = [
 export const PROCUREMENT_WORKSPACE_ITEM = {
   approvals: "procurement-approvals",
   queue: "procurement-team-queue",
+  /** The Settings row, for Procurement admins. */
   settings: "procurement-settings",
 } as const;
 
-/** The rail rows only the Procurement team sees, and Settings only for its admins. Approvals is open to everyone, so the team's role check does not claim it. */
-export const PROCUREMENT_TEAM_ITEM_IDS: ReadonlySet<string> = new Set([PROCUREMENT_WORKSPACE_ITEM.queue, PROCUREMENT_WORKSPACE_ITEM.settings]);
+/**
+ * The rail rows only the Procurement team sees, and Settings only for its admins. Approvals is open to everyone,
+ * so the team's role check does not claim it.
+ */
+export const PROCUREMENT_TEAM_ITEM_IDS: ReadonlySet<string> = new Set([
+  PROCUREMENT_WORKSPACE_ITEM.queue,
+  PROCUREMENT_WORKSPACE_ITEM.settings,
+]);
 
 /**
  * The Procurement perspective: approvals for anyone a request names as an
- * approver, then the approved requests the team assigns and handles.
+ * approver, the approved requests the team assigns and handles, and the
+ * settings that its admins keep.
  */
 export const PROCUREMENT_TEAM_APPS: readonly MenuApp[] = [
   {

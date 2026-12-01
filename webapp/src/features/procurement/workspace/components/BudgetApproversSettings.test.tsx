@@ -20,6 +20,7 @@ import BudgetApproversSettings from "./BudgetApproversSettings";
 
 const state = vi.hoisted(() => ({
   approvers: {} as Record<string, unknown>,
+  reference: {} as Record<string, unknown>,
   add: { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null as unknown },
   change: { mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false, error: null as unknown },
 }));
@@ -29,16 +30,7 @@ vi.mock("../../api/useProcurement", () => ({
   useBudgetApproverSettings: () => state.approvers,
   useAddBudgetApprover: () => state.add,
   useChangeBudgetApprover: () => state.change,
-  useProcurementLookups: () => ({
-    data: {
-      budgetCategories: [],
-      businessUnits: [{ value: "BU-1", label: "Sales" }, { value: "BU-2", label: "Engineering" }],
-      products: [],
-      regions: [{ value: "REG-1", label: "Global" }],
-    },
-    isError: false,
-    refetch: vi.fn(),
-  }),
+  useReferenceSettings: () => state.reference,
   useDirectorySearch: (query: string) => ({
     data: query.trim().length >= 3 ? [{ id: "drew.parker@example.com", name: "Drew Parker", email: "drew.parker@example.com" }] : [],
     isFetching: false,
@@ -48,9 +40,17 @@ vi.mock("../../api/useProcurement", () => ({
 
 const approver = (patch = {}) => ({ id: "10", name: "Budget Owner", email: "budget.owner@example.com", isActive: true, businessUnits: ["BU-1"], regions: ["REG-1"], ...patch });
 const loaded = (data: unknown[]) => ({ data, isError: false, refetch: vi.fn() });
+const unit = (code: string, label: string, isActive = true) => ({ id: code, kind: "BUSINESS_UNIT", code, label, isActive });
 const succeed = (_v: unknown, o?: { onSuccess?: () => void }) => o?.onSuccess?.();
 
 beforeEach(() => {
+  state.reference = loaded([
+    unit("BU-1", "Sales"),
+    unit("BU-2", "Engineering"),
+    unit("BU-X", "Legacy unit", false),
+    { id: "REG-1", kind: "REGION", code: "REG-1", label: "Global", isActive: true },
+    { id: "CAT-1", kind: "BUDGET_CATEGORY", code: "CAT-1", label: "Software", isActive: true },
+  ]);
   state.approvers = loaded([approver(), approver({ id: "11", name: "Regional Owner", email: "regional.owner@example.com", isActive: false, businessUnits: ["BU-X"], regions: [] })]);
   state.add.mutate.mockReset().mockImplementation(succeed);
   state.change.mutate.mockReset().mockImplementation(succeed);
@@ -65,14 +65,14 @@ beforeEach(() => {
 });
 
 describe("BudgetApproversSettings", () => {
-  it("lists each approver with initials and what they cover by name, a saved code the lists no longer offer by its code, and whether they are offered", () => {
+  it("lists each approver with initials and what they cover by name, a switched-off option by its name too, and whether they are offered", () => {
     render(<BudgetApproversSettings />);
     const rows = screen.getAllByRole("row");
     expect(within(rows[1]).getByText("BO")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Sales")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Global")).toBeInTheDocument();
     expect(within(rows[1]).getByRole("switch", { name: "Offered to requesters, Budget Owner" })).toBeChecked();
-    expect(within(rows[2]).getByText("BU-X")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("Legacy unit")).toBeInTheDocument();
     expect(within(rows[2]).getByText("None")).toBeInTheDocument();
     expect(within(rows[2]).getByRole("switch", { name: "Offered to requesters, Regional Owner" })).not.toBeChecked();
   });
@@ -169,7 +169,7 @@ describe("BudgetApproversSettings", () => {
     await user.click(screen.getByRole("button", { name: "Change Regional Owner" }));
     const dialog = screen.getByRole("dialog", { name: "Change Regional Owner" });
     expect(within(dialog).getByText("A business unit or region cannot be used.")).toBeInTheDocument();
-    await user.click(within(within(dialog).getByRole("group", { name: "Business units" })).getByRole("checkbox", { name: "BU-X" }));
+    await user.click(within(within(dialog).getByRole("group", { name: "Business units" })).getByRole("checkbox", { name: "Legacy unit" }));
     expect(within(dialog).getByRole("button", { name: "Save changes" })).toBeDisabled();
     expect(within(dialog).getByText(/Choose at least one business unit or region/)).toBeInTheDocument();
   });
@@ -193,6 +193,43 @@ describe("BudgetApproversSettings", () => {
     render(<BudgetApproversSettings />);
     expect(screen.getByRole("button", { name: "Change Budget Owner" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Change Regional Owner" })).toBeDisabled();
+  });
+
+  it("says the approver will not be offered when the dialog's Offered switch is off, and who will be when it is on", async () => {
+    const user = userEvent.setup();
+    render(<BudgetApproversSettings />);
+    await user.click(screen.getByRole("button", { name: "Change Budget Owner" }));
+    const dialog = screen.getByRole("dialog", { name: "Change Budget Owner" });
+    expect(within(dialog).getByText("Requesters in Sales or Global will be offered Budget Owner as a budget approver.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("switch", { name: "Offered to requesters" }));
+    expect(within(dialog).getByText("Budget Owner is switched off, so requesters will not be offered them.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/will be offered Budget Owner/)).toBeNull();
+  });
+
+  it("offers a switched-off option in the dialog only to an approver who already covers it", async () => {
+    const user = userEvent.setup();
+    render(<BudgetApproversSettings />);
+    await user.click(screen.getByRole("button", { name: "Add budget approver" }));
+    const adding = screen.getByRole("dialog", { name: "Add a budget approver" });
+    expect(within(within(adding).getByRole("group", { name: "Business units" })).queryByRole("checkbox", { name: "Legacy unit" })).toBeNull();
+    await user.click(within(adding).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Change Budget Owner" }));
+    const changing = screen.getByRole("dialog", { name: "Change Budget Owner" });
+    expect(within(within(changing).getByRole("group", { name: "Business units" })).queryByRole("checkbox", { name: "Legacy unit" })).toBeNull();
+    await user.click(within(changing).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Change Regional Owner" }));
+    const covering = screen.getByRole("dialog", { name: "Change Regional Owner" });
+    expect(within(covering).getByRole("checkbox", { name: "Legacy unit" })).toBeChecked();
+  });
+
+  it("says so when the options that name the scopes could not be read, and offers a Retry", async () => {
+    const refetch = vi.fn();
+    state.reference = { data: undefined, isError: true, error: new Error("Forbidden."), refetch };
+    const user = userEvent.setup();
+    render(<BudgetApproversSettings />);
+    expect(screen.getByText("Forbidden.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 
   it("says so when the approvers could not be read, and offers a Retry", async () => {

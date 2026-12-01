@@ -102,6 +102,7 @@ export const toEngagementChoices = (items: BackendEngagementOption[]): Choice[] 
 export const toBudgetApprovers = (items: BackendBudgetApprover[]): BudgetApproverOption[] =>
   items.map(({ id, name }) => ({ id: String(id), name }));
 
+/** The budget approvers Settings shows, with what each covers split into business units and regions. */
 export const toBudgetApproverSettings = (items: BackendBudgetApproverSetting[]): BudgetApproverSetting[] =>
   items.map(({ id, name, email, isActive, scopes }) => ({
     id: String(id),
@@ -112,9 +113,11 @@ export const toBudgetApproverSettings = (items: BackendBudgetApproverSetting[]):
     regions: scopes.filter((s) => s.scopeType === "REGION").map((s) => s.code),
   }));
 
+/** The options Settings shows, each with the list it belongs to. */
 export const toReferenceSettings = (items: BackendReferenceSetting[]): ReferenceSetting[] =>
   items.map(({ id, type, code, label, isActive }) => ({ id: String(id), kind: type, code, label, isActive }));
 
+/** The business units and regions a budget approver covers, as the backend takes them. */
 export const toBackendScopes = ({ businessUnits, regions }: BudgetApproverScopes): BackendBudgetScope[] => [
   ...businessUnits.map((code): BackendBudgetScope => ({ scopeType: "BUSINESS_UNIT", code })),
   ...regions.map((code): BackendBudgetScope => ({ scopeType: "REGION", code })),
