@@ -17,12 +17,13 @@
 // Every Engagement App read, one hook per screen's data.
 
 import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useRef } from "react";
 import { authedGet } from "@api/http";
 import { httpRetry } from "@api/errors";
 import { engagementServiceUrls as urls, type EngagementQueryParams } from "@config/apiConfig";
 import { foldIdentityError } from "@hooks/useAsgardeoSub";
 import { useEngagementBasis } from "./engagementBasis";
-import { isPreparing } from "./engagementHttp";
+import { givePreparingUp, isPreparing, PREPARING_GIVE_UP_MS } from "./engagementHttp";
 import * as DM from "./dashboardMappers";
 import * as M from "./engagementMappers";
 import { SEARCH_MIN_CHARS } from "../model/searchLinks";
@@ -59,15 +60,27 @@ function useEngagementGet<TWire, TView>(
     persist?: { readonly name: string; readonly keep: (wire: TWire) => TWire | undefined };
     /** A 403 is a normal answer here (the card is hidden), so it must not make the app re-ask /user-info. */
     expectForbidden?: boolean;
-    /** Ask again every few seconds while the answer is 503. */
+    /** Ask again every few seconds while the answer is "preparing", for up to 15 minutes. */
     pollWhilePreparing?: boolean;
   } = {},
 ): UseQueryResult<TView, Error> {
   const { getToken, ready, key, sub, subState, retryIdentity } = useEngagementBasis();
+  const preparingSince = useRef<{ url: string; at: number } | null>(null);
   const query = useQuery<TWire, Error, TView>({
     queryKey: key(...parts),
     queryFn: async () => {
-      const wire = await authedGet<TWire>(url, await getToken());
+      let wire: TWire;
+      try {
+        wire = await authedGet<TWire>(url, await getToken());
+      } catch (error) {
+        if (pollWhilePreparing && isPreparing(error)) {
+          const since = preparingSince.current?.url === url ? preparingSince.current.at : Date.now();
+          preparingSince.current = { url, at: since };
+          if (Date.now() - since >= PREPARING_GIVE_UP_MS) givePreparingUp(error);
+        } else preparingSince.current = null;
+        throw error;
+      }
+      preparingSince.current = null;
       if (persist) {
         const kept = persist.keep(wire);
         if (kept !== undefined) writeSessionCache(persist.name, sub, kept);

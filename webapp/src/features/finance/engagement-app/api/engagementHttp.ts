@@ -91,5 +91,22 @@ export function eaError(error: unknown): unknown {
   return error;
 }
 
-/** Whether the backend answered 503: the figures are still being prepared. */
-export const isPreparing = (error: unknown): boolean => error instanceof HttpError && error.status === 503;
+/** How long a report may stay "preparing" before the app stops waiting and shows the normal failed state. */
+export const PREPARING_GIVE_UP_MS = 15 * 60 * 1000;
+
+const gaveUp = new WeakSet<object>();
+
+/** Marks a preparing error as no longer worth waiting for, so it reads as a plain failure. */
+export function givePreparingUp(error: unknown): void {
+  if (typeof error === "object" && error !== null) gaveUp.add(error);
+}
+
+/** Whether the backend answered 503 with reason "preparing": the figures are still being prepared. */
+export function isPreparing(error: unknown): boolean {
+  if (!(error instanceof HttpError) || error.status !== 503 || gaveUp.has(error)) return false;
+  try {
+    return (JSON.parse(error.responseBody) as { reason?: unknown } | null)?.reason === "preparing";
+  } catch {
+    return false;
+  }
+}

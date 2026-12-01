@@ -17,6 +17,7 @@
 import { describe, expect, it } from "vitest";
 import { HttpError } from "@api/http";
 import type { Dashboard } from "../../api/engagementTypes";
+import { givePreparingUp } from "../../api/engagementHttp";
 import { sectionOfWidget, widgetById } from "./registry";
 import type { DashboardSectionKey, SectionState, WidgetCtx } from "./types";
 import { mergeDashboards, sectionGroups, widgetState } from "./widgetState";
@@ -168,10 +169,14 @@ describe("widgetState for a Travel Costs widget", () => {
   const kpis = widgetById("tc-kpis")!;
   const cost = (q: Parameters<typeof costQuery>[0]) => ({ cost: costQuery(q) });
 
-  it("keeps its skeleton while the figures are being prepared (503), and fails on any other error", () => {
-    const preparing = new HttpError("/dashboard/travel-costs", 503, "");
+  it("keeps its skeleton while the figures are being prepared, and fails on any other error or once given up", () => {
+    const preparing = new HttpError("/dashboard/travel-costs", 503, '{"code":503,"message":"m","reason":"preparing"}');
     expect(widgetState(kpis, ctx(cost({ isError: true, error: preparing }))).kind).toBe("loading");
     const broken = new HttpError("/dashboard/travel-costs", 500, "");
     expect(widgetState(kpis, ctx(cost({ isError: true, error: broken })))).toEqual({ kind: "failed", error: broken });
+    const down = new HttpError("/dashboard/travel-costs", 503, '{"code":503,"message":"A cost source is down"}');
+    expect(widgetState(kpis, ctx(cost({ isError: true, error: down })))).toEqual({ kind: "failed", error: down });
+    givePreparingUp(preparing);
+    expect(widgetState(kpis, ctx(cost({ isError: true, error: preparing })))).toEqual({ kind: "failed", error: preparing });
   });
 });
