@@ -80,7 +80,8 @@ the page is open.
   for entries outside any app.
 - **Top Results.** The Apps first (5, then "View all"); a row opens the app. Then **Features**: the
   matching features from every app in one list, best match first (5, then "View more"); each row
-  shows its app's icon and name on the right, and opens its screen. Then More results.
+  shows its app's icon and name on the right, and opens its screen. An app found by its name alone
+  adds all of its features after the matched ones. Then More results.
 - **An app's own view** (chosen on the left) lists all of its features; its header reads
   "8 features · 1 match".
 - **Views** are in the URL as `?view=`: `apps`, `other`, or an app's key. An unknown view, or one with

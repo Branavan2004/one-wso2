@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useMemo, useState, type JSX } from "react";
+import { useId, useMemo, useState, type JSX } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Box, Button, Chip, Paper, Typography } from "@wso2/oxygen-ui";
 import { useUserInfo } from "@api/useUserInfo";
@@ -80,16 +80,18 @@ export default function SearchResultsPage(): JSX.Element {
   // An app's features here: the ones the text matched, or, when only the app's
   // own name matched, all of them.
   const features = (m: AppMatch) => (m.matched.length > 0 ? m.matched : m.screens);
-  // Top Results' Features: the features the text matched, from every app, in
-  // one list ranked by their own score, best first (a tie keeps the apps'
-  // order). Not grouped by app: each row names its app instead. The id is made
-  // unique per app: two apps can each have a feature of the same name (Due
+  // Top Results' Features: every matching app's features in one list, ranked
+  // by their own score, best first (a tie keeps the apps' order). Not grouped
+  // by app: each row names its app instead. An app found by its name alone
+  // ("people" → Me) adds all of its features with score 0, so they come after
+  // every feature the text matched, as the left panel's count says. The id is
+  // made unique per app: two apps can each have a feature of the same name (Due
   // Diligence is in Legal and in Finance).
   const allFeatures = useMemo<FeatureOfApp[]>(
     () =>
       ranking.apps
         .flatMap((m) =>
-          m.matched.map((f) => ({ feature: { ...f, id: `${m.app.id}/${f.id}`, app: m.app }, score: m.scores.get(f.id) ?? 0 })),
+          features(m).map((f) => ({ feature: { ...f, id: `${m.app.id}/${f.id}`, app: m.app }, score: m.scores.get(f.id) ?? 0 })),
         )
         .sort((a, b) => b.score - a.score)
         .map((x) => x.feature),
@@ -97,6 +99,7 @@ export default function SearchResultsPage(): JSX.Element {
   );
   // "View more" holds for the query it was chosen for; a new search starts short again.
   const [allFeaturesFor, setAllFeaturesFor] = useState<string | null>(null);
+  const featuresListId = useId();
   const showAllFeatures = allFeaturesFor === query;
   const current = ranking.apps.find((m) => m.app.id === view);
   const nothing = ranking.apps.length === 0 && ranking.others.length === 0;
@@ -232,6 +235,9 @@ export default function SearchResultsPage(): JSX.Element {
         {allFeatures.length > TOP_FEATURES ? (
           <Button
             size="small"
+            // It expands the list in place: screen readers announce the state.
+            aria-expanded={showAllFeatures}
+            aria-controls={featuresListId}
             onClick={() => setAllFeaturesFor(showAllFeatures ? null : query)}
             sx={{ ml: "auto", textTransform: "none" }}
           >
@@ -240,6 +246,7 @@ export default function SearchResultsPage(): JSX.Element {
         ) : null}
       </Box>
       <ResultList
+        id={featuresListId}
         label="Features"
         items={showAllFeatures ? allFeatures : allFeatures.slice(0, TOP_FEATURES)}
         showCategory={false}

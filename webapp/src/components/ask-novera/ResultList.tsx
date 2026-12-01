@@ -20,6 +20,7 @@ import type { DirectoryEntry } from "./directoryCatalog";
 
 /** One row list for the panel under the Best Match card: related results. */
 export default function ResultList<T extends DirectoryEntry>({
+  id,
   heading,
   label,
   items,
@@ -27,6 +28,8 @@ export default function ResultList<T extends DirectoryEntry>({
   showCategory = true,
   trailing,
 }: {
+  /** The list's id, e.g. for a button that expands it (aria-controls). */
+  id?: string;
   /** The small heading over the list; none when the section already has a title. */
   heading?: string;
   label: string;
@@ -46,6 +49,7 @@ export default function ResultList<T extends DirectoryEntry>({
       ) : null}
       <Box
         component="ul"
+        id={id}
         aria-label={label}
         sx={{
           listStyle: "none",
@@ -86,7 +90,10 @@ export default function ResultList<T extends DirectoryEntry>({
               </Box>
               <Box sx={{ minWidth: 0, flex: 1 }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-                  <Typography sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.3, color: "text.primary" }}>
+                  <Typography
+                    data-testid="result-title"
+                    sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.3, color: "text.primary" }}
+                  >
                     {item.title}
                   </Typography>
                   {showCategory ? (
@@ -101,7 +108,11 @@ export default function ResultList<T extends DirectoryEntry>({
                   {item.hint}
                 </Typography>
               </Box>
-              {trailing ? <Box sx={{ flexShrink: 0, ml: 1 }}>{trailing(item)}</Box> : null}
+              {trailing ? (
+                <Box data-testid="result-trailing" sx={{ flexShrink: 0, ml: 1 }}>
+                  {trailing(item)}
+                </Box>
+              ) : null}
             </Box>
           </Box>
         ))}
