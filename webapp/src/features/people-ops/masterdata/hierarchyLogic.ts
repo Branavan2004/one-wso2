@@ -84,7 +84,6 @@ export function sortBusinessUnits<T extends { isActive: boolean }>(
   return [...units].sort((a, b) => Number(b.isActive) - Number(a.isActive));
 }
 
-/** Why a node is dimmed, or null when it is fully live. */
 /**
  * Why a node can't be opened or edited here, or null when it can.
  *
@@ -102,6 +101,7 @@ export function lockedReason(
   return `This ${label} is deactivated. To make changes, reactivate it on the ${tabLabel} tab first.`;
 }
 
+/** Why a node is dimmed, or null when it is fully live. */
 export function nodeStatusNote(
   node: Pick<OrgChartNode, "isActive" | "mappingIsActive">,
 ): string | null {
