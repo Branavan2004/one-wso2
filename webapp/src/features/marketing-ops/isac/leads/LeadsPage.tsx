@@ -80,12 +80,15 @@ function LeadsScreen() {
   const pickStage = (stage: string) => setFilters({ stage: filters.stage === stage ? "" : stage });
 
   // The selection belongs to the page of results it was made on: a new page or
-  // filter starts with nothing selected, derived here rather than reset in an effect.
+  // filter starts with nothing selected. Cleared for good the moment the list
+  // changes (React's "adjust state during render" pattern, not an effect), so
+  // going back to an earlier filter doesn't bring its old selection back.
   const listKey = listParams.toString();
   const [selection, setSelection] = useState<{ key: string; ids: Set<number> }>({
     key: listKey,
     ids: new Set(),
   });
+  if (selection.key !== listKey) setSelection({ key: listKey, ids: new Set() });
   const selected = selection.key === listKey ? selection.ids : new Set<number>();
   const rows = leads.data?.items ?? [];
   const toggle = (id: number) => {

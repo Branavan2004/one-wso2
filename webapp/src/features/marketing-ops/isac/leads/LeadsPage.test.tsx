@@ -120,6 +120,17 @@ describe("ISAC Leads", () => {
     expect(screen.getByTestId("url")).toHaveTextContent(/^$/);
   });
 
+  it("doesn't bring an old selection back when returning to an earlier filter", async () => {
+    renderPage();
+    const leadBox = () => screen.getByRole("checkbox", { name: "Select Ada Lovelace" });
+    await userEvent.click(leadBox());
+    expect(leadBox()).toBeChecked();
+    const card = screen.getByRole("button", { name: "MQL: 4 leads" });
+    await userEvent.click(card); // to stage=mql
+    await userEvent.click(card); // and back
+    expect(leadBox()).not.toBeChecked();
+  });
+
   it("asks before a bulk enrichment, which spends provider credits", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Ada Lovelace" }));
