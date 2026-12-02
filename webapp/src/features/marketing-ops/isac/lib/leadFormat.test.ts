@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { IsacLeadRow } from "../api/isacTypes";
-import { formatLocation, leadInitials, leadName } from "./leadFormat";
+import { formatLocation, httpUrl, leadInitials, leadName } from "./leadFormat";
 
 function lead(fields: Partial<IsacLeadRow>): IsacLeadRow {
   return {
@@ -63,5 +63,14 @@ describe("formatLocation", () => {
   it("skips empty and placeholder parts", () => {
     expect(formatLocation("null", "Novosibirsk Oblast", "Russia")).toBe("Novosibirsk Oblast, Russia");
     expect(formatLocation(null, " ", "None")).toBe("");
+  });
+});
+
+describe("httpUrl", () => {
+  it("keeps http(s) addresses and drops anything else", () => {
+    expect(httpUrl(" https://www.linkedin.com/in/ada ")).toBe("https://www.linkedin.com/in/ada");
+    expect(httpUrl("javascript:alert(1)")).toBeNull();
+    expect(httpUrl("linkedin.com/in/ada")).toBeNull();
+    expect(httpUrl(null)).toBeNull();
   });
 });
