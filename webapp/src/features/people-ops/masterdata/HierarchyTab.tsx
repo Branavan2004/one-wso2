@@ -387,13 +387,17 @@ function Column({
 }) {
   return (
     <Box
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        minWidth: 0,
-        borderRight: last ? 0 : { md: 1 },
-        borderBottom: { xs: 1, md: 0 },
-        borderColor: "divider",
+      sx={(theme) => {
+        // Each line carries its colour: a breakpoint's width-only border would
+        // reset it to the text colour and win over a separate borderColor.
+        const line = `1px solid ${theme.palette.divider}`;
+        return {
+          display: "flex",
+          flexDirection: "column",
+          minWidth: 0,
+          borderRight: last ? 0 : { md: line },
+          borderBottom: { xs: line, md: 0 },
+        };
       }}
     >
       <Box
