@@ -105,5 +105,88 @@ export interface IsacApplyBody {
   selections: { field: string; value: unknown; source: string | null }[];
 }
 
+/** GET /lead-enrichment/lead/{id}. */
+export interface IsacLeadDetail extends IsacLeadRow {
+  department: string | null;
+  phone: string | null;
+  mobile_phone: string | null;
+  match_confidence: number | null;
+  direct_phone_do_not_call: boolean | null;
+  mobile_phone_do_not_call: boolean | null;
+  crm_lead_fid: string | null;
+  crm_contact_fid: string | null;
+  linkedin_url: string | null;
+  company_name: string | null;
+  lead_status: string | null;
+  grade: string | null;
+  campaign: string | null;
+  source: string | null;
+  do_not_email: boolean;
+  do_not_call: boolean;
+  opted_out: boolean;
+  last_activity_at: string | null;
+  created_date: string | null;
+  is_converted: boolean | null;
+  rating: string | null;
+  website_consent_status: string | null;
+  choreo_consent_status: string | null;
+  asgardeo_consent_status: string | null;
+  industry: string | null;
+  employees: number | null;
+  website: string | null;
+  annual_revenue: number | null;
+  enrichments: { source: string; status: string; fields: string[] | null; enriched_at: string | null }[];
+}
+
+export interface IsacFieldChange {
+  field: string;
+  label: string;
+  old: unknown;
+  new: unknown;
+  source: string | null;
+}
+
+/** One entry of GET /lead-enrichment/lead/{id}/history. */
+export interface IsacHistoryEvent {
+  id: number;
+  event_type: string;
+  actor_type: string;
+  actor_email: string | null;
+  source: string | null;
+  run_id: string | null;
+  batch_id: string | null;
+  changes: IsacFieldChange[];
+  detail: Record<string, unknown>;
+  created_at: string | null;
+}
+
+export interface IsacHistoryPage {
+  items: IsacHistoryEvent[];
+  next_before_id: number | null;
+}
+
+export type IsacHistoryKind = "all" | "enrichment" | "salesforce";
+
+/** GET /crm-sync/leads/{id}. */
+export interface IsacLeadSyncState {
+  lead_id: number;
+  salesforce_id: string | null;
+  status: "queued" | "synced" | "failed" | null;
+  queued_at: string | null;
+  synced_at: string | null;
+  error: string | null;
+  syncable: boolean;
+  needs_sync: boolean;
+  pending_fields: string[];
+  skip_reason?: string | null;
+  writes_enabled?: boolean;
+}
+
+/** GET /crm-sync/{run_id}. */
+export interface IsacSyncRun {
+  status: string;
+  counts?: { queued?: number; skipped?: number; failed?: number };
+}
+
 /** Region → member countries, and country → states (GET /countries/*). */
 export type IsacGeoMap = Record<string, string[]>;

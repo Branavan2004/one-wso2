@@ -40,15 +40,22 @@ import { isacErrorMessage } from "../lib/isacError";
 export default function IsacShell({
   title,
   subtitle,
+  hideHeader,
   children,
 }: {
   title: string;
   subtitle?: string;
+  hideHeader?: boolean;
   children: ReactNode;
 }) {
   useDocumentTitle(`${title} · ISAC`);
   return (
-    <MarketingOpsShell eyebrow={MARKETING_OPS_EYEBROW.isac} title={title} subtitle={subtitle}>
+    <MarketingOpsShell
+      eyebrow={MARKETING_OPS_EYEBROW.isac}
+      title={title}
+      subtitle={subtitle}
+      hideHeader={hideHeader}
+    >
       <IsacGate>{children}</IsacGate>
     </MarketingOpsShell>
   );

@@ -18,8 +18,10 @@
 
 import type { IsacLeadRow } from "../api/isacTypes";
 
+type NamedLead = Pick<IsacLeadRow, "id" | "email" | "first_name" | "last_name">;
+
 /** Display name: the full name, else the email's local part, else the id. */
-export function leadName(lead: IsacLeadRow): string {
+export function leadName(lead: NamedLead): string {
   return (
     [lead.first_name, lead.last_name].filter(Boolean).join(" ") ||
     (lead.email ? lead.email.split("@")[0] : "") ||
@@ -28,7 +30,7 @@ export function leadName(lead: IsacLeadRow): string {
 }
 
 /** Two-letter initials for the avatar. */
-export function leadInitials(lead: IsacLeadRow): string {
+export function leadInitials(lead: NamedLead): string {
   const name = [lead.first_name, lead.last_name].filter(Boolean).join(" ") || lead.email || "?";
   const parts = name.replace(/@.*/, "").split(/[.\s_]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || name[0]?.toUpperCase() || "?";
@@ -51,4 +53,34 @@ function smartCase(part: string): string {
 /** "City, State, Country", skipping empty and placeholder parts. */
 export function formatLocation(...parts: (string | null | undefined)[]): string {
   return parts.filter(hasLocationPart).map((p) => smartCase(p.trim())).join(", ");
+}
+
+/** The value as a link target, only when it is an http(s) URL. */
+export function httpUrl(value: string | null | undefined): string | null {
+  return value && /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+// ISAC sends UTC without a zone ("2026-03-05T10:00:00") or a bare date ("2026-03-05").
+function parseIsacDate(iso: string): Date {
+  if (DATE_ONLY.test(iso)) return new Date(`${iso}T00:00:00Z`);
+  return new Date(/(Z|[+-]\d\d:\d\d)$/.test(iso) ? iso : `${iso}Z`);
+}
+
+/** A bare date is shown as that calendar day wherever the reader is. */
+export function formatDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = parseIsacDate(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, {
+    dateStyle: "medium",
+    ...(DATE_ONLY.test(iso) && { timeZone: "UTC" }),
+  });
+}
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = parseIsacDate(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }

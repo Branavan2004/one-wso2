@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { HttpError } from "@api/http";
-import { BULK_POLL_MS, bulkRunPollInterval } from "./useIsac";
+import { RUN_POLL_MS, runPollInterval } from "./useIsac";
 
 // The decision useIsacBulkRun hands to TanStack Query's refetchInterval, after
 // each read of a bulk run's progress.
@@ -24,28 +24,28 @@ import { BULK_POLL_MS, bulkRunPollInterval } from "./useIsac";
 const RUNNING = { status: "running", done: 40, total: 100 };
 const http = (status: number) => new HttpError("/lead-enrichment/bulk/r1", status, "");
 
-describe("bulkRunPollInterval", () => {
+describe("runPollInterval", () => {
   it("keeps polling while the run is running", () => {
-    expect(bulkRunPollInterval({ data: RUNNING, error: null })).toBe(BULK_POLL_MS);
+    expect(runPollInterval({ data: RUNNING, error: null })).toBe(RUN_POLL_MS);
   });
 
   it("keeps polling before the first answer arrives", () => {
-    expect(bulkRunPollInterval({ data: undefined, error: null })).toBe(BULK_POLL_MS);
+    expect(runPollInterval({ data: undefined, error: null })).toBe(RUN_POLL_MS);
   });
 
   it("stops once the run has finished, however it ended", () => {
     for (const status of ["done", "failed", "interrupted"]) {
-      expect(bulkRunPollInterval({ data: { ...RUNNING, status }, error: null })).toBe(false);
+      expect(runPollInterval({ data: { ...RUNNING, status }, error: null })).toBe(false);
     }
   });
 
   it("stops after a 4xx, even with earlier progress, since asking again won't change it", () => {
-    expect(bulkRunPollInterval({ data: RUNNING, error: http(404) })).toBe(false);
-    expect(bulkRunPollInterval({ data: undefined, error: http(403) })).toBe(false);
+    expect(runPollInterval({ data: RUNNING, error: http(404) })).toBe(false);
+    expect(runPollInterval({ data: undefined, error: http(403) })).toBe(false);
   });
 
   it("keeps polling after a 5xx or a network failure, so the run can recover", () => {
-    expect(bulkRunPollInterval({ data: RUNNING, error: http(503) })).toBe(BULK_POLL_MS);
-    expect(bulkRunPollInterval({ data: RUNNING, error: new TypeError("Failed to fetch") })).toBe(BULK_POLL_MS);
+    expect(runPollInterval({ data: RUNNING, error: http(503) })).toBe(RUN_POLL_MS);
+    expect(runPollInterval({ data: RUNNING, error: new TypeError("Failed to fetch") })).toBe(RUN_POLL_MS);
   });
 });

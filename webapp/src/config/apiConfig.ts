@@ -1556,7 +1556,7 @@ export const salesforceBaseUrl: string = stripTrailingSlashes(
   window.config?.ONE_WSO2_SALESFORCE_BASE_URL ?? "https://wso2.lightning.force.com",
 );
 
-export function salesforceRecordUrl(object: "Lead" | "Account", id: string): string {
+export function salesforceRecordUrl(object: "Lead" | "Account" | "Contact", id: string): string {
   return `${salesforceBaseUrl}/lightning/r/${object}/${encodeURIComponent(id)}/view`;
 }
 
@@ -1644,6 +1644,15 @@ export const isacServiceUrls = {
     isacQuery("/lead-enrichment/preview", new URLSearchParams({ lead_id: String(leadId) })),
   // POST {lead_id, selections: [{field, value, source}]} — writes the chosen values.
   leadApply: `${isacBackendUrl}/lead-enrichment/apply`,
+  leadDetail: (leadId: number) => `${isacBackendUrl}/lead-enrichment/lead/${leadId}`,
+  leadHistory: (leadId: number, params: URLSearchParams) =>
+    isacQuery(`/lead-enrichment/lead/${leadId}/history`, params),
+  // Salesforce sync of one lead. POST /crm-sync/leads starts a run; GET /crm-sync/{runId}
+  // reports it; POST /crm-sync/leads/refresh collects Salesforce's outcome.
+  leadSyncState: (leadId: number) => `${isacBackendUrl}/crm-sync/leads/${leadId}`,
+  leadSync: `${isacBackendUrl}/crm-sync/leads`,
+  leadSyncRefresh: `${isacBackendUrl}/crm-sync/leads/refresh`,
+  syncRun: (runId: string) => `${isacBackendUrl}/crm-sync/${encodeURIComponent(runId)}`,
   // GET — region → member countries, and country → states/provinces.
   regionMap: `${isacBackendUrl}/countries/region-map`,
   subdivisions: `${isacBackendUrl}/countries/subdivisions`,

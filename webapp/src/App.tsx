@@ -167,6 +167,7 @@ import {
 } from "@features/marketing-ops/events/pages/EventsPages";
 import { eventPlatformRoutes } from "@features/marketing-ops/event-platform/routes";
 import IsacLeadsPage from "@features/marketing-ops/isac/leads/LeadsPage";
+import IsacLeadDetailPage from "@features/marketing-ops/isac/leads/LeadDetailPage";
 import {
   CrmUploadPipelinesPage,
   CrmUploadRecordsPage,
@@ -1140,6 +1141,14 @@ export default function App() {
                 element={<Navigate to="/marketing-ops/isac/leads" replace />}
               />
               <Route path="marketing-ops/isac/leads" element={<IsacLeadsPage />} />
+              <Route
+                path="marketing-ops/isac/leads/:leadId"
+                element={<IsacLeadDetailPage tab="overview" />}
+              />
+              <Route
+                path="marketing-ops/isac/leads/:leadId/history"
+                element={<IsacLeadDetailPage tab="history" />}
+              />
             </>
           )}
           {/* Event Platform — event agendas, speakers and swag shops, a different

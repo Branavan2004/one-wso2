@@ -24,7 +24,13 @@
 // list keys carry their serialized filters instead, so two filter sets are two
 // caches and returning to one is instant.
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useAsgardeo } from "@asgardeo/react";
 import { authedGet, authedPost, fetchWithReauth, HttpError } from "@api/http";
 import { httpRetry } from "@api/errors";
@@ -36,10 +42,15 @@ import type {
   IsacBulkRun,
   IsacFunnelStage,
   IsacGeoMap,
+  IsacHistoryKind,
+  IsacHistoryPage,
+  IsacLeadDetail,
   IsacLeadFacets,
   IsacLeadPage,
+  IsacLeadSyncState,
   IsacMe,
   IsacPreview,
+  IsacSyncRun,
 } from "./isacTypes";
 
 const ROOT = ["isac"] as const;
@@ -51,12 +62,16 @@ const KEY = {
   leadFunnel: (qs: string) => [...LEADS, "funnel", qs] as const,
   leadFacets: [...LEADS, "facets"] as const,
   bulkRun: (runId: string) => [...LEADS, "bulk", runId] as const,
+  detail: (leadId: number) => [...LEADS, "detail", leadId] as const,
+  history: (leadId: number, kind: IsacHistoryKind) => [...LEADS, "history", leadId, kind] as const,
+  syncState: (leadId: number) => [...LEADS, "sync", leadId] as const,
+  syncRun: (runId: string) => [...ROOT, "sync-run", runId] as const,
   regionMap: [...ROOT, "countries", "region-map"] as const,
   subdivisions: [...ROOT, "countries", "subdivisions"] as const,
 };
 
-// How often a running bulk enrichment is re-read. ISAC's own page used 1.5 s.
-export const BULK_POLL_MS = 1500;
+// How often a running job is re-read. ISAC's own pages used 1.5 s.
+export const RUN_POLL_MS = 1500;
 
 function useBase() {
   const { isSignedIn } = useAsgardeo();
@@ -151,12 +166,13 @@ function useGeoMap(key: readonly string[], url: string) {
 export const useIsacRegionMap = () => useGeoMap(KEY.regionMap, urls.regionMap);
 export const useIsacSubdivisions = () => useGeoMap(KEY.subdivisions, urls.subdivisions);
 
-// Everything a lead change can move: every list page and every funnel.
+// Everything a lead change can move.
 function useInvalidateLeads() {
   const qc = useQueryClient();
   return () => {
-    void qc.invalidateQueries({ queryKey: [...LEADS, "list"] });
-    void qc.invalidateQueries({ queryKey: [...LEADS, "funnel"] });
+    for (const part of ["list", "funnel", "detail", "history", "sync"]) {
+      void qc.invalidateQueries({ queryKey: [...LEADS, part] });
+    }
   };
 }
 
@@ -180,19 +196,18 @@ export function useStartIsacBulkEnrich() {
   });
 }
 
-// When to read a bulk run's progress again, given the last read. Keep polling
-// while the run is running, or after a transient failure (5xx, network) so it can
-// recover. Stop once the run has finished, and on a 4xx (an unknown or expired
-// run), which no amount of re-asking will change.
-export function bulkRunPollInterval(state: {
-  data?: IsacBulkRun;
+// When to read a running job again, given the last read. Keep polling while it
+// runs, or after a transient failure (5xx, network). Stop once it has finished, or
+// on a 4xx (an unknown or expired run), which re-asking won't change.
+export function runPollInterval(state: {
+  data?: { status: string };
   error: unknown;
 }): number | false {
   if (state.data && state.data.status !== "running") return false;
   if (state.error instanceof HttpError && state.error.status >= 400 && state.error.status < 500) {
     return false;
   }
-  return BULK_POLL_MS;
+  return RUN_POLL_MS;
 }
 
 // Polls one bulk run until it leaves "running", then refreshes the leads it
@@ -208,8 +223,87 @@ export function useIsacBulkRun(runId: string | null) {
       if (run.status !== "running") invalidateLeads();
       return run;
     },
-    refetchInterval: (query) => bulkRunPollInterval(query.state),
+    refetchInterval: (query) => runPollInterval(query.state),
     retry: httpRetry,
+  });
+}
+
+// ---- one lead --------------------------------------------------------------
+
+export function useIsacLead(leadId: number) {
+  const { getAccessToken, ready } = useBase();
+  return useQuery<IsacLeadDetail>({
+    queryKey: KEY.detail(leadId),
+    enabled: ready && Number.isInteger(leadId) && leadId > 0,
+    queryFn: async () => authedGet<IsacLeadDetail>(urls.leadDetail(leadId), await getAccessToken()),
+    retry: httpRetry,
+  });
+}
+
+const HISTORY_PAGE_SIZE = 50;
+
+export function useIsacLeadHistory(leadId: number, kind: IsacHistoryKind) {
+  const { getAccessToken, ready } = useBase();
+  return useInfiniteQuery({
+    queryKey: KEY.history(leadId, kind),
+    enabled: ready,
+    initialPageParam: null as number | null,
+    queryFn: async ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(HISTORY_PAGE_SIZE) });
+      if (kind !== "all") params.set("kind", kind);
+      if (pageParam) params.set("before_id", String(pageParam));
+      return authedGet<IsacHistoryPage>(urls.leadHistory(leadId, params), await getAccessToken());
+    },
+    getNextPageParam: (last) => last.next_before_id,
+    retry: httpRetry,
+  });
+}
+
+export function useIsacLeadSyncState(leadId: number) {
+  const { getAccessToken, ready } = useBase();
+  return useQuery<IsacLeadSyncState>({
+    queryKey: KEY.syncState(leadId),
+    enabled: ready,
+    queryFn: async () => authedGet<IsacLeadSyncState>(urls.leadSyncState(leadId), await getAccessToken()),
+    retry: httpRetry,
+  });
+}
+
+// POST /crm-sync/leads — writes to Salesforce, so never retried.
+export function useSendIsacLeadToSalesforce() {
+  const { getAccessToken } = useBase();
+  return useMutation({
+    mutationFn: async (leadId: number) =>
+      required(
+        await authedPost<{ run_id: string }>(urls.leadSync, await getAccessToken(), { lead_ids: [leadId] }),
+        "run id",
+      ),
+  });
+}
+
+export function useIsacSyncRun(runId: string | null) {
+  const { getAccessToken, ready } = useBase();
+  const invalidateLeads = useInvalidateLeads();
+  return useQuery<IsacSyncRun>({
+    queryKey: KEY.syncRun(runId ?? ""),
+    enabled: ready && runId !== null,
+    queryFn: async () => {
+      const run = await authedGet<IsacSyncRun>(urls.syncRun(runId!), await getAccessToken());
+      if (run.status !== "running") invalidateLeads();
+      return run;
+    },
+    refetchInterval: (query) => runPollInterval(query.state),
+    retry: httpRetry,
+  });
+}
+
+// POST /crm-sync/leads/refresh — asks Salesforce how queued sends turned out.
+export function useRefreshIsacLeadSync() {
+  const { getAccessToken } = useBase();
+  const invalidateLeads = useInvalidateLeads();
+  return useMutation({
+    mutationFn: async () => authedPost<unknown>(urls.leadSyncRefresh, await getAccessToken(), {}),
+    onSuccess: invalidateLeads,
   });
 }
 

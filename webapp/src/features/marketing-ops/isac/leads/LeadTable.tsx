@@ -31,14 +31,14 @@ import {
   Typography,
 } from "@wso2/oxygen-ui";
 import { WandSparkles } from "@wso2/oxygen-ui-icons-react";
+import { Link as RouterLink } from "react-router";
 import { isacUrl } from "@config/apiConfig";
 import type { IsacLeadRow } from "../api/isacTypes";
 import { formatLocation, leadInitials, leadName } from "../lib/leadFormat";
+import { leadPath } from "./leadFilters";
 import { stageMeta, stagePaletteColor } from "./leadStages";
 
-// ISAC's lead and company pages aren't hosted here yet, so a lead or company name
-// opens ISAC's own page in a new tab when its address is configured, and is plain
-// text otherwise. Only an http(s) address is ever written into a link.
+// Company pages aren't hosted here yet, so they open in ISAC itself.
 function isacPageUrl(path: string): string | null {
   return /^https?:\/\//i.test(isacUrl) ? `${isacUrl.replace(/\/+$/, "")}${path}` : null;
 }
@@ -47,6 +47,7 @@ const NO_WRAP = { whiteSpace: "nowrap" } as const;
 
 export default function LeadTable({
   rows,
+  listSearch = "",
   selected,
   selectionDisabled = false,
   onToggle,
@@ -54,6 +55,8 @@ export default function LeadTable({
   onEnrich,
 }: {
   rows: IsacLeadRow[];
+  /** The Leads list's query string, so a lead page can link back to the same list. */
+  listSearch?: string;
   selected: ReadonlySet<number>;
   /** True while these rows are the previous list's, shown as the next one loads. */
   selectionDisabled?: boolean;
@@ -98,6 +101,7 @@ export default function LeadTable({
             <LeadRow
               key={lead.id}
               lead={lead}
+              listSearch={listSearch}
               selected={selected.has(lead.id)}
               selectionDisabled={selectionDisabled}
               onToggle={() => onToggle(lead.id)}
@@ -112,12 +116,14 @@ export default function LeadTable({
 
 function LeadRow({
   lead,
+  listSearch,
   selected,
   selectionDisabled,
   onToggle,
   onEnrich,
 }: {
   lead: IsacLeadRow;
+  listSearch: string;
   selected: boolean;
   selectionDisabled: boolean;
   onToggle: () => void;
@@ -126,7 +132,6 @@ function LeadRow({
   const name = leadName(lead);
   const stage = stageMeta(lead.lead_stage);
   const location = formatLocation(lead.city, lead.state, lead.country);
-  const leadUrl = isacPageUrl(`/leads/${lead.id}`);
   const companyUrl = lead.company_id ? isacPageUrl(`/companies/${lead.company_id}`) : null;
   const enriched = lead.enrichment_status === "enriched";
 
@@ -151,24 +156,16 @@ function LeadRow({
             {leadInitials(lead)}
           </Avatar>
           <Box sx={{ minWidth: 0 }}>
-            {leadUrl ? (
-              <Link
-                href={leadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                variant="body2"
-                underline="hover"
-                sx={{ fontWeight: 600, display: "block" }}
-                noWrap
-                title="Open in ISAC"
-              >
-                {name}
-              </Link>
-            ) : (
-              <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-                {name}
-              </Typography>
-            )}
+            <Link
+              component={RouterLink}
+              to={leadPath(lead.id, listSearch)}
+              variant="body2"
+              underline="hover"
+              sx={{ fontWeight: 600, display: "block" }}
+              noWrap
+            >
+              {name}
+            </Link>
             <Typography variant="caption" color="text.secondary" noWrap component="div">
               {lead.job_title || lead.email || "—"}
             </Typography>

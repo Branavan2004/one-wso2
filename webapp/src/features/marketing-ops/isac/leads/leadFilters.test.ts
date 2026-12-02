@@ -16,10 +16,12 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  backToLeads,
   hasAnyLeadFilter,
   leadExportParams,
   leadFunnelParams,
   leadListParams,
+  leadPath,
   readLeadFilters,
   writeLeadFilters,
 } from "./leadFilters";
@@ -85,5 +87,19 @@ describe("the ISAC API parameters", () => {
     expect(p.get("format")).toBe("linkedin");
     expect(p.has("page")).toBe(false);
     expect(p.get("stage")).toBe("mql");
+  });
+});
+
+describe("the link between the list and a lead page", () => {
+  it("carries the list's filters to the lead page", () => {
+    expect(leadPath(7)).toBe("/marketing-ops/isac/leads/7");
+    expect(leadPath(7, "stage=sql&page=2")).toBe("/marketing-ops/isac/leads/7?back=stage%3Dsql%26page%3D2");
+  });
+
+  it("goes back to the same list, keeping only real filters", () => {
+    expect(backToLeads("stage=sql&page=2")).toBe("/marketing-ops/isac/leads?stage=sql&page=2");
+    expect(backToLeads("stage=sql&evil=1")).toBe("/marketing-ops/isac/leads?stage=sql");
+    expect(backToLeads(null)).toBe("/marketing-ops/isac/leads");
+    expect(backToLeads("//evil.example")).toBe("/marketing-ops/isac/leads");
   });
 });

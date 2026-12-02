@@ -21,6 +21,24 @@
 
 export const LEADS_PAGE_SIZE = 50;
 
+export const LEADS_PATH = "/marketing-ops/isac/leads";
+
+/** A lead's page. `listSearch` is the Leads list's query string it was opened
+ * from, carried as `?back=` so the page's back link returns to the same list. */
+export function leadPath(leadId: number, listSearch = ""): string {
+  const base = `${LEADS_PATH}/${leadId}`;
+  return listSearch ? `${base}?${new URLSearchParams({ back: listSearch })}` : base;
+}
+
+/** The Leads list to go back to from a lead page, given its `back` parameter.
+ * The value is read as Leads filters and written again, so only real filters
+ * survive; anything else in it is dropped rather than followed. */
+export function backToLeads(back: string | null): string {
+  if (!back) return LEADS_PATH;
+  const qs = writeLeadFilters(readLeadFilters(new URLSearchParams(back))).toString();
+  return qs ? `${LEADS_PATH}?${qs}` : LEADS_PATH;
+}
+
 export interface LeadFilters {
   search: string;
   stage: string;
