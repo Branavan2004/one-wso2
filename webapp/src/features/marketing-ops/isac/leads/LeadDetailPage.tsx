@@ -125,13 +125,14 @@ function Header({ lead, onEnrich }: { lead: IsacLeadDetail; onEnrich: () => void
     lead.do_not_call && "Do not call",
     lead.opted_out && "Opted out",
   ].filter((o): o is string => Boolean(o));
-  const lastDate = formatDate(lead.last_activity_at) ?? formatDate(lead.created_date);
+  const lastActivity = formatDate(lead.last_activity_at);
+  const created = formatDate(lead.created_date);
 
   return (
     <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", alignItems: "flex-start", mb: 1 }}>
       <Box sx={{ flex: "1 1 320px", minWidth: 0 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-          <Typography component="h1" variant="h5">
+          <Typography component="h2" variant="h5">
             {leadName(lead)}
           </Typography>
           {lead.lead_stage && <Chip size="small" variant="outlined" color={stage.color} label={stage.label} />}
@@ -180,14 +181,14 @@ function Header({ lead, onEnrich }: { lead: IsacLeadDetail; onEnrich: () => void
               Open in Salesforce
             </Button>
           )}
-          <LeadSalesforceSync leadId={lead.id} />
+          <LeadSalesforceSync key={lead.id} leadId={lead.id} />
           <Button size="small" variant="contained" startIcon={<WandSparkles size={16} />} onClick={onEnrich}>
             Enrich lead
           </Button>
         </Box>
-        {lastDate && (
+        {(lastActivity || created) && (
           <Typography variant="caption" color="text.secondary">
-            Last activity: {lastDate}
+            {lastActivity ? `Last activity: ${lastActivity}` : `Created: ${created}`}
           </Typography>
         )}
       </Box>

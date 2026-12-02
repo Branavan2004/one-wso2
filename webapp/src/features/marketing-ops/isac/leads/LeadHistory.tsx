@@ -104,6 +104,16 @@ export default function LeadHistory({ leadId }: { leadId: number }) {
         </Box>
       )}
 
+      {history.isError && events.length > 0 && (
+        <ErrorNotice
+          onRetry={() => void (history.isFetchNextPageError ? history.fetchNextPage() : history.refetch())}
+          retrying={history.isFetching}
+          sx={{ mb: 1 }}
+        >
+          Couldn't load {history.isFetchNextPageError ? "older" : "the latest"} history. {isacErrorMessage(history.error)}
+        </ErrorNotice>
+      )}
+
       {history.hasNextPage && (
         <Button size="small" onClick={() => void history.fetchNextPage()} disabled={history.isFetchingNextPage}>
           {history.isFetchingNextPage ? "Loading…" : "Load older"}

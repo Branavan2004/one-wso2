@@ -79,6 +79,13 @@ describe("ISAC lead page", () => {
     expect(screen.getByText("sync panel")).toBeInTheDocument();
   });
 
+  it("labels the date as created, not last activity, when there has been no activity", () => {
+    state.lead = { ...(state.lead as object), data: { ...LEAD, last_activity_at: null, created_date: "2026-03-01" } };
+    renderAt("/marketing-ops/isac/leads/7");
+    expect(screen.getByText(/^Created:/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Last activity:/)).not.toBeInTheDocument();
+  });
+
   it("never links a non-http address", () => {
     renderAt("/marketing-ops/isac/leads/7");
     expect(screen.queryByRole("link", { name: "LinkedIn" })).not.toBeInTheDocument();

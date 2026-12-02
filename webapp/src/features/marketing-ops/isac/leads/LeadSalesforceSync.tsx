@@ -35,6 +35,18 @@ export default function LeadSalesforceSync({ leadId }: { leadId: number }) {
   const [runId, setRunId] = useState<string | null>(null);
   const run = useIsacSyncRun(runId);
 
+  if (state.isError && !state.data) {
+    return (
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+        <Typography variant="caption" color="error">
+          Couldn't read the Salesforce sync state.
+        </Typography>
+        <Button size="small" onClick={() => void state.refetch()} disabled={state.isFetching}>
+          Retry
+        </Button>
+      </Box>
+    );
+  }
   if (!state.data) return null;
 
   const running = send.isPending || (runId !== null && !run.isError && (run.data?.status ?? "running") === "running");
@@ -52,8 +64,13 @@ export default function LeadSalesforceSync({ leadId }: { leadId: number }) {
   const message = error ?? outcome;
 
   const onClick = () => {
-    if (action === "send") send.mutate(leadId, { onSuccess: (r) => setRunId(r.run_id) });
-    else if (action === "check") refresh.mutate();
+    if (action === "send") {
+      refresh.reset();
+      send.mutate(leadId, { onSuccess: (r) => setRunId(r.run_id) });
+    } else if (action === "check") {
+      send.reset();
+      refresh.mutate(undefined, { onSuccess: () => setRunId(null) });
+    }
   };
 
   return (
