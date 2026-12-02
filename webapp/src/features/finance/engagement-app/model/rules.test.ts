@@ -89,6 +89,7 @@ describe("Create Engagement: the legacy checks", () => {
     title: "Bug bash",
     allocationType: "Bug Busting",
     nature: "Off-site",
+    country: "Sri Lanka",
     address: "Colombo\nSri Lanka",
     businessUnit: "Corporate",
     productUnit: "Corporate",
@@ -96,6 +97,11 @@ describe("Create Engagement: the legacy checks", () => {
     start: "2026-11-10",
     end: "2026-11-12",
     ...f,
+  });
+
+  it("starts every engagement type with no country, so it is always chosen", () => {
+    for (const typeId of [1, 2, 3, 4, 5] as const) expect(newForm(typeId).country).toBe("");
+    expect(validateForm(filled({ country: "" }), { edit: false, campaignRequired: false })).toEqual({ country: "Select the country." });
   });
 
   it("passes a complete internal engagement, line breaks and all", () => {

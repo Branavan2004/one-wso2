@@ -78,8 +78,7 @@ export function newForm(typeId: EngagementTypeId | 0): EngagementFormState {
     description: "",
     allocationType: "",
     nature: "",
-    // Internal engagements and events default to Sri Lanka, as the legacy form did.
-    country: typeId === 1 || typeId === 5 ? "Sri Lanka" : "",
+    country: "",
     address: "",
     businessUnit: "",
     productUnit: "",
