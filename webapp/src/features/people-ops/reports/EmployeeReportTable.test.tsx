@@ -139,6 +139,17 @@ describe("paging", () => {
   });
 });
 
+describe("the count", () => {
+  it("is the shared count chip, at the end of the toolbar as on All Employees", () => {
+    result.total = 57;
+    show();
+    const chip = screen.getByText("employees").closest(".MuiChip-root")!;
+    expect(chip).toHaveTextContent("employees57");
+    const exportCsv = screen.getByRole("button", { name: /Export CSV/ });
+    expect(exportCsv.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe("the preview table", () => {
   it("is on white, not the page's grey", () => {
     render(

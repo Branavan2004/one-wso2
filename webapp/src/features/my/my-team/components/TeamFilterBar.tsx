@@ -21,13 +21,13 @@ import {
   FormControlLabel,
   InputAdornment,
   OutlinedInput,
-  Skeleton,
   Switch,
   Tooltip,
   Typography,
 } from "@wso2/oxygen-ui";
 import { FilterIcon, SearchIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 import type { OrgOption, OrgReference } from "../../api/orgTypes";
+import CountChip from "../../../people-ops/components/CountChip";
 import {
   DEFAULT_FILTERS,
   activeFilterCount,
@@ -213,23 +213,9 @@ export default function TeamFilterBar({
 
         <Box sx={{ flex: 1 }} />
 
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography variant="caption" color="text.secondary">
-            Total
-          </Typography>
-          {isTotalLoading ? (
-            <Skeleton variant="rounded" width={24} height={14} />
-          ) : (
-            <Chip label={total ?? "—"} size="small" color="primary" variant="outlined" sx={{ height: 20 }} />
-          )}
-          {filtered !== undefined && (
-            <>
-              <Typography variant="caption" color="text.secondary">
-                Filtered
-              </Typography>
-              <Chip label={filtered} size="small" variant="outlined" sx={{ height: 20 }} />
-            </>
-          )}
+        <Box role="group" aria-label="Counts" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <CountChip label="Total" value={total} loading={isTotalLoading} />
+          {filtered !== undefined && <CountChip label="Filtered" value={filtered} loading={false} />}
         </Box>
       </Box>
 

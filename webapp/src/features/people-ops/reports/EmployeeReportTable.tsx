@@ -50,6 +50,7 @@ import { describeError } from "@api/errors";
 import { EmployeeStatus } from "../api/peopleOpsTypes";
 import type { Employee, Filters } from "../api/peopleOpsTypes";
 import { saveCsv, useEmployeeReportDownload, useEmployeeSearch } from "../api/useEmployeeReport";
+import CountChip from "../components/CountChip";
 import ColumnSelectorDialog from "./ColumnSelectorDialog";
 import ReportFilterDialog from "./ReportFilterDialog";
 import { COLUMN_WIDTHS, cellText } from "./reportCells";
@@ -308,37 +309,6 @@ export default function EmployeeReportTable({
           }}
         />
 
-        <Chip
-          size="small"
-          variant="outlined"
-          label={
-            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
-              <Box
-                component="span"
-                sx={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  letterSpacing: "0.04em",
-                  color: "text.secondary",
-                }}
-              >
-                {countChipLabel}
-              </Box>
-              <Box
-                component="span"
-                sx={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}
-              >
-                {search.isPending ? (
-                  <Skeleton variant="text" width={28} sx={{ display: "inline-block" }} />
-                ) : (
-                  (totalCount ?? "—")
-                )}
-              </Box>
-            </Box>
-          }
-          sx={{ height: "auto", "& .MuiChip-label": { px: 1.5, py: 0.75 } }}
-        />
-
         <Tooltip title={columnTooltip}>
           <Badge badgeContent={columnBadgeCount} color="primary">
             <Button
@@ -383,6 +353,9 @@ export default function EmployeeReportTable({
         >
           {download.isPending ? "Preparing…" : "Export CSV"}
         </Button>
+
+        <Box sx={{ flex: 1 }} />
+        <CountChip label={countChipLabel} value={totalCount ?? undefined} loading={search.isPending} />
       </Box>
 
       <Alert severity="info" sx={{ mb: 1.5, py: 0.25 }}>

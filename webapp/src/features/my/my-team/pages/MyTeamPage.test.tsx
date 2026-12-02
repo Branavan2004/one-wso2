@@ -143,6 +143,12 @@ it("starts at 10 a page, and goes back to page 1 at a new size", () => {
 
 // The table marks additional reports by comparing each row with the viewer, so
 // it has to be told who is viewing. The search itself still never is.
+// The same count chip as All Employees and the reports.
+it("shows its total in the shared count chip", () => {
+  renderPage();
+  expect(screen.getByText("Total").closest(".MuiChip-root")).toHaveTextContent("Total0");
+});
+
 it("tells the table who is viewing", () => {
   renderPage();
   expect(tableSpy).toHaveBeenLastCalledWith(expect.objectContaining({ viewerEmail: "lead@wso2.com" }));

@@ -33,7 +33,6 @@ import {
   Chip,
   IconButton,
   InputAdornment,
-  Skeleton,
   TextField,
   Tooltip,
 } from "@wso2/oxygen-ui";
@@ -47,6 +46,7 @@ import {
   type SortableField,
 } from "@features/my/my-team/util/teamSearch";
 import PeopleOpsShell from "../components/PeopleOpsShell";
+import CountChip from "../components/CountChip";
 import { lastRealPage } from "../components/paging";
 import { useEmployeeSearch } from "../api/useEmployeeReport";
 import type { Filters } from "../api/peopleOpsTypes";
@@ -204,8 +204,8 @@ function Directory() {
         <Box sx={{ flex: 1 }} />
 
         <Box role="group" aria-label="Counts" sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-          <Count label="Total" value={total} loading={narrowing ? baseline.isLoading : list.isLoading} />
-          {narrowing && <Count label="Filtered" value={list.data?.totalCount} loading={list.isLoading} />}
+          <CountChip label="Total" value={total} loading={narrowing ? baseline.isLoading : list.isLoading} />
+          {narrowing && <CountChip label="Filtered" value={list.data?.totalCount} loading={list.isLoading} />}
         </Box>
       </Box>
 
@@ -246,23 +246,6 @@ function Directory() {
         showExcludeFutureFilter
       />
     </Box>
-  );
-}
-
-function Count({ label, value, loading }: { label: string; value: number | undefined; loading: boolean }) {
-  return (
-    <Chip
-      size="small"
-      variant="outlined"
-      label={
-        <Box component="span" sx={{ display: "inline-flex", gap: 0.75, alignItems: "center" }}>
-          <Box component="span" sx={{ fontSize: 11, color: "text.secondary", fontWeight: 600 }}>
-            {label}
-          </Box>
-          {loading ? <Skeleton variant="text" width={28} /> : <Box component="span">{value ?? "—"}</Box>}
-        </Box>
-      }
-    />
   );
 }
 
