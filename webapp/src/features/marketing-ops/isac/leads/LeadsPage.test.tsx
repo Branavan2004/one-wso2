@@ -96,6 +96,14 @@ describe("ISAC Leads", () => {
     expect(screen.getAllByText("MQL").length).toBeGreaterThan(0);
   });
 
+  it("links each lead to its page, carrying the list's filters back", () => {
+    renderPage("/marketing-ops/isac/leads?stage=mql&page=2");
+    expect(screen.getByRole("link", { name: "Ada Lovelace" })).toHaveAttribute(
+      "href",
+      "/marketing-ops/isac/leads/1?back=stage%3Dmql%26page%3D2",
+    );
+  });
+
   it("rebuilds the list from the URL", () => {
     renderPage("/marketing-ops/isac/leads?stage=mql&region=Europe&page=2");
     const last = new URLSearchParams(state.listParams.at(-1));

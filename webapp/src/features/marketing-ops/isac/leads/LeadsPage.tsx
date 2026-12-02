@@ -265,6 +265,7 @@ function LeadsScreen() {
       ) : (
         <LeadTable
           rows={rows}
+          listSearch={writeLeadFilters(filters).toString()}
           selected={selected}
           selectionDisabled={selectionLocked}
           onToggle={toggle}
