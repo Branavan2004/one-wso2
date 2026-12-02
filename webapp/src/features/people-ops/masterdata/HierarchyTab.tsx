@@ -208,6 +208,7 @@ export default function HierarchyTab() {
           border: 1,
           borderColor: "divider",
           borderRadius: 1,
+          bgcolor: "background.paper",
           overflow: "hidden",
           minHeight: 420,
         }}

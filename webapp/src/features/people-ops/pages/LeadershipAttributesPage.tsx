@@ -128,7 +128,7 @@ function LeadershipAttributes() {
         </ErrorNotice>
       )}
 
-      <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1 }}>
+      <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1, bgcolor: "background.paper" }}>
         <Table size="small">
           <TableHead>
             <TableRow>

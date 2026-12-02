@@ -123,6 +123,24 @@ describe("future joiners on the Active report", () => {
 
 // The personal columns start unticked, so "fewer than all" is the default, not
 // a change worth flagging — the People App badges it anyway.
+describe("the preview table", () => {
+  it("is on white, not the page's grey", () => {
+    render(
+      <MemoryRouter>
+        <EmployeeReportTable
+          employeeStatus={EmployeeStatus.Active}
+          previewAlertText="Preview"
+          countChipLabel="employees"
+          downloadFilenamePrefix="active_employees"
+          showExcludeFutureFilter={false}
+        />
+      </MemoryRouter>,
+    );
+    const frame = screen.getByRole("table").closest<HTMLElement>(".MuiTableContainer-root")!;
+    expect(getComputedStyle(frame).backgroundColor).toBe("rgb(255, 255, 255)");
+  });
+});
+
 describe("the Columns button", () => {
   it("isn't flagged as changed before anyone changes the columns", async () => {
     show();

@@ -117,6 +117,15 @@ describe("HierarchyTab and deactivated entities", () => {
 
 // The People App closes the branch you just switched off, rather than leaving
 // its sub teams on screen under a team that's no longer active here.
+describe("HierarchyTab frame", () => {
+  it("is on white, not the page's grey", () => {
+    show();
+    let frame: HTMLElement | null = screen.getByText("Business units");
+    while (frame && getComputedStyle(frame).display !== "grid") frame = frame.parentElement;
+    expect(getComputedStyle(frame!).backgroundColor).toBe("rgb(255, 255, 255)");
+  });
+});
+
 describe("HierarchyTab after switching off the selected team here", () => {
   it("clears the selection below it", async () => {
     show();

@@ -92,6 +92,14 @@ describe("OrgEntityTab paging", () => {
   });
 });
 
+describe("OrgEntityTab table", () => {
+  it("is on white, not the page's grey", () => {
+    show();
+    const frame = screen.getByRole("table").closest<HTMLElement>(".MuiTableContainer-root")!;
+    expect(getComputedStyle(frame).backgroundColor).toBe("rgb(255, 255, 255)");
+  });
+});
+
 describe("OrgEntityTab editing", () => {
   // As in the People App, the edit dialog names what's being edited.
   it("names the entity in the edit dialog's title", () => {

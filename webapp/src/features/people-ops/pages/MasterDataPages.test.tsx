@@ -229,6 +229,12 @@ describe("Leadership Attributes", () => {
     expect(within(rows[1]).getByText("Retired")).toBeInTheDocument();
   });
 
+  it("lists them on white, not the page's grey", () => {
+    show(<LeadershipAttributesPage />);
+    const frame = screen.getByRole("table").closest<HTMLElement>(".MuiTableContainer-root")!;
+    expect(getComputedStyle(frame).backgroundColor).toBe("rgb(255, 255, 255)");
+  });
+
   it("holds a new name to the backend's rule and to being unique, retired ones included", async () => {
     show(<LeadershipAttributesPage />);
     const user = userEvent.setup();
