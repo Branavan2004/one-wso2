@@ -359,7 +359,7 @@ export const LEAVE_TYPE_COLOR_FALLBACK = "#607d8b";
 
 // Default leave type per location (matches leave-app's LOCATION defaults).
 export function defaultLeaveTypeForLocation(location: string | null | undefined): LeaveType {
-  switch (location) {
+  switch (locationKey(location)) {
     case "France":
       return "conges_payes";
     case "Spain":
@@ -446,10 +446,11 @@ const BALANCE_TRACKED_LOCATIONS = new Set(["France", "Spain"]);
 // The quota-tracked types for a location, for the balance panel — matches
 // leave-app's LeaveBalanceSummary, which only ever renders for France/Spain.
 export function quotaTrackedTypesForLocation(location: string | null | undefined): LeaveType[] {
-  if (!location || !BALANCE_TRACKED_LOCATIONS.has(location)) return [];
+  const key = locationKey(location);
+  if (!key || !BALANCE_TRACKED_LOCATIONS.has(key)) return [];
   // Only types with a policy field have a balance to show. France's
   // Compassionate and Other Authorized are selectable on Apply but untracked.
-  return (LOCATION_LEAVE_TYPES[location] ?? [])
+  return (LOCATION_LEAVE_TYPES[key] ?? [])
     .map((e) => e.type)
     .filter((t) => t in LEAVE_TYPE_POLICY_KEY);
 }

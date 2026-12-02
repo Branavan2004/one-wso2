@@ -17,6 +17,7 @@
 import { describe, expect, it } from "vitest";
 import {
   GENERAL_LEAVE_TYPES,
+  defaultLeaveTypeForLocation,
   leaveTypesForLocation,
   quotaTrackedTypesForLocation,
 } from "./leaveTypes";
@@ -79,5 +80,18 @@ describe("GENERAL_LEAVE_TYPES", () => {
     for (const type of UK_ONLY) {
       expect(GENERAL_LEAVE_TYPES).toContain(type);
     }
+  });
+});
+
+// The Apply form starts from the default type, so it must be one the location offers.
+describe("padded location values", () => {
+  it("gets the same default type as the clean value", () => {
+    expect(defaultLeaveTypeForLocation(" France ")).toBe("conges_payes");
+    expect(defaultLeaveTypeForLocation("Spain ")).toBe("annual");
+    expect(leaveTypesForLocation(" France ")).toContain(defaultLeaveTypeForLocation(" France "));
+  });
+
+  it("gets the same balance panel as the clean value", () => {
+    expect(quotaTrackedTypesForLocation(" France ")).toEqual(quotaTrackedTypesForLocation("France"));
   });
 });
