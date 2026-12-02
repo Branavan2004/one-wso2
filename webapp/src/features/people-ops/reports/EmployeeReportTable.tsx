@@ -208,10 +208,11 @@ export default function EmployeeReportTable({
   const totalCount = search.data?.totalCount ?? null;
 
   // The pager keeps the last count while the next page loads, so it doesn't
-  // vanish between pages.
+  // vanish between pages. Only while loading: after an error that count
+  // belongs to a result that isn't on screen, so the pager hides.
   const [lastTotal, setLastTotal] = useState<number | null>(null);
   if (totalCount !== null && totalCount !== lastTotal) setLastTotal(totalCount);
-  const pagerTotal = totalCount ?? lastTotal;
+  const pagerTotal = totalCount ?? (search.isPending ? lastTotal : null);
 
   // The CSV generator cannot filter by search text — its payload has no
   // searchString field and the backend passes nil internally — so an export

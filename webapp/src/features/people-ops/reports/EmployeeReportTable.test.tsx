@@ -28,6 +28,7 @@ const searchPayloads: { filters: Record<string, unknown>; searchString?: string;
 const result = vi.hoisted(() => ({
   employees: [] as Record<string, unknown>[],
   total: undefined as number | undefined,
+  state: "ok" as "ok" | "loading" | "failed",
 }));
 const downloadMutate = vi.fn((_vars: unknown, opts: { onSuccess: (csv: string) => void }) =>
   opts.onSuccess("a,b\n1,2"),
@@ -38,11 +39,15 @@ vi.mock("../api/useEmployeeReport", () => ({
   saveCsv: (...args: unknown[]) => saveCsv(...args),
   useEmployeeSearch: (payload: { filters: Record<string, unknown>; searchString?: string }) => {
     searchPayloads.push(payload);
+    if (result.state === "loading") return { data: undefined, isPending: true, isError: false, error: null };
+    if (result.state === "failed") {
+      return { data: undefined, isPending: false, isError: true, error: new Error("Search failed") };
+    }
     return {
-    data: { employees: result.employees, totalCount: result.total ?? result.employees.length },
-    isLoading: false,
-    isError: false,
-    error: null,
+      data: { employees: result.employees, totalCount: result.total ?? result.employees.length },
+      isLoading: false,
+      isError: false,
+      error: null,
     };
   },
   useEmployeeReportDownload: () => ({ mutate: downloadMutate, isPending: false }),
@@ -56,6 +61,7 @@ beforeEach(() => {
   searchPayloads.length = 0;
   result.employees = [];
   result.total = undefined;
+  result.state = "ok";
   vi.useFakeTimers({ toFake: ["Date"] });
   // Just past midnight UTC, which is the previous evening in the suite's zone.
   vi.setSystemTime(new Date("2026-08-31T02:00:00.000Z"));
@@ -136,6 +142,27 @@ describe("paging", () => {
     expect(screen.getByText("1–10 of 57")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
     expect(searchPayloads[searchPayloads.length - 1].pagination).toEqual({ limit: 10, offset: 10 });
+  });
+
+  it("keeps the last count while the next page loads", () => {
+    result.employees = Array.from({ length: 10 }, (_, i) => ({ employeeId: `LK${100 + i}`, firstName: "Asha" }));
+    result.total = 57;
+    show();
+    result.state = "loading";
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    expect(screen.getByText("11–20 of 57")).toBeInTheDocument();
+  });
+
+  // The count would belong to the last result, which the error has replaced.
+  it("hides when a load fails, rather than showing the last result's count", () => {
+    result.employees = Array.from({ length: 10 }, (_, i) => ({ employeeId: `LK${100 + i}`, firstName: "Asha" }));
+    result.total = 57;
+    show();
+    result.state = "failed";
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    expect(screen.getByText("Couldn't load employees")).toBeInTheDocument();
+    expect(screen.queryByText(/of 57/)).toBeNull();
+    expect(screen.queryByText("Rows per page:")).toBeNull();
   });
 });
 
