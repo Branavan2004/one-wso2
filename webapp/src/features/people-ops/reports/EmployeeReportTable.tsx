@@ -565,6 +565,9 @@ export default function EmployeeReportTable({
           page={effectivePage}
           rowsPerPage={pageSize}
           rowsPerPageOptions={PAGE_SIZE_OPTIONS}
+          // While a page loads the count may be the last result's, so a page
+          // picked from it could be past the end of the new one.
+          disabled={search.isPending}
           onPageChange={(_, next) => setPage(next)}
           onRowsPerPageChange={(event) => setPageSize(Number(event.target.value))}
         />

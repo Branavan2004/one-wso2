@@ -153,6 +153,18 @@ describe("paging", () => {
     expect(screen.getByText("11–20 of 57")).toBeInTheDocument();
   });
 
+  // That count may be the last result's: a page picked from it could be past
+  // the end of the new one, an empty page with no pager to leave it by.
+  it("can't be used while a page loads", () => {
+    result.employees = Array.from({ length: 10 }, (_, i) => ({ employeeId: `LK${100 + i}`, firstName: "Asha" }));
+    result.total = 57;
+    show();
+    result.state = "loading";
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    expect(screen.getByRole("button", { name: "Go to next page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Go to previous page" })).toBeDisabled();
+  });
+
   // The count would belong to the last result, which the error has replaced.
   it("hides when a load fails, rather than showing the last result's count", () => {
     result.employees = Array.from({ length: 10 }, (_, i) => ({ employeeId: `LK${100 + i}`, firstName: "Asha" }));
