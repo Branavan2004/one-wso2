@@ -50,7 +50,6 @@ import {
   LEAVE_TYPE_TOOLTIP,
   defaultLeaveTypeForLocation,
   leaveTypeInfo,
-  locationKey,
   leaveTypesForLocation,
   quotaTrackedTypesForLocation,
   type LeavePayload,
@@ -170,7 +169,7 @@ function ApplyForm() {
   // to a different window.
   const rttQuery = useLeaveEntitlement(
     userInfo.data?.workEmail ?? undefined,
-    locationKey(location) === "France",
+    location === "France",
     [new Date().getFullYear()],
   );
   const rttEntitlement = rttQuery.data?.[0];

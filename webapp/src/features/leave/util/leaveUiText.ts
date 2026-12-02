@@ -26,9 +26,12 @@ import { CANCEL_WINDOW_DAYS } from "./franceLeave";
 // ended up reworded and 17 missing.
 //
 // Nothing here is invented. A string that the source does not have is a
-// question, not something to write. The one exception is the UK leave types
-// (Adoption, Shared Parental, Parental Bereavement), which are One WSO2's own
-// and mirror the leave backend's policy.bal.
+// question, not something to write. Two exceptions are One WSO2's own:
+// - the UK leave types (Adoption, Shared Parental, Parental Bereavement), which
+//   mirror the leave backend's policy.bal;
+// - the article in SUBMIT_CONFIRMATION.body. The source always writes "a"
+//   (GeneralLeave.tsx:224); articleFor picks "a" or "an" for every type, so it
+//   reads "an Other Authorized", "an Annual / Earned" and "an RTT".
 
 /**
  * The caption beside Submit, telling the user who will read their comment —
@@ -180,8 +183,16 @@ export const REPORT_VALIDATION_MESSAGE = {
   endBeforeStart: "End date must be after start date",
 } as const;
 
-/** "a" or "an" before a leave label, from its first letter: "an Adoption", "a Casual". */
+// Letters whose spoken name starts with a vowel sound: "ef", "ar", "es" and so on.
+const VOWEL_SOUND_LETTERS = /^[AEFHILMNORSX]/;
+
+/**
+ * "a" or "an" before a leave label, by how it is said: "an Adoption", "a Casual".
+ * An abbreviation such as RTT is read letter by letter ("ar-tee-tee"), so it
+ * goes by the sound of its first letter's name: "an RTT".
+ */
 export function articleFor(label: string): "a" | "an" {
+  if (/^[A-Z]{2,}\b/.test(label)) return VOWEL_SOUND_LETTERS.test(label) ? "an" : "a";
   return /^[aeiou]/i.test(label) ? "an" : "a";
 }
 

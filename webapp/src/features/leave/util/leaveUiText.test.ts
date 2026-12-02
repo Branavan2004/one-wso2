@@ -134,6 +134,11 @@ describe("SUBMIT_CONFIRMATION.body", () => {
     expect(body("Annual Leave")).toMatch(/^This will submit an Annual Leave request/);
   });
 
+  it("goes by the sound of an abbreviation's first letter", () => {
+    expect(body("RTT")).toMatch(/^This will submit an RTT request/);
+    expect(body("Congés Payés")).toMatch(/^This will submit a Congés Payés request/);
+  });
+
   it("uses a before any other label", () => {
     expect(body("Casual/Annual")).toMatch(/^This will submit a Casual\/Annual request/);
     expect(body("Parental Bereavement")).toMatch(/^This will submit a Parental Bereavement request/);

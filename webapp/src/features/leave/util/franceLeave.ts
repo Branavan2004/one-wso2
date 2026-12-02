@@ -18,7 +18,7 @@
 // approval, rejection reasons, cancelling and the pending-wait label. No
 // React and no fetching, so each rule is unit-tested on its own.
 
-import { locationKey, type DatabaseLeave, type LeaveStatus, type LeaveType } from "../api/leaveTypes";
+import type { DatabaseLeave, LeaveStatus, LeaveType } from "../api/leaveTypes";
 import { daysAgo, parseIso } from "./leaveDates";
 
 const MB = 1024 * 1024;
@@ -39,7 +39,7 @@ export const COUNTED_STATUSES: LeaveStatus[] = ["APPROVED", "PENDING"];
 
 /** Sick leave taken in France needs a sick note. */
 export function needsSickNote(location: string | null | undefined, leaveType: LeaveType): boolean {
-  return locationKey(location) === "France" && leaveType === "sick";
+  return location === "France" && leaveType === "sick";
 }
 
 /** Other Authorized leave is approved by the employee's lead. */

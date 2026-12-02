@@ -113,7 +113,6 @@ describe("canCancelLeave", () => {
 describe("needsSickNote", () => {
   it("needs a note only for sick leave in France", () => {
     expect(needsSickNote("France", "sick")).toBe(true);
-    expect(needsSickNote(" France ", "sick")).toBe(true);
     expect(needsSickNote("Spain", "sick")).toBe(false);
     expect(needsSickNote(null, "sick")).toBe(false);
     expect(needsSickNote("France", "casual")).toBe(false);

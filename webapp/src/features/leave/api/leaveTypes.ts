@@ -359,7 +359,7 @@ export const LEAVE_TYPE_COLOR_FALLBACK = "#607d8b";
 
 // Default leave type per location (matches leave-app's LOCATION defaults).
 export function defaultLeaveTypeForLocation(location: string | null | undefined): LeaveType {
-  switch (locationKey(location)) {
+  switch (location) {
     case "France":
       return "conges_payes";
     case "Spain":
@@ -371,7 +371,8 @@ export function defaultLeaveTypeForLocation(location: string | null | undefined)
 
 // Which of the location-specific (quota-tracked) leave types apply where,
 // plus an eligibility caveat where one exists — matches leave-app's
-// LOCATION_LEAVE_TYPES (LeaveSelection.tsx), including the two India entries that are only available in a specific state. `info` is
+// LOCATION_LEAVE_TYPES (LeaveSelection.tsx), including the two India entries
+// that are only available in a specific state. `info` is
 // eligibility policy, not a glossary note — it's rendered as always-visible
 // text under the button (see LeaveSelectionIcon.tsx), not a hover tooltip.
 // Sri Lanka (and any location we don't otherwise recognize) only gets
@@ -393,9 +394,9 @@ const LOCATION_LEAVE_TYPES: Record<string, { type: LeaveType; info?: string }[]>
     { type: "other_authorized" },
   ],
   Spain: [{ type: "annual" }, { type: "casual" }, { type: "sick" }],
-  // Must match the HRIS location value exactly, or UK employees fall back to
-  // the Sri Lanka list. The leave backend checks the same value
-  // (policy.bal UK) before accepting the three UK-only types.
+  // Looked up through locationKey, which maps UK sub-locations such as
+  // "UK - TL" here. The leave backend (policy.bal isUkLocation) must accept the
+  // same locations before it takes the three UK-only types.
   UK: [
     { type: "casual" },
     { type: "adoption" },
@@ -408,13 +409,15 @@ const LOCATION_LEAVE_TYPES: Record<string, { type: LeaveType; info?: string }[]>
 // location-specific about them.
 const COMMON_LEAVE_TYPES: LeaveType[] = ["maternity", "paternity", "lieu"];
 
-// HRIS has UK sub-locations such as "UK - TL", and some values carry stray
-// spaces. Map them to the "UK" key, the same way the leave backend's
-// policy.bal isUkLocation does. Other locations pass through trimmed.
+// HRIS has UK sub-locations such as "UK - TL", and some UK values carry stray
+// spaces. Map them to the "UK" key, the same way the leave backend's policy.bal
+// isUkLocation does. Every other location is returned unchanged, because the
+// backend compares France and Spain exactly: trimming them here would offer
+// France's types to an employee the backend does not treat as in France.
 export function locationKey(location: string | null | undefined): string | undefined {
-  const trimmed = location?.trim();
-  if (!trimmed) return undefined;
-  return trimmed.startsWith("UK - ") ? "UK" : trimmed;
+  if (!location) return undefined;
+  const trimmed = location.trim();
+  return trimmed === "UK" || trimmed.startsWith("UK - ") ? "UK" : location;
 }
 
 function locationEntries(
@@ -446,11 +449,10 @@ const BALANCE_TRACKED_LOCATIONS = new Set(["France", "Spain"]);
 // The quota-tracked types for a location, for the balance panel — matches
 // leave-app's LeaveBalanceSummary, which only ever renders for France/Spain.
 export function quotaTrackedTypesForLocation(location: string | null | undefined): LeaveType[] {
-  const key = locationKey(location);
-  if (!key || !BALANCE_TRACKED_LOCATIONS.has(key)) return [];
+  if (!location || !BALANCE_TRACKED_LOCATIONS.has(location)) return [];
   // Only types with a policy field have a balance to show. France's
   // Compassionate and Other Authorized are selectable on Apply but untracked.
-  return (LOCATION_LEAVE_TYPES[key] ?? [])
+  return (LOCATION_LEAVE_TYPES[location] ?? [])
     .map((e) => e.type)
     .filter((t) => t in LEAVE_TYPE_POLICY_KEY);
 }
