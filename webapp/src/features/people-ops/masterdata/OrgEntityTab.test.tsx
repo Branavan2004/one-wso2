@@ -64,6 +64,13 @@ describe("OrgEntityTab paging", () => {
     expect(screen.getByText("1–10 of 12")).toBeInTheDocument();
   });
 
+  it("offers 10, 25 or 50 rows a page, as the other lists do", () => {
+    show();
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: /rows per page/i }));
+    const sizes = within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
+    expect(sizes).toEqual(["10", "25", "50"]);
+  });
+
   it("moves to the next page", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: /next page/i }));

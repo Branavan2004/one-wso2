@@ -71,7 +71,8 @@ import ErrorNotice from "@components/error-notice/ErrorNotice";
 // Paged and sortable as in the People App: ten rows a page by default, and
 // every column sorts from its header.
 
-const PAGE_SIZE_OPTIONS = [5, 10, 15, 20, 25];
+// The same choices as every other list: 10, 25 or 50 rows.
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
 // Entity labels are stored lower-case ("sub team") so they read correctly
 // mid-sentence in buttons; a toast opens with one, so it needs a capital.
