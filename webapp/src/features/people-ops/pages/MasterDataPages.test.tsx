@@ -115,6 +115,13 @@ describe("Career Functions", () => {
     expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Engineer", "Senior Engineer"]);
   });
 
+  it("names its search boxes and its count column as the other pages do", () => {
+    show(<CareerFunctionsPage />);
+    expect(screen.getByPlaceholderText("Search functions")).toHaveAccessibleName("Search career functions");
+    expect(screen.getByPlaceholderText("Search designations")).toHaveAccessibleName("Search designations");
+    expect(screen.queryByText("Emp.")).toBeNull();
+  });
+
   it("sorts designations from a column heading, reversing on a second click and going back to page 1", async () => {
     data.designations = Array.from({ length: 27 }, (_, i) => ({
       id: 100 + i,
