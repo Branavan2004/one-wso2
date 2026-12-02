@@ -269,7 +269,9 @@ describe("AskNoveraPalette", () => {
   it("displays admin-only screens for users with admin capability", () => {
     renderPalette("active employees", new Set<Capability>(["employee", "admin"]));
     expect(bestMatch("People Ops")).toBeInTheDocument();
-    expect(relatedTitles()[0]).toBe("Active Employees");
+    // Active Employees is the first screen of People Ops' Reports group, so it's
+    // found as the group's card, which opens it.
+    expect(relatedTitles()[0]).toBe("Reports");
   });
 
   it("navigates to banking administration for admins", async () => {

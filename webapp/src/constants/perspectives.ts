@@ -56,8 +56,6 @@ import {
   ScaleIcon,
   ShieldIcon,
   TicketIcon,
-  UserRoundIcon,
-  UserRoundMinusIcon,
   UsersIcon,
   UsersRoundIcon,
   VideoIcon,
@@ -389,19 +387,26 @@ export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
       },
     ],
   },
+  // A group, as people-app's Reports is: Active Employees and Resignations.
   {
-    id: "people-active-employee-report",
-    label: "Active Employees",
-    icon: UserRoundIcon,
-    path: "/people-ops/reports/active-employees",
-    requires: ["admin", "employeeView", "resignation"],
-  },
-  {
-    id: "people-resignation-report",
-    label: "Resignations",
-    icon: UserRoundMinusIcon,
-    path: "/people-ops/reports/resignations",
-    requires: ["admin", "employeeView", "resignation"],
+    id: "people-reports",
+    label: "Reports",
+    icon: ChartColumnIcon,
+    alwaysGroup: true,
+    children: [
+      {
+        id: "people-active-employee-report",
+        label: "Active Employees",
+        path: "/people-ops/reports/active-employees",
+        requires: ["admin", "employeeView", "resignation"],
+      },
+      {
+        id: "people-resignation-report",
+        label: "Resignations",
+        path: "/people-ops/reports/resignations",
+        requires: ["admin", "employeeView", "resignation"],
+      },
+    ],
   },
   // A group, not a leaf: people-app's Master Data has three screens — Org
   // Structure, Career Functions and Leadership Attributes.

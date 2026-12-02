@@ -31,7 +31,7 @@ import {
 } from "@features/people-ops/reports/reportRoutes";
 
 function section(id: string) {
-  return PEOPLE_OPS_SECTIONS.find((s) => s.id === id);
+  return PEOPLE_OPS_SECTIONS.flatMap((s) => [s, ...(s.children ?? [])]).find((s) => s.id === id);
 }
 
 describe("People Ops rail sections", () => {
@@ -42,6 +42,14 @@ describe("People Ops rail sections", () => {
       path: ALL_EMPLOYEES_PATH,
       requires: ["admin", "employeeView", "resignation"],
     });
+  });
+
+  it("keeps both reports under one Reports group, as people-app does", () => {
+    expect(section("people-reports")).toMatchObject({ label: "Reports", alwaysGroup: true });
+    expect(section("people-reports")?.children?.map((c) => c.id)).toEqual([
+      "people-active-employee-report",
+      "people-resignation-report",
+    ]);
   });
 
   it("points the Active employees entry at the report route", () => {
