@@ -17,6 +17,7 @@
 import { refreshAccessToken } from "@api/authBridge";
 import { classifyToken } from "@api/tokenExpiry";
 import { authConfig } from "@config/authConfig";
+import { SIGNING_OUT_EVENT } from "@constants/appEvents";
 
 /**
  * Token exchange (RFC 8693): swaps this app's own access token for one issued
@@ -85,6 +86,10 @@ function keyFor(request: TokenExchangeRequest): string {
 }
 
 async function requestExchange(subjectToken: string, request: TokenExchangeRequest): Promise<Exchanged> {
+  // `expires_in` counts from when the server answered. The time the request was
+  // sent is the latest moment that is certain to be no later than that, so the
+  // lifetime is measured from here and can only come out short, never long.
+  const requestedAt = Date.now();
   const response = await fetch(TOKEN_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -109,15 +114,14 @@ async function requestExchange(subjectToken: string, request: TokenExchangeReque
     throw new TokenExchangeError(response.status, body.error ?? "unknown_error", body.error_description ?? "");
   }
 
-  // `expires_in` is what the server promises; the token's own `exp` is the
-  // fallback. With neither, the token is used once and never reused.
+  // Whichever of the two is earlier: what the server promised (`expires_in`)
+  // and the token's own `exp`. With neither, the token is used once and never
+  // reused.
   const fromClaim = classifyToken(body.access_token);
-  const expiresAt =
-    typeof body.expires_in === "number"
-      ? Date.now() + body.expires_in * 1000
-      : fromClaim.kind === "unknown"
-        ? 0
-        : fromClaim.expiresAt;
+  const candidates: number[] = [];
+  if (typeof body.expires_in === "number") candidates.push(requestedAt + body.expires_in * 1000);
+  if (fromClaim.kind !== "unknown") candidates.push(fromClaim.expiresAt);
+  const expiresAt = candidates.length > 0 ? Math.min(...candidates) : 0;
   return { token: body.access_token, idToken: body.id_token, expiresAt };
 }
 
@@ -199,14 +203,17 @@ export function exchangeTokens(
 
   let pending = inFlight.get(key);
   if (!pending) {
-    pending = exchange(request, getSubjectToken)
+    const started: Promise<Exchanged> = exchange(request, getSubjectToken)
       .then((exchanged) => {
-        cache.set(key, exchanged);
+        // Kept only if this is still the exchange in progress: one that a
+        // sign-out overtook must not refill the cache it just emptied.
+        if (inFlight.get(key) === started) cache.set(key, exchanged);
         return exchanged;
       })
       .finally(() => {
-        inFlight.delete(key);
+        if (inFlight.get(key) === started) inFlight.delete(key);
       });
+    pending = started;
     inFlight.set(key, pending);
   }
   return pending.then(toTokens);
@@ -224,4 +231,12 @@ export function exchangeAccessToken(
 export function clearExchangedTokens(): void {
   cache.clear();
   inFlight.clear();
+}
+
+// The cache is keyed by application, not by person, so it must not outlive the
+// person it was filled for. A deliberate sign-out empties it, so the next
+// account to sign in on this tab cannot be handed the last one's tokens.
+// Registered at module load so it fires wherever sign-out is triggered from.
+if (typeof window !== "undefined") {
+  window.addEventListener(SIGNING_OUT_EVENT, clearExchangedTokens);
 }

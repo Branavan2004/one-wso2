@@ -20,6 +20,7 @@ vi.mock("@config/authConfig", () => ({ authConfig: { baseUrl: "https://idp.examp
 const refreshAccessToken = vi.fn();
 vi.mock("@api/authBridge", () => ({ refreshAccessToken: (...args: unknown[]) => refreshAccessToken(...args) }));
 
+import { SIGNING_OUT_EVENT } from "@constants/appEvents";
 import {
   EXPIRY_MARGIN_MS,
   TokenExchangeError,
@@ -259,5 +260,58 @@ describe("exchangeAccessToken", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const body = (fetchMock.mock.calls[1] as [string, RequestInit])[1].body as URLSearchParams;
     expect(body.get("subject_token")).toBe(renewed);
+  });
+
+  // `expires_in` counts from the server's answer, so time spent waiting for or
+  // reading the response must not be added on top of it.
+  it("measures the lifetime from when the request was sent, not from when the answer was read", async () => {
+    fetchMock.mockImplementationOnce(async () => {
+      vi.advanceTimersByTime(120_000);
+      return ok({ access_token: "slow", expires_in: 3600 });
+    });
+    await expect(exchangeAccessToken(request, getSubjectToken)).resolves.toBe("slow");
+
+    // 58 minutes after the answer is one hour after the request, less the margin.
+    vi.advanceTimersByTime(3600_000 - 120_000 - EXPIRY_MARGIN_MS - 1000);
+    await expect(exchangeAccessToken(request, getSubjectToken)).resolves.toBe("slow");
+    vi.advanceTimersByTime(2000);
+    fetchMock.mockResolvedValueOnce(ok({ access_token: "next", expires_in: 3600 }));
+    await expect(exchangeAccessToken(request, getSubjectToken)).resolves.toBe("next");
+  });
+
+  it("does not keep a token past its own exp, even when expires_in says longer", async () => {
+    const shortLived = jwt(600);
+    fetchMock.mockResolvedValueOnce(ok({ access_token: shortLived, expires_in: 3600 }));
+    await expect(exchangeAccessToken(request, getSubjectToken)).resolves.toBe(shortLived);
+
+    vi.advanceTimersByTime(600_000);
+    fetchMock.mockResolvedValueOnce(ok({ access_token: "next", expires_in: 3600 }));
+    await expect(exchangeAccessToken(request, getSubjectToken)).resolves.toBe("next");
+  });
+
+  // The cache is keyed by application, not by person.
+  it("forgets every token when the user signs out, so the next account gets its own", async () => {
+    fetchMock.mockResolvedValueOnce(ok({ access_token: "first-user", expires_in: 3600 }));
+    await expect(exchangeAccessToken(request, getSubjectToken)).resolves.toBe("first-user");
+
+    window.dispatchEvent(new Event(SIGNING_OUT_EVENT));
+
+    fetchMock.mockResolvedValueOnce(ok({ access_token: "second-user", expires_in: 3600 }));
+    await expect(exchangeAccessToken(request, getSubjectToken)).resolves.toBe("second-user");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not cache an exchange that a sign-out overtook", async () => {
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)));
+    const overtaken = exchangeAccessToken(request, getSubjectToken);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    window.dispatchEvent(new Event(SIGNING_OUT_EVENT));
+    answer(ok({ access_token: "first-user", expires_in: 3600 }));
+    await expect(overtaken).resolves.toBe("first-user");
+
+    fetchMock.mockResolvedValueOnce(ok({ access_token: "second-user", expires_in: 3600 }));
+    await expect(exchangeAccessToken(request, getSubjectToken)).resolves.toBe("second-user");
   });
 });

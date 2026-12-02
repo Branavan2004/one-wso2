@@ -14,10 +14,14 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { Component, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
 
 interface Props {
-  /** Shown in place of the remote when it fails to load or throws. */
+  /**
+   * Shown in place of the remote when it fails to load or throws. The error is
+   * for deciding what to show, not for showing: its message can name another
+   * deployment's files and addresses.
+   */
   fallback: (error: Error) => ReactNode;
   children: ReactNode;
 }
@@ -32,6 +36,11 @@ export default class RemoteBoundary extends Component<Props, { error: Error | nu
 
   static getDerivedStateFromError(error: unknown) {
     return { error: error instanceof Error ? error : new Error(String(error)) };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    // The fallback shows no detail, so this is where the reason is kept.
+    console.error("A remote application failed to load or render", error, info.componentStack);
   }
 
   render() {

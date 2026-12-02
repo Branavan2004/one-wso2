@@ -1435,13 +1435,15 @@ export default function App() {
             <Route path="my-accounts" element={<MyAccountsTab />} />
             <Route path="summary" element={<SummaryTab />} />
           </Route>
+          {/* CSM, served by its own deployment. It fills the page with its own
+              header and sidebar and routes everything under this path itself,
+              so AppLayout draws no shell around it (see fullPageRoutes). It
+              stays inside AppLayout for the idle timeout and the
+              session-expired prompt, which every signed-in page must have. */}
+          <Route path="csm/*" element={<CsmRemotePage />} />
           {/* Catch-all → landing */}
           <Route path="*" element={<Navigate to={landingPath()} replace />} />
         </Route>
-        {/* CSM, served by its own deployment. Signed in like everything else,
-            but outside AppLayout: it fills the page with its own header and
-            sidebar and routes everything under this path itself. */}
-        <Route path="csm/*" element={<CsmRemotePage />} />
       </Route>
     </Routes>
   );
