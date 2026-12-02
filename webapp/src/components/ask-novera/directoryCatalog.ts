@@ -59,7 +59,15 @@ import {
 } from "@wso2/oxygen-ui-icons-react";
 import type { Capability } from "@constants/appMenu";
 import { isPreviewEnabled, type PreviewFeature } from "@config/previewFeatures";
-import { csmUrl, isacUrl, isCsmConfigured, isIsacConfigured, otherAppUrls } from "@config/apiConfig";
+import {
+  CSM_BASE_PATH,
+  csmUrl,
+  isacUrl,
+  isCsmConfigured,
+  isCsmRemoteConfigured,
+  isIsacConfigured,
+  otherAppUrls,
+} from "@config/apiConfig";
 import { OTHER_APP_CATEGORY, OTHER_APPS, VPN_ONLY_SUFFIX } from "@constants/otherApps";
 
 /**
@@ -1388,12 +1396,14 @@ export const DIRECTORY_CATALOG: readonly DirectoryEntry[] = [
     title: "Customer Success Management (CSM)",
     label: "Open CSM",
     hint: "Access enterprise customer support tickets, SLA tracking, and accounts",
-    href: csmUrl,
+    // Loaded inside One WSO2 at /csm when its remote entry is set; otherwise a
+    // link to its own address, opened in a new tab.
+    href: isCsmRemoteConfigured() ? CSM_BASE_PATH : csmUrl,
     icon: LifeBuoyIcon,
     category: "Customer Success",
     tags: ["CSM", "Support", "Customer Success", "Tickets", "Accounts", "Helpdesk"],
     hasWebApp: true,
-    isExternal: true,
+    isExternal: !isCsmRemoteConfigured(),
     keywords: [
       "csm",
       "customer success",
@@ -1547,7 +1557,7 @@ export function isDirectoryEntryPermitted(
   entry: DirectoryEntry,
   userCaps?: Set<Capability>,
 ): boolean {
-  if (entry.id === "csm-portal" && !isCsmConfigured()) {
+  if (entry.id === "csm-portal" && !isCsmConfigured() && !isCsmRemoteConfigured()) {
     return false;
   }
   if (entry.id === "mops-isac" && !isIsacConfigured()) {

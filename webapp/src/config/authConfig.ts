@@ -193,6 +193,14 @@ declare global {
       // from Ask Novera search, and opened in a new tab.
       // Optional — an app with no http(s) address is left out.
       ONE_WSO2_OTHER_APP_URLS?: Record<string, string>;
+
+      // URL of the remoteEntry.js served by the CSM deployment. Optional —
+      // when set, /csm renders CSM inside this app. See apiConfig.ts.
+      ONE_WSO2_CSM_REMOTE_ENTRY_URL?: string;
+      // Client id of CSM's own application at the identity provider. Needed
+      // with the key above: it is the only client this app exchanges tokens
+      // for on CSM's behalf. See apiConfig.ts.
+      ONE_WSO2_CSM_CLIENT_ID?: string;
       // Base URL for the infra-portal Ballerina backend. Optional — when
       // absent, Infra Portal shows a "not connected" state and makes no
       // requests. Privileges on this service (987 / 762 / 123) are not

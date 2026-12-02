@@ -17,7 +17,8 @@
 import type { JSX } from "react";
 import { Box, Card, CardActionArea, Typography } from "@wso2/oxygen-ui";
 import { ExternalLinkIcon } from "@wso2/oxygen-ui-icons-react";
-import { otherAppUrls } from "@config/apiConfig";
+import { Link as RouterLink } from "react-router";
+import { otherAppPaths, otherAppUrls } from "@config/apiConfig";
 import { OTHER_APPS, VPN_ONLY_SUFFIX, type OtherAppPerspective } from "@constants/otherApps";
 import { PERSPECTIVES } from "@constants/perspectives";
 import { NothingHere, PageTitle } from "./PerspectiveLanding";
@@ -26,19 +27,24 @@ import { NothingHere, PageTitle } from "./PerspectiveLanding";
  * The landing of a perspective made only of links to apps outside One WSO2
  * (Customer Success). PerspectiveLanding forwards to the
  * first in-app screen, and these have none, so this lists the apps instead: one
- * card each, opening the app in a new tab, the same apps as the rail.
+ * card each, opening the app in a new tab, the same apps as the rail. An app
+ * loaded inside One WSO2 (`paths`) gets a card that routes to it instead.
  */
 export default function LinkedAppsLanding({
   perspective,
   urls = otherAppUrls,
+  paths = otherAppPaths,
 }: {
   perspective: OtherAppPerspective;
   /** App id → address; defaults to `ONE_WSO2_OTHER_APP_URLS`. */
   urls?: Readonly<Record<string, string>>;
+  /** App id → in-app path, for apps loaded inside One WSO2. */
+  paths?: Readonly<Record<string, string>>;
 }): JSX.Element {
   const def = PERSPECTIVES.find((p) => p.key === perspective);
   const label = def?.label ?? perspective;
-  const apps = OTHER_APPS.filter((app) => app.perspective === perspective && urls[app.id]);
+  const apps = OTHER_APPS.filter((app) => app.perspective === perspective && (paths[app.id] || urls[app.id]));
+  const someInApp = apps.some((app) => paths[app.id]);
 
   if (apps.length === 0) {
     return (
@@ -53,7 +59,9 @@ export default function LinkedAppsLanding({
     <Box>
       <PageTitle label={label} />
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        These apps are outside One WSO2 and open in a new tab.
+        {someInApp
+          ? "Apps marked with an arrow are outside One WSO2 and open in a new tab."
+          : "These apps are outside One WSO2 and open in a new tab."}
       </Typography>
       <Box
         component="ul"
@@ -68,14 +76,14 @@ export default function LinkedAppsLanding({
       >
         {apps.map((app) => {
           const Icon = app.icon;
+          const path = paths[app.id];
           return (
             <Box component="li" key={app.id}>
               <Card variant="outlined" sx={{ height: "100%" }}>
                 <CardActionArea
-                  component="a"
-                  href={urls[app.id]}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...(path
+                    ? { component: RouterLink, to: path }
+                    : { component: "a", href: urls[app.id], target: "_blank", rel: "noopener noreferrer" })}
                   sx={{ p: 2, height: "100%", display: "flex", alignItems: "flex-start", gap: 1.5 }}
                 >
                   <Box sx={{ display: "flex", color: "text.secondary", mt: 0.25 }}>
@@ -89,12 +97,14 @@ export default function LinkedAppsLanding({
                       {app.hint}
                     </Typography>
                   </Box>
-                  <Box sx={{ display: "flex", color: "text.secondary" }}>
-                    <ExternalLinkIcon size={14} aria-hidden />
-                    <Box component="span" sx={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
-                      (opens in a new tab)
+                  {path ? null : (
+                    <Box sx={{ display: "flex", color: "text.secondary" }}>
+                      <ExternalLinkIcon size={14} aria-hidden />
+                      <Box component="span" sx={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+                        (opens in a new tab)
+                      </Box>
                     </Box>
-                  </Box>
+                  )}
                 </CardActionArea>
               </Card>
             </Box>

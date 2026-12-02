@@ -309,3 +309,41 @@ describe("the perspectives' rails", () => {
     expect(ids.filter((id) => groupIds.has(id))).toEqual([]);
   });
 });
+
+// An app loaded inside One WSO2 is reached by routing, not by a new tab.
+describe("an app loaded inside One WSO2", () => {
+  const paths = { csm: "/csm" };
+
+  it("is a rail item that routes to it, whether or not it also has an address", () => {
+    const withAndWithoutAddress: Record<string, string>[] = [{}, { csm: "https://csm.example" }];
+    for (const urls of withAndWithoutAddress) {
+      const [row] = otherAppsSections("customer-success", urls, paths);
+      expect(row).toMatchObject({ id: "other-app-csm", label: "CSM Portal", path: "/csm" });
+      expect(row.externalUrl).toBeUndefined();
+      expect(row.onSelect).toBeUndefined();
+    }
+  });
+
+  it("leaves the perspective's other apps as links that open in a new tab", () => {
+    const rows = otherAppsSections("customer-success", { explorecs: "https://explorecs.example" }, paths);
+    expect(rows.map((row) => row.id)).toEqual(["other-app-csm", "other-app-explorecs"]);
+    expect(rows[1]).toMatchObject({ externalUrl: "https://explorecs.example" });
+    expect(rows[1].path).toBeUndefined();
+  });
+
+  it("is still a link when nothing loads it inside One WSO2", () => {
+    const [row] = otherAppsSections("customer-success", { csm: "https://csm.example" }, {});
+    expect(row).toMatchObject({ id: "other-app-csm", externalUrl: "https://csm.example" });
+    expect(row.path).toBeUndefined();
+  });
+
+  it("reads the CSM portal's path from its remote entry being configured", async () => {
+    vi.resetModules();
+    window.config = {
+      ...(originalConfig ?? {}),
+      ONE_WSO2_CSM_REMOTE_ENTRY_URL: "https://csm.example/remoteEntry.js",
+    } as Window["config"];
+    const fresh = await import("./otherApps");
+    expect(fresh.otherAppsSections("customer-success")[0]).toMatchObject({ id: "other-app-csm", path: "/csm" });
+  });
+});

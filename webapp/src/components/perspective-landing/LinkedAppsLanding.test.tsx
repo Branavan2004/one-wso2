@@ -40,6 +40,36 @@ describe("LinkedAppsLanding", () => {
     expect(links[1]).toHaveTextContent("CS Tools");
   });
 
+  it("routes to an app loaded inside One WSO2 and marks only the others as opening a new tab", () => {
+    render(
+      <MemoryRouter>
+        <LinkedAppsLanding
+          perspective="customer-success"
+          urls={{ csm: "https://csm.example", explorecs: "https://explorecs.example" }}
+          paths={{ csm: "/csm" }}
+        />
+      </MemoryRouter>,
+    );
+
+    const [csm, explore] = within(screen.getByRole("list")).getAllByRole("link");
+    expect(csm).toHaveTextContent("CSM Portal");
+    expect(csm).toHaveAttribute("href", "/csm");
+    expect(csm).not.toHaveAttribute("target");
+    expect(csm).not.toHaveTextContent("(opens in a new tab)");
+    expect(explore).toHaveAttribute("href", "https://explorecs.example");
+    expect(explore).toHaveAttribute("target", "_blank");
+    expect(screen.getByText(/marked with an arrow/)).toBeInTheDocument();
+  });
+
+  it("lists an app loaded inside One WSO2 even when it has no address", () => {
+    render(
+      <MemoryRouter>
+        <LinkedAppsLanding perspective="customer-success" urls={{}} paths={{ csm: "/csm" }} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/csm");
+  });
+
   it("marks an app reachable only on the VPN", () => {
     render(<LinkedAppsLanding perspective="infra" urls={{ "guest-wifi": "https://wifi.example" }} />);
     expect(screen.getByRole("link")).toHaveTextContent("Guest WiFi (VPN)");

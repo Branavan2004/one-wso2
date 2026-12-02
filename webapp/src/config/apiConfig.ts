@@ -1743,6 +1743,38 @@ function toLinkUrl(value: unknown): string {
   }
 }
 
+// CSM as a microfrontend: the URL of the remoteEntry.js its own deployment
+// serves. When set, /csm loads CSM from there and renders it inside this app,
+// and "CSM Portal" in Customer Success and in Ask Novera search goes there
+// instead of opening ONE_WSO2_CSM_URL in a new tab. That URL is still offered
+// as the way out if the remote fails to load.
+export const csmRemoteEntryUrl: string = window.config?.ONE_WSO2_CSM_REMOTE_ENTRY_URL ?? "";
+
+export function isCsmRemoteConfigured(): boolean {
+  return Boolean(csmRemoteEntryUrl);
+}
+
+/** Where CSM is mounted in this app. CSM builds its own links underneath it. */
+export const CSM_BASE_PATH = "/csm";
+
+// The client id of CSM's own application at the identity provider. CSM asks
+// for tokens by client id, and this app only ever exchanges for this one: what
+// a loaded app may get a token for is decided here, not by the loaded app.
+// Empty string = not configured, and /csm then says so instead of loading CSM.
+export const csmClientId: string = (window.config?.ONE_WSO2_CSM_CLIENT_ID ?? "").trim();
+
+/** The scopes a token exchanged for CSM may carry. CSM can ask for fewer, never more. */
+export const CSM_EXCHANGE_SCOPES: readonly string[] = ["openid", "email", "groups", "profile", "roles"];
+
+/**
+ * The linked apps (ids in `@constants/otherApps`) that are loaded inside this
+ * app, with the path each is mounted at. One of these is opened by routing to
+ * its path, not by opening its address in a new tab.
+ */
+export const otherAppPaths: Readonly<Record<string, string>> = isCsmRemoteConfigured()
+  ? { csm: CSM_BASE_PATH }
+  : {};
+
 // Infra Portal backend (infra-operations/apps/infra-portal/backend).
 // Same Choreo Bearer → x-jwt-assertion rewrite as leave. Empty string =
 // not configured; the placeholder (and later InfraShell) must not fire

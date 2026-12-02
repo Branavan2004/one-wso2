@@ -15,6 +15,7 @@
 // under the License.
 
 import { matchPath } from "react-router";
+import { CSM_BASE_PATH } from "@config/apiConfig";
 import { isTilArticleSearch, TIL_FEED_PATH } from "@features/til/util/tilArticleView";
 
 /**
@@ -23,10 +24,13 @@ import { isTilArticleSearch, TIL_FEED_PATH } from "@features/til/util/tilArticle
  * sit behind AuthGuard, and AppLayout still wraps them in the idle timeout
  * and the session-expired prompt.
  *
- * Today that is only a Today I Learned entry read as an article
- * (`/knowledge/today-i-learned/<id>?view=article`).
+ * Today that is a Today I Learned entry read as an article
+ * (`/knowledge/today-i-learned/<id>?view=article`), and CSM (`/csm` and
+ * everything under it), which is loaded from its own deployment and draws its
+ * own header and sidebar.
  */
 export function isFullPageLocation(location: { pathname: string; search: string }): boolean {
+  if (matchPath(`${CSM_BASE_PATH}/*`, location.pathname) !== null) return true;
   return (
     matchPath(`${TIL_FEED_PATH}/:id`, location.pathname) !== null &&
     isTilArticleSearch(location.search)
