@@ -15,8 +15,7 @@
 // under the License.
 
 import type { ReactNode } from "react";
-import { Alert, Box, Chip, CircularProgress, Stack, Typography } from "@wso2/oxygen-ui";
-import type { LucideIcon } from "@wso2/oxygen-ui-icons-react";
+import { Alert, Box, CircularProgress, Stack, Typography } from "@wso2/oxygen-ui";
 import { isPeopleBackendConfigured } from "../api/useEmployeeReport";
 import { usePeopleOpsGate } from "../api/usePeopleOpsGate";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
@@ -44,17 +43,11 @@ import ErrorNotice from "@components/error-notice/ErrorNotice";
 export type PeopleOpsAccess = "admin" | "readAnyEmployee";
 
 export default function PeopleOpsShell({
-  eyebrow,
   title,
   subtitle,
   access = "admin",
   children,
 }: {
-  // An icon + label, not a string with an emoji in it. A colour emoji sits
-  // inside the chip as its own palette — green and blue against the chip's
-  // single primary.dark — so it reads as pasted-in rather than themed. A
-  // Lucide icon inherits the chip's colour. Same shape as FinanceShell.
-  eyebrow: { icon: LucideIcon; label: string };
   title: string;
   subtitle?: ReactNode;
   access?: PeopleOpsAccess;
@@ -65,16 +58,6 @@ export default function PeopleOpsShell({
 
   return (
     <Box>
-      <Chip
-        icon={<eyebrow.icon size={14} />}
-        label={eyebrow.label}
-        color="primary"
-        // Outlined, not filled — white-on-orange at chip text sizes measures
-        // ~3.6:1 and fails WCAG AA. Matches the Marketing Ops/Finance shells.
-        variant="outlined"
-        size="small"
-        sx={{ mb: 0.5 }}
-      />
       {/* A real h1: the page's heading, so heading navigation has a landmark. */}
       <Typography component="h1" variant="h5" sx={{ mb: 0.5, mt: 0 }}>
         {title}

@@ -20,7 +20,6 @@ import PeopleOpsShell from "../components/PeopleOpsShell";
 import OrgEntityTab from "../masterdata/OrgEntityTab";
 import HierarchyTab from "../masterdata/HierarchyTab";
 import { ORG_ENTITY_CONFIG, ORG_ENTITY_KINDS } from "../api/useOrgChartEntities";
-import { MASTER_DATA_EYEBROW } from "../reports/reportRoutes";
 import type { OrgEntityKind } from "../api/peopleOpsTypes";
 
 // Master Data → Org Structure, ported from people-app's MasterDataView.
@@ -70,7 +69,6 @@ export default function OrgStructurePage() {
 
   return (
     <PeopleOpsShell
-      eyebrow={MASTER_DATA_EYEBROW}
       title="Org Structure"
       subtitle="The business units, teams, sub teams and units employees are assigned to. Changes here affect every filter and assignment list across the app."
     >

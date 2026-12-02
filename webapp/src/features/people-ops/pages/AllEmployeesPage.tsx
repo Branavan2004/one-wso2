@@ -51,7 +51,6 @@ import { lastRealPage } from "../components/paging";
 import { useEmployeeSearch } from "../api/useEmployeeReport";
 import type { Filters } from "../api/peopleOpsTypes";
 import ReportFilterDialog from "../reports/ReportFilterDialog";
-import { EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
 import EmployeeDirectoryTable from "../employees/EmployeeDirectoryTable";
 import {
   DEFAULT_DIRECTORY_STATE,
@@ -71,7 +70,6 @@ const SEARCH_DEBOUNCE_MS = 300;
 export default function AllEmployeesPage() {
   return (
     <PeopleOpsShell
-      eyebrow={EMPLOYEES_EYEBROW}
       access="readAnyEmployee"
       title="All Employees"
       subtitle="Everyone in the organisation. Search, filter and sort the list, and select someone to open their record."

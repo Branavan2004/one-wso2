@@ -33,7 +33,6 @@ import { DownloadIcon, FileTextIcon, UploadIcon } from "@wso2/oxygen-ui-icons-re
 import { describeError } from "@api/errors";
 import { saveBlob } from "@utils/saveFile";
 import PeopleOpsShell from "../components/PeopleOpsShell";
-import { ONBOARDING_EYEBROW } from "../reports/reportRoutes";
 import { useBulkOnboard, type BulkResult } from "../api/useOnboarding";
 import {
   fileProblem,
@@ -50,7 +49,6 @@ import type { BulkRowError } from "../api/useOnboarding";
 export default function BulkOnboardingPage() {
   return (
     <PeopleOpsShell
-      eyebrow={ONBOARDING_EYEBROW}
       title="Bulk Onboarding"
       subtitle="Add many employees at once from a CSV. Every row is checked before anyone is created."
     >

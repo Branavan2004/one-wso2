@@ -38,7 +38,7 @@ import EditableResignationDetails from "../employees/EditableResignationDetails"
 import EditableGeneralInfo from "../employees/EditableGeneralInfo";
 import { OPEN_SECTION_EDITING } from "../employees/sectionLock";
 import SectionHeader from "../components/SectionHeader";
-import { ALL_EMPLOYEES_PATH, EMPLOYEES_EYEBROW } from "../reports/reportRoutes";
+import { ALL_EMPLOYEES_PATH } from "../reports/reportRoutes";
 
 // One employee's full record, reached by clicking a row in a report.
 //
@@ -137,7 +137,6 @@ export default function EmployeeDetailPage() {
 
   return (
     <PeopleOpsShell
-      eyebrow={EMPLOYEES_EYEBROW}
       access="readAnyEmployee"
       title={employee ? `${employee.firstName} ${employee.lastName}` : "Employee"}
       // "Loading…" only while something is loading: a refused or failed

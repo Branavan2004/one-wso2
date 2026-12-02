@@ -127,6 +127,20 @@ describe.each([
   });
 });
 
+// Each page opens with its own title; there's no section chip above it.
+describe.each([
+  ["Active Employees", () => render(<ActiveEmployeesReportPage />)],
+  ["Resignations", () => render(<ResignationsReportPage />)],
+  ["All Employees", () => render(<AllEmployeesPage />, { wrapper: MemoryRouter })],
+  ["Org Structure", () => render(<OrgStructurePage />, { wrapper: MemoryRouter })],
+])("the %s page", (title, renderPage) => {
+  it("opens with its title, with nothing above it", () => {
+    as("admin");
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1, name: title }).previousElementSibling).toBeNull();
+  });
+});
+
 describe("an employee's record", () => {
   // Opened straight from a link, there's no list to go back to; the employee
   // list is where a record belongs now that it exists.
@@ -134,7 +148,6 @@ describe("an employee's record", () => {
     as("admin");
     renderDetail();
     expect(screen.getByRole("button", { name: "Back to all employees" })).toBeInTheDocument();
-    expect(screen.getByText("Employees")).toBeInTheDocument();
   });
 
   it.each(READ_ANY_EMPLOYEE)("is fetched and shown to %s", (role) => {

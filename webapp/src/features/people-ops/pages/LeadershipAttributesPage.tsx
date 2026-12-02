@@ -42,7 +42,6 @@ import { InboxIcon, PencilIcon, PlusIcon, SearchIcon, XIcon } from "@wso2/oxygen
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import PeopleOpsShell from "../components/PeopleOpsShell";
-import { MASTER_DATA_EYEBROW } from "../reports/reportRoutes";
 import { useAllLeadershipAttributes, useSaveLeadershipAttribute } from "../api/useMasterDataLists";
 import NameStatusDialog from "../masterdata/NameStatusDialog";
 import {
@@ -58,7 +57,6 @@ import {
 export default function LeadershipAttributesPage() {
   return (
     <PeopleOpsShell
-      eyebrow={MASTER_DATA_EYEBROW}
       title="Leadership Attributes"
       subtitle="The leadership attributes an employee can hold, and how many hold each. Retire one once nobody holds it."
     >
