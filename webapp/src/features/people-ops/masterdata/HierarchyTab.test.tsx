@@ -80,10 +80,10 @@ const show = () =>
     </NotificationsProvider>,
   );
 
-// Decision 2026-11-23: as in the People App, a deactivated business unit or a
-// deactivated team, sub team or unit can't be opened or edited from here —
-// reactivate it on its own tab first. Inactive only under this parent is a
-// placement setting, and stays editable.
+// As in the People App, a deactivated business unit or a deactivated team,
+// sub team or unit can't be opened or edited from here — reactivate it on its
+// own tab first. Inactive only under this parent is a placement setting, and
+// stays editable.
 describe("HierarchyTab and deactivated entities", () => {
   it("won't open a deactivated business unit", () => {
     show();
