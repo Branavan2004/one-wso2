@@ -55,15 +55,15 @@ function describeChips(filters: AppliedFilters, reference: OrgReference): {
   const add = (key: keyof AppliedFilters, label: string) => chips.push({ key, label });
 
   if (filters.businessUnitId !== null)
-    add("businessUnitId", `Business Unit: ${byId(reference.businessUnits, filters.businessUnitId)}`);
+    add("businessUnitId", `Business unit: ${byId(reference.businessUnits, filters.businessUnitId)}`);
   if (filters.teamId !== null) add("teamId", `Team: ${byId(reference.teams, filters.teamId)}`);
   if (filters.subTeamId !== null)
-    add("subTeamId", `Sub Team: ${byId(reference.subTeams, filters.subTeamId)}`);
+    add("subTeamId", `Sub team: ${byId(reference.subTeams, filters.subTeamId)}`);
   if (filters.unitId !== null) add("unitId", `Unit: ${byId(reference.units, filters.unitId)}`);
   if (filters.careerFunctionId !== null)
     add(
       "careerFunctionId",
-      `Career Function: ${byId(reference.careerFunctions, filters.careerFunctionId)}`,
+      `Career function: ${byId(reference.careerFunctions, filters.careerFunctionId)}`,
     );
   if (filters.designationId !== null)
     add("designationId", `Designation: ${byId(reference.designations, filters.designationId)}`);
@@ -73,7 +73,7 @@ function describeChips(filters: AppliedFilters, reference: OrgReference): {
   if (filters.employmentTypeId !== null)
     add(
       "employmentTypeId",
-      `Employment Type: ${byId(reference.employmentTypes, filters.employmentTypeId)}`,
+      `Employment type: ${byId(reference.employmentTypes, filters.employmentTypeId)}`,
     );
   if (filters.managerEmail !== null) add("managerEmail", `Manager: ${filters.managerEmail}`);
   if (filters.gender !== null) add("gender", `Gender: ${filters.gender}`);
