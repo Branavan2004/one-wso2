@@ -438,7 +438,10 @@ describe("the Marketing Ops rail", () => {
     expect(ids).not.toContain("mops-isac");
     expect(ids[0]).toBe("sec-app-isac");
     const isac = sections.find((section) => section.id === "sec-app-isac");
-    expect(isac?.children?.map((child) => child.path)).toEqual(["/marketing-ops/isac/leads"]);
+    expect(isac?.children?.map((child) => child.path)).toEqual([
+      "/marketing-ops/isac/dashboard",
+      "/marketing-ops/isac/leads",
+    ]);
   });
 });
 
