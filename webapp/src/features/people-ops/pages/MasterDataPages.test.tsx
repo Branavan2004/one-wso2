@@ -96,6 +96,15 @@ beforeEach(() => {
   for (const fn of [data.saveCareerFunction, data.saveDesignation, data.saveAttribute]) fn.mockReset().mockResolvedValue(undefined);
 });
 
+// The first width cap above an element, or null when it can use the page's full width.
+const widthCap = (el: HTMLElement) => {
+  for (let e = el.parentElement; e; e = e.parentElement) {
+    const cap = getComputedStyle(e).maxWidth;
+    if (cap && cap !== "none") return cap;
+  }
+  return null;
+};
+
 describe("Career Functions", () => {
   it("opens the first active career function, its designations up its job bands", () => {
     show(<CareerFunctionsPage />);
@@ -104,6 +113,13 @@ describe("Career Functions", () => {
     expect(screen.getByText("5–7")).toBeInTheDocument();
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Engineer", "Senior Engineer"]);
+  });
+
+  it("names its search boxes and its count column as the other pages do", () => {
+    show(<CareerFunctionsPage />);
+    expect(screen.getByPlaceholderText("Search functions")).toHaveAccessibleName("Search career functions");
+    expect(screen.getByPlaceholderText("Search designations")).toHaveAccessibleName("Search designations");
+    expect(screen.queryByText("Emp.")).toBeNull();
   });
 
   it("sorts designations from a column heading, reversing on a second click and going back to page 1", async () => {
@@ -227,6 +243,17 @@ describe("Leadership Attributes", () => {
     expect(within(rows[0]).getByText("Leadership Group")).toBeInTheDocument();
     expect(within(rows[0]).getByText("4")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Retired")).toBeInTheDocument();
+  });
+
+  it("uses the page's full width, as Career Functions does", () => {
+    show(<LeadershipAttributesPage />);
+    expect(widthCap(screen.getByRole("table"))).toBeNull();
+  });
+
+  it("lists them on white, not the page's grey", () => {
+    show(<LeadershipAttributesPage />);
+    const frame = screen.getByRole("table").closest<HTMLElement>(".MuiTableContainer-root")!;
+    expect(getComputedStyle(frame).backgroundColor).toBe("rgb(255, 255, 255)");
   });
 
   it("holds a new name to the backend's rule and to being unique, retired ones included", async () => {

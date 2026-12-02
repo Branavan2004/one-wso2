@@ -76,12 +76,29 @@ function renderTable(over: Partial<Parameters<typeof MyTeamTable>[0]> = {}) {
 
 const header = (name: string) => screen.getByRole("columnheader", { name });
 
+describe("MyTeamTable headings", () => {
+  it("are in sentence case, as on All Employees", () => {
+    renderTable();
+    const names = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(names).toEqual(expect.arrayContaining(["External designation", "Employment type", "Start date"]));
+  });
+});
+
+describe("MyTeamTable status", () => {
+  it("is the standard status chip, as on All Employees", () => {
+    renderTable();
+    const chip = screen.getAllByText("Active")[0].closest<HTMLElement>(".MuiChip-root")!;
+    expect(getComputedStyle(chip).height).not.toBe("20px");
+    expect(getComputedStyle(chip).fontSize).not.toBe("10.5px");
+  });
+});
+
 describe("MyTeamTable sorting", () => {
   // The headline test. The server rejects this field, and the source app leaves
   // its header clickable so clicking it fails with a 400.
-  it("does not make External Designation sortable", () => {
+  it("does not make External designation sortable", () => {
     renderTable();
-    const cell = header("External Designation");
+    const cell = header("External designation");
     expect(cell).not.toHaveAttribute("aria-sort");
     expect(within(cell).queryByRole("button")).toBeNull();
   });

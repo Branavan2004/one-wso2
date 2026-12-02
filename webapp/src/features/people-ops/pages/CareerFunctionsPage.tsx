@@ -48,7 +48,6 @@ import { InboxIcon, PencilIcon, PlusIcon, SearchIcon, XIcon } from "@wso2/oxygen
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import PeopleOpsShell from "../components/PeopleOpsShell";
-import { MASTER_DATA_EYEBROW } from "../reports/reportRoutes";
 import {
   useAllCareerFunctions,
   useAllDesignations,
@@ -83,7 +82,6 @@ const PAGE_SIZES = [10, 25, 50];
 export default function CareerFunctionsPage() {
   return (
     <PeopleOpsShell
-      eyebrow={MASTER_DATA_EYEBROW}
       title="Career Functions"
       subtitle="The career functions and the designations in each — choose one to see its designations."
     >
@@ -204,6 +202,7 @@ function Toolbar({
   status,
   onStatus,
   placeholder,
+  label = placeholder,
   children,
 }: {
   search: string;
@@ -211,6 +210,8 @@ function Toolbar({
   status: StatusFilter;
   onStatus: (value: StatusFilter) => void;
   placeholder: string;
+  /** The field's name for screen readers, when the placeholder is shortened to fit. */
+  label?: string;
   children?: ReactNode;
 }) {
   return (
@@ -219,11 +220,10 @@ function Toolbar({
         size="small"
         value={search}
         onChange={(e) => onSearch(e.target.value)}
-        // Short, so it fits the narrow list; the field is still named in full.
-        placeholder="Search"
+        placeholder={placeholder}
         sx={{ flex: "1 1 160px" }}
         slotProps={{
-          htmlInput: { "aria-label": placeholder },
+          htmlInput: { "aria-label": label },
           input: {
             startAdornment: (
               <InputAdornment position="start">
@@ -331,10 +331,17 @@ function CareerFunctionList({
           </IconButton>
         </Tooltip>
       </Box>
-      <Toolbar search={search} onSearch={setSearch} status={status} onStatus={setStatus} placeholder="Search career functions" />
+      <Toolbar
+        search={search}
+        onSearch={setSearch}
+        status={status}
+        onStatus={setStatus}
+        placeholder="Search functions"
+        label="Search career functions"
+      />
       <Box sx={{ display: "flex", px: 2, py: 0.75, borderBottom: 1, borderColor: "divider", bgcolor: "action.hover" }}>
         <Typography sx={{ flex: 1, fontSize: 12, color: "text.secondary" }}>Name</Typography>
-        <Typography sx={{ fontSize: 12, color: "text.secondary", mr: 5 }}>Emp.</Typography>
+        <Typography sx={{ fontSize: 12, color: "text.secondary", mr: 5 }}>Employees</Typography>
       </Box>
       <Box sx={{ maxHeight: { md: 560 }, overflowY: "auto" }}>
         {isLoading ? (

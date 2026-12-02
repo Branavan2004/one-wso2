@@ -135,8 +135,8 @@ function TeamRoster({ viewerEmail }: { viewerEmail: string | undefined }) {
   // reports every edit upward so the dependent lists narrow while you type, and
   // `selection` is what `useOrgReference` above is keyed on — so closing without
   // applying used to leave those lists filtered by choices that were thrown
-  // away. Reopening then showed an empty Business Unit beside a Team list still
-  // restricted to it, reading as "Nothing under the selected Business Unit"
+  // away. Reopening then showed an empty Business unit beside a Team list still
+  // restricted to it, reading as "Nothing under the selected business unit"
   // with nothing selected and no way to widen it again.
   const closeFilters = () => {
     setSelection(toSelection(applied));

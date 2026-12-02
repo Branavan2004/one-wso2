@@ -143,6 +143,12 @@ it("starts at 10 a page, and goes back to page 1 at a new size", () => {
 
 // The table marks additional reports by comparing each row with the viewer, so
 // it has to be told who is viewing. The search itself still never is.
+// The same count chip as All Employees and the reports.
+it("shows its total in the shared count chip", () => {
+  renderPage();
+  expect(screen.getByText("Total").closest(".MuiChip-root")).toHaveTextContent("Total0");
+});
+
 it("tells the table who is viewing", () => {
   renderPage();
   expect(tableSpy).toHaveBeenLastCalledWith(expect.objectContaining({ viewerEmail: "lead@wso2.com" }));
@@ -156,7 +162,7 @@ describe("cancelling the filter dialog", () => {
     renderPage();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Filters" }));
-    await choose(user, "Business Unit", "Engineering");
+    await choose(user, "Business unit", "Engineering");
 
     expect(currentSelection().businessUnitId).toBe(1);
   });
@@ -165,12 +171,12 @@ describe("cancelling the filter dialog", () => {
     renderPage();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Filters" }));
-    await choose(user, "Business Unit", "Engineering");
+    await choose(user, "Business unit", "Engineering");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    // Previously this stayed at 1: reopening then showed an empty Business Unit
+    // Previously this stayed at 1: reopening then showed an empty Business unit
     // beside a Team list still restricted to it — "Nothing under the selected
-    // Business Unit" with nothing selected, and no way to widen it again.
+    // business unit" with nothing selected, and no way to widen it again.
     expect(currentSelection().businessUnitId).toBeNull();
   });
 
@@ -178,7 +184,7 @@ describe("cancelling the filter dialog", () => {
     renderPage();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Filters" }));
-    await choose(user, "Business Unit", "Engineering");
+    await choose(user, "Business unit", "Engineering");
     await user.click(screen.getByRole("button", { name: "Apply" }));
 
     expect(currentSelection().businessUnitId).toBe(1);
@@ -188,7 +194,7 @@ describe("cancelling the filter dialog", () => {
     renderPage();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Filters" }));
-    await choose(user, "Business Unit", "Engineering");
+    await choose(user, "Business unit", "Engineering");
     await user.click(screen.getByRole("button", { name: "Apply" }));
     expect(currentSelection().businessUnitId).toBe(1);
 
@@ -224,7 +230,7 @@ describe("the search debounce firing while the dialog is open", () => {
     fireEvent.change(screen.getByLabelText("Search your team"), { target: { value: "ann" } });
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
 
-    const field = screen.getByRole("combobox", { name: "Business Unit" });
+    const field = screen.getByRole("combobox", { name: "Business unit" });
     fireEvent.click(within(field.closest(".MuiAutocomplete-root") as HTMLElement).getByRole(
       "button",
       { name: "Open" },
@@ -238,7 +244,7 @@ describe("the search debounce firing while the dialog is open", () => {
       vi.advanceTimersByTime(300);
     });
 
-    expect(screen.getByRole("combobox", { name: "Business Unit" })).toHaveValue("Engineering");
+    expect(screen.getByRole("combobox", { name: "Business unit" })).toHaveValue("Engineering");
     expect(currentSelection().businessUnitId).toBe(1);
   });
 });

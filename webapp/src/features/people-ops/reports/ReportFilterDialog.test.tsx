@@ -136,8 +136,8 @@ describe("ReportFilterDialog", () => {
   });
 });
 
-// Decision 2026-11-23: narrow each list by the level directly above it, once
-// that's chosen, as My Team does. In the People App the lists never narrowed.
+// Each list narrows by the level directly above it, once that's chosen, as My
+// Team does. In the People App the lists never narrowed.
 describe("ReportFilterDialog org filters", () => {
   // A sub team can sit under several teams and business units, so "a business
   // unit's Sales sub team, in any team" is a filter People Ops uses.

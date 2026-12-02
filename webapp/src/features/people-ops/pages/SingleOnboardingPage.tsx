@@ -29,7 +29,6 @@ import { describeError } from "@api/errors";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import type { Employee } from "@features/my/api/types";
 import PeopleOpsShell from "../components/PeopleOpsShell";
-import { ONBOARDING_EYEBROW } from "../reports/reportRoutes";
 import { useCreateEmployee, useReturningEmployee } from "../api/useOnboarding";
 import { useEpfCheck } from "../api/useEditorLists";
 import GeneralInfoFields, { type ProbationState } from "../employees/GeneralInfoFields";
@@ -59,7 +58,6 @@ const NO_RECORD = { employeeId: "" } as Employee;
 export default function SingleOnboardingPage() {
   return (
     <PeopleOpsShell
-      eyebrow={ONBOARDING_EYEBROW}
       title="Onboarding"
       subtitle="Complete the steps below to add a new employee to the system"
     >
@@ -223,7 +221,7 @@ function Wizard() {
   };
 
   return (
-    <Box sx={{ maxWidth: 1200 }}>
+    <Box>
       <Stepper activeStep={step} sx={{ mb: 3 }}>
         {STEPS.map((label) => (
           <Step key={label}>

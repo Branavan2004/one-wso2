@@ -64,6 +64,13 @@ describe("OrgEntityTab paging", () => {
     expect(screen.getByText("1–10 of 12")).toBeInTheDocument();
   });
 
+  it("offers 10, 25 or 50 rows a page, as the other lists do", () => {
+    show();
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: /rows per page/i }));
+    const sizes = within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
+    expect(sizes).toEqual(["10", "25", "50"]);
+  });
+
   it("moves to the next page", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: /next page/i }));
@@ -89,6 +96,14 @@ describe("OrgEntityTab paging", () => {
     expect(names()).toHaveLength(10);
     expect(names()[0]).toBe("Team 01");
     expect(screen.getByText("1–10 of 10")).toBeInTheDocument();
+  });
+});
+
+describe("OrgEntityTab table", () => {
+  it("is on white, not the page's grey", () => {
+    show();
+    const frame = screen.getByRole("table").closest<HTMLElement>(".MuiTableContainer-root")!;
+    expect(getComputedStyle(frame).backgroundColor).toBe("rgb(255, 255, 255)");
   });
 });
 

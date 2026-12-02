@@ -17,7 +17,6 @@
 import PeopleOpsShell from "../components/PeopleOpsShell";
 import EmployeeReportTable from "../reports/EmployeeReportTable";
 import { EmployeeStatus } from "../api/peopleOpsTypes";
-import { REPORTS_EYEBROW } from "../reports/reportRoutes";
 
 // The Resignations report, ported from people-app's
 // view/reports/ResignationReportView. Everything it needs beyond the shared
@@ -41,7 +40,6 @@ import { REPORTS_EYEBROW } from "../reports/reportRoutes";
 export default function ResignationsReportPage() {
   return (
     <PeopleOpsShell
-      eyebrow={REPORTS_EYEBROW}
       access="readAnyEmployee"
       title="Resignations"
       subtitle="Everyone who has resigned, including people still serving their notice, with their resignation dates and reasons. Preview here, then export the full dataset as CSV."

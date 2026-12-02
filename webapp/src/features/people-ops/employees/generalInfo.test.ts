@@ -175,7 +175,7 @@ describe("employment types", () => {
     expect(keptDates(d, draft, nameOf).map((k) => k.field)).toEqual(["agreementEndDate"]);
   });
 
-  // Decided 2026-11-27: onboarding clears it, as the People App did; an edited
+  // Onboarding clears it, as the People App did; an edited
   // record keeps every date, its own and this edit's alike.
   describe("from Internship to Fixed term", () => {
     const withFixedTerm = (id: number) => (id === 6 ? "Fixed Term Contract" : types[id]);

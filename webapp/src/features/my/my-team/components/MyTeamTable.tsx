@@ -139,20 +139,20 @@ const COLUMNS: readonly Column[] = [
   },
   {
     key: "externalDesignation",
-    label: "External Designation",
+    label: "External designation",
     // Deliberately no sortField — the server's allow-list omits it, and the
     // source app leaves this header clickable so clicking it 400s.
     render: (e) => <Ellipsis text={naText(e.externalDesignation)} />,
   },
   {
     key: "employmentType",
-    label: "Employment Type",
+    label: "Employment type",
     sortField: "employmentType",
     render: (e) => <Typography sx={{ fontSize: 12.5 }}>{naText(e.employmentType)}</Typography>,
   },
   {
     key: "startDate",
-    label: "Start Date",
+    label: "Start date",
     sortField: "startDate",
     width: 120,
     // A missing start date reads "-" while a missing designation reads "N/A".
@@ -170,13 +170,7 @@ const COLUMNS: readonly Column[] = [
     render: (e) => {
       const meta = employeeStatusMeta(e.employeeStatus);
       return (
-        <Chip
-          label={meta.label}
-          color={meta.color}
-          size="small"
-          variant="outlined"
-          sx={{ height: 20, fontSize: 10.5, fontWeight: 600, borderWidth: 1.5 }}
-        />
+        <Chip label={meta.label} color={meta.color} size="small" variant="outlined" sx={{ fontWeight: 600 }} />
       );
     },
   },

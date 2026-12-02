@@ -136,6 +136,12 @@ describe("All Employees", () => {
     expect(lastPayload()).toMatchObject({ leadOnly: false, pagination: { limit: 10, offset: 0 } });
   });
 
+  it("lists them on white, not the page's grey", () => {
+    show();
+    const frame = screen.getByRole("table").closest<HTMLElement>(".MuiTableContainer-root")!;
+    expect(getComputedStyle(frame).backgroundColor).toBe("rgb(255, 255, 255)");
+  });
+
   it("shows the People App's columns, Team included", () => {
     show();
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);

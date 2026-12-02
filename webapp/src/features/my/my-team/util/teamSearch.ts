@@ -98,7 +98,7 @@ const SEARCH_PATTERN = /^[\p{L}\p{M}0-9\s@._'+-]*$/u;
  * The only sort fields the server accepts. Anything else is a 400.
  *
  * Taken from people-app's `EmployeeSortField` map. The source app renders a
- * column (External Designation) that is absent here and leaves its header
+ * column (External designation) that is absent here and leaves its header
  * clickable, so clicking it fails — which is why this list exists and why
  * buildSearchPayload validates against it.
  */

@@ -80,10 +80,10 @@ const show = () =>
     </NotificationsProvider>,
   );
 
-// Decision 2026-11-23: as in the People App, a deactivated business unit or a
-// deactivated team, sub team or unit can't be opened or edited from here —
-// reactivate it on its own tab first. Inactive only under this parent is a
-// placement setting, and stays editable.
+// As in the People App, a deactivated business unit or a deactivated team,
+// sub team or unit can't be opened or edited from here — reactivate it on its
+// own tab first. Inactive only under this parent is a placement setting, and
+// stays editable.
 describe("HierarchyTab and deactivated entities", () => {
   it("won't open a deactivated business unit", () => {
     show();
@@ -117,6 +117,15 @@ describe("HierarchyTab and deactivated entities", () => {
 
 // The People App closes the branch you just switched off, rather than leaving
 // its sub teams on screen under a team that's no longer active here.
+describe("HierarchyTab frame", () => {
+  it("is on white, not the page's grey", () => {
+    show();
+    let frame: HTMLElement | null = screen.getByText("Business units");
+    while (frame && getComputedStyle(frame).display !== "grid") frame = frame.parentElement;
+    expect(getComputedStyle(frame!).backgroundColor).toBe("rgb(255, 255, 255)");
+  });
+});
+
 describe("HierarchyTab after switching off the selected team here", () => {
   it("clears the selection below it", async () => {
     show();

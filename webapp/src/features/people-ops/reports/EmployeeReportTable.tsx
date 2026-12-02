@@ -24,8 +24,6 @@ import {
   CircularProgress,
   IconButton,
   InputAdornment,
-  MenuItem,
-  Select,
   Skeleton,
   Snackbar,
   Table,
@@ -33,14 +31,13 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
   TextField,
   Tooltip,
   Typography,
 } from "@wso2/oxygen-ui";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
   Columns3Icon,
   DownloadIcon,
   FilterIcon,
@@ -53,12 +50,12 @@ import { describeError } from "@api/errors";
 import { EmployeeStatus } from "../api/peopleOpsTypes";
 import type { Employee, Filters } from "../api/peopleOpsTypes";
 import { saveCsv, useEmployeeReportDownload, useEmployeeSearch } from "../api/useEmployeeReport";
+import CountChip from "@components/count-chip/CountChip";
 import ColumnSelectorDialog from "./ColumnSelectorDialog";
 import ReportFilterDialog from "./ReportFilterDialog";
 import { COLUMN_WIDTHS, cellText } from "./reportCells";
 import { getAllKeys, getColumnsForStatus } from "./reportColumns";
 import { employeeDetailPath } from "./reportRoutes";
-import { pageView } from "./reportPaging";
 import { baselineFiltersFor, requestFiltersFor } from "./reportBaseline";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { localIsoDate } from "@utils/localDate";
@@ -210,12 +207,12 @@ export default function EmployeeReportTable({
   const rows: Employee[] = search.data?.employees ?? [];
   const totalCount = search.data?.totalCount ?? null;
 
-  const { canPrev, canNext, rangeLabel } = pageView({
-    page: effectivePage,
-    pageSize,
-    rowCount: rows.length,
-    totalCount,
-  });
+  // The pager keeps the last count while the next page loads, so it doesn't
+  // vanish between pages. Only while loading: after an error that count
+  // belongs to a result that isn't on screen, so the pager hides.
+  const [lastTotal, setLastTotal] = useState<number | null>(null);
+  if (totalCount !== null && totalCount !== lastTotal) setLastTotal(totalCount);
+  const pagerTotal = totalCount ?? (search.isPending ? lastTotal : null);
 
   // The CSV generator cannot filter by search text — its payload has no
   // searchString field and the backend passes nil internally — so an export
@@ -313,37 +310,6 @@ export default function EmployeeReportTable({
           }}
         />
 
-        <Chip
-          size="small"
-          variant="outlined"
-          label={
-            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
-              <Box
-                component="span"
-                sx={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  letterSpacing: "0.04em",
-                  color: "text.secondary",
-                }}
-              >
-                {countChipLabel}
-              </Box>
-              <Box
-                component="span"
-                sx={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}
-              >
-                {search.isPending ? (
-                  <Skeleton variant="text" width={28} sx={{ display: "inline-block" }} />
-                ) : (
-                  (totalCount ?? "—")
-                )}
-              </Box>
-            </Box>
-          }
-          sx={{ height: "auto", "& .MuiChip-label": { px: 1.5, py: 0.75 } }}
-        />
-
         <Tooltip title={columnTooltip}>
           <Badge badgeContent={columnBadgeCount} color="primary">
             <Button
@@ -388,6 +354,9 @@ export default function EmployeeReportTable({
         >
           {download.isPending ? "Preparing…" : "Export CSV"}
         </Button>
+
+        <Box sx={{ flex: 1 }} />
+        <CountChip label={countChipLabel} value={totalCount ?? undefined} loading={search.isPending} />
       </Box>
 
       <Alert severity="info" sx={{ mb: 1.5, py: 0.25 }}>
@@ -415,7 +384,7 @@ export default function EmployeeReportTable({
         </ErrorNotice>
       )}
 
-      <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1 }}>
+      <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1, bgcolor: "background.paper" }}>
         <Table size="small" stickyHeader>
           <TableHead>
             <TableRow>
@@ -589,60 +558,20 @@ export default function EmployeeReportTable({
         </Table>
       </TableContainer>
 
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 1.5,
-          mt: 1.5,
-        }}
-      >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            Rows per page
-          </Typography>
-          <Select
-            size="small"
-            value={pageSize}
-            onChange={(e) => setPageSize(Number(e.target.value))}
-            aria-label="Rows per page"
-          >
-            {PAGE_SIZE_OPTIONS.map((n) => (
-              <MenuItem key={n} value={n}>
-                {n}
-              </MenuItem>
-            ))}
-          </Select>
-        </Box>
-
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ fontVariantNumeric: "tabular-nums" }}
-          >
-            {search.isPending ? "Loading…" : (rangeLabel ?? "No results")}
-          </Typography>
-          <IconButton
-            size="small"
-            aria-label="Previous page"
-            disabled={!canPrev || search.isPending}
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-          >
-            <ChevronLeftIcon size={16} />
-          </IconButton>
-          <IconButton
-            size="small"
-            aria-label="Next page"
-            disabled={!canNext || search.isPending}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            <ChevronRightIcon size={16} />
-          </IconButton>
-        </Box>
-      </Box>
+      {pagerTotal !== null && pagerTotal > 0 && (
+        <TablePagination
+          component="div"
+          count={pagerTotal}
+          page={effectivePage}
+          rowsPerPage={pageSize}
+          rowsPerPageOptions={PAGE_SIZE_OPTIONS}
+          // While a page loads the count may be the last result's, so a page
+          // picked from it could be past the end of the new one.
+          disabled={search.isPending}
+          onPageChange={(_, next) => setPage(next)}
+          onRowsPerPageChange={(event) => setPageSize(Number(event.target.value))}
+        />
+      )}
 
       <ColumnSelectorDialog
         open={columnDialogOpen}

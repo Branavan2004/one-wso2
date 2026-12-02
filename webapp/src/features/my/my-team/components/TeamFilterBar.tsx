@@ -21,13 +21,13 @@ import {
   FormControlLabel,
   InputAdornment,
   OutlinedInput,
-  Skeleton,
   Switch,
   Tooltip,
   Typography,
 } from "@wso2/oxygen-ui";
 import { FilterIcon, SearchIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 import type { OrgOption, OrgReference } from "../../api/orgTypes";
+import CountChip from "@components/count-chip/CountChip";
 import {
   DEFAULT_FILTERS,
   activeFilterCount,
@@ -55,15 +55,15 @@ function describeChips(filters: AppliedFilters, reference: OrgReference): {
   const add = (key: keyof AppliedFilters, label: string) => chips.push({ key, label });
 
   if (filters.businessUnitId !== null)
-    add("businessUnitId", `Business Unit: ${byId(reference.businessUnits, filters.businessUnitId)}`);
+    add("businessUnitId", `Business unit: ${byId(reference.businessUnits, filters.businessUnitId)}`);
   if (filters.teamId !== null) add("teamId", `Team: ${byId(reference.teams, filters.teamId)}`);
   if (filters.subTeamId !== null)
-    add("subTeamId", `Sub Team: ${byId(reference.subTeams, filters.subTeamId)}`);
+    add("subTeamId", `Sub team: ${byId(reference.subTeams, filters.subTeamId)}`);
   if (filters.unitId !== null) add("unitId", `Unit: ${byId(reference.units, filters.unitId)}`);
   if (filters.careerFunctionId !== null)
     add(
       "careerFunctionId",
-      `Career Function: ${byId(reference.careerFunctions, filters.careerFunctionId)}`,
+      `Career function: ${byId(reference.careerFunctions, filters.careerFunctionId)}`,
     );
   if (filters.designationId !== null)
     add("designationId", `Designation: ${byId(reference.designations, filters.designationId)}`);
@@ -73,7 +73,7 @@ function describeChips(filters: AppliedFilters, reference: OrgReference): {
   if (filters.employmentTypeId !== null)
     add(
       "employmentTypeId",
-      `Employment Type: ${byId(reference.employmentTypes, filters.employmentTypeId)}`,
+      `Employment type: ${byId(reference.employmentTypes, filters.employmentTypeId)}`,
     );
   if (filters.managerEmail !== null) add("managerEmail", `Manager: ${filters.managerEmail}`);
   if (filters.gender !== null) add("gender", `Gender: ${filters.gender}`);
@@ -213,23 +213,9 @@ export default function TeamFilterBar({
 
         <Box sx={{ flex: 1 }} />
 
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography variant="caption" color="text.secondary">
-            Total
-          </Typography>
-          {isTotalLoading ? (
-            <Skeleton variant="rounded" width={24} height={14} />
-          ) : (
-            <Chip label={total ?? "—"} size="small" color="primary" variant="outlined" sx={{ height: 20 }} />
-          )}
-          {filtered !== undefined && (
-            <>
-              <Typography variant="caption" color="text.secondary">
-                Filtered
-              </Typography>
-              <Chip label={filtered} size="small" variant="outlined" sx={{ height: 20 }} />
-            </>
-          )}
+        <Box role="group" aria-label="Counts" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <CountChip label="Total" value={total} loading={isTotalLoading} />
+          {filtered !== undefined && <CountChip label="Filtered" value={filtered} loading={false} />}
         </Box>
       </Box>
 
