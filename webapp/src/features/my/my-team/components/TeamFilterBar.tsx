@@ -27,7 +27,7 @@ import {
 } from "@wso2/oxygen-ui";
 import { FilterIcon, SearchIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 import type { OrgOption, OrgReference } from "../../api/orgTypes";
-import CountChip from "../../../people-ops/components/CountChip";
+import CountChip from "@components/count-chip/CountChip";
 import {
   DEFAULT_FILTERS,
   activeFilterCount,

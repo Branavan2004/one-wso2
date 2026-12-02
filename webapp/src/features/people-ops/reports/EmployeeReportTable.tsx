@@ -50,7 +50,7 @@ import { describeError } from "@api/errors";
 import { EmployeeStatus } from "../api/peopleOpsTypes";
 import type { Employee, Filters } from "../api/peopleOpsTypes";
 import { saveCsv, useEmployeeReportDownload, useEmployeeSearch } from "../api/useEmployeeReport";
-import CountChip from "../components/CountChip";
+import CountChip from "@components/count-chip/CountChip";
 import ColumnSelectorDialog from "./ColumnSelectorDialog";
 import ReportFilterDialog from "./ReportFilterDialog";
 import { COLUMN_WIDTHS, cellText } from "./reportCells";

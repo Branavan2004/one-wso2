@@ -46,7 +46,7 @@ import {
   type SortableField,
 } from "@features/my/my-team/util/teamSearch";
 import PeopleOpsShell from "../components/PeopleOpsShell";
-import CountChip from "../components/CountChip";
+import CountChip from "@components/count-chip/CountChip";
 import { lastRealPage } from "../components/paging";
 import { useEmployeeSearch } from "../api/useEmployeeReport";
 import type { Filters } from "../api/peopleOpsTypes";
