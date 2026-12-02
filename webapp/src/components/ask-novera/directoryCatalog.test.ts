@@ -121,3 +121,36 @@ describe("searchDirectories", () => {
     expect(searchDirectories(name, ALL_CAPS)[0]?.id).toBe(id);
   });
 });
+
+// The CSM portal's own search entry follows how CSM is reached.
+describe("the CSM portal's search entry", () => {
+  async function csmEntry(config: Record<string, unknown>) {
+    vi.resetModules();
+    window.config = { ...(originalConfig ?? {}), ...config } as Window["config"];
+    const fresh = await import("./directoryCatalog");
+    const entry = fresh.DIRECTORY_CATALOG.find((candidate) => candidate.id === "csm-portal")!;
+    return { entry, permitted: fresh.isDirectoryEntryPermitted(entry) };
+  }
+
+  it("opens the portal's own address in a new tab when only that is set", async () => {
+    const { entry, permitted } = await csmEntry({ ONE_WSO2_CSM_URL: "https://csm.example" });
+    expect(entry).toMatchObject({ href: "https://csm.example", isExternal: true });
+    expect(permitted).toBe(true);
+  });
+
+  it("goes to /csm inside One WSO2 when the remote entry is set, with or without the address", async () => {
+    for (const config of [
+      { ONE_WSO2_CSM_REMOTE_ENTRY_URL: "https://csm.example/remoteEntry.js" },
+      { ONE_WSO2_CSM_REMOTE_ENTRY_URL: "https://csm.example/remoteEntry.js", ONE_WSO2_CSM_URL: "https://csm.example" },
+    ]) {
+      const { entry, permitted } = await csmEntry(config);
+      expect(entry).toMatchObject({ href: "/csm", isExternal: false });
+      expect(permitted).toBe(true);
+    }
+  });
+
+  it("is not offered when neither is set", async () => {
+    const { permitted } = await csmEntry({ ONE_WSO2_CSM_URL: undefined, ONE_WSO2_CSM_REMOTE_ENTRY_URL: undefined });
+    expect(permitted).toBe(false);
+  });
+});

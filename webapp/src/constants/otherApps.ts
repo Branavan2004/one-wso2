@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { otherAppUrls } from "@config/apiConfig";
+import { otherAppPaths, otherAppUrls } from "@config/apiConfig";
 import {
   BookUserIcon,
   ChartLineIcon,
@@ -181,7 +181,9 @@ export const OTHER_APPS: readonly OtherApp[] = [
 
   {
     // Its address is ONE_WSO2_CSM_URL (see otherAppUrls), not an entry of
-    // ONE_WSO2_OTHER_APP_URLS. It used to be a launcher tile of its own.
+    // ONE_WSO2_OTHER_APP_URLS. It used to be a launcher tile of its own. With
+    // ONE_WSO2_CSM_REMOTE_ENTRY_URL set it is loaded inside One WSO2 at /csm
+    // (see otherAppPaths), and is then listed whether or not it has an address.
     id: "csm",
     label: "CSM Portal",
     marketplaceName: "CSM",
@@ -411,23 +413,26 @@ export const OTHER_APPS: readonly OtherApp[] = [
  * A perspective's linked apps, for the end of its rail. Apps that share a group
  * (`OTHER_APP_GROUPS`, in that order) sit inside it, each opening in a new tab;
  * every other app is an item of its own, a link that leaves One WSO2. Only apps
- * with an address are listed, so a group or item with none is left out.
+ * with an address are listed, so a group or item with none is left out. An app
+ * loaded inside One WSO2 (`paths`) is a row that routes to it instead.
  *
  * @param perspective - The perspective whose apps to list.
  * @param urls - App id → address; defaults to `ONE_WSO2_OTHER_APP_URLS`.
+ * @param paths - App id → in-app path, for apps loaded inside One WSO2.
  * @returns The groups, then the items of their own.
  */
 export function otherAppsSections(
   perspective: OtherAppPerspective,
   urls: Readonly<Record<string, string>> = otherAppUrls,
+  paths: Readonly<Record<string, string>> = otherAppPaths,
 ): PerspectiveSection[] {
   const apps = OTHER_APPS.filter((app) => app.perspective === perspective && !app.inOwnGroup);
   const groups = OTHER_APP_GROUPS.flatMap((group): PerspectiveSection[] => {
-    const rows = apps.filter((app) => app.group === group.id).flatMap((app) => rowFor(app, urls));
+    const rows = apps.filter((app) => app.group === group.id).flatMap((app) => rowFor(app, urls, paths));
     if (rows.length === 0) return [];
     return [{ id: `${perspective}-${group.id}`, label: group.label, icon: group.icon, alwaysGroup: true, children: rows }];
   });
-  const items = apps.filter((app) => !app.group).flatMap((app) => itemFor(app, urls));
+  const items = apps.filter((app) => !app.group).flatMap((app) => itemFor(app, urls, paths));
   return [...groups, ...items];
 }
 
@@ -446,8 +451,17 @@ export function otherAppRow(
   return app ? rowFor(app, urls) : [];
 }
 
-/** An app's own rail item, a link to it, or none when it has no address. */
-function itemFor(app: OtherApp, urls: Readonly<Record<string, string>>): PerspectiveSection[] {
+/**
+ * An app's own rail item: a route to it when it is loaded inside One WSO2,
+ * otherwise a link to its address, or none when it has neither.
+ */
+function itemFor(
+  app: OtherApp,
+  urls: Readonly<Record<string, string>>,
+  paths: Readonly<Record<string, string>> = {},
+): PerspectiveSection[] {
+  const path = paths[app.id];
+  if (path) return [{ id: `other-app-${app.id}`, label: railLabel(app), icon: app.icon, path }];
   const url = urls[app.id] ?? "";
   if (!url) return [];
   return [{ id: `other-app-${app.id}`, label: railLabel(app), icon: app.icon, externalUrl: url }];
@@ -458,8 +472,17 @@ function railLabel(app: OtherApp): string {
   return app.vpnOnly ? `${app.label}${VPN_ONLY_SUFFIX}` : app.label;
 }
 
-/** The row in a group that opens `app` in a new tab, or none when it has no address. */
-function rowFor(app: OtherApp, urls: Readonly<Record<string, string>>): PerspectiveSection[] {
+/**
+ * The row in a group for `app`: a route to it when it is loaded inside One
+ * WSO2, otherwise one that opens it in a new tab, or none when it has neither.
+ */
+function rowFor(
+  app: OtherApp,
+  urls: Readonly<Record<string, string>>,
+  paths: Readonly<Record<string, string>> = {},
+): PerspectiveSection[] {
+  const path = paths[app.id];
+  if (path) return [{ id: `other-app-${app.id}`, label: railLabel(app), icon: app.icon, path }];
   const url = urls[app.id] ?? "";
   if (!url) return [];
   return [

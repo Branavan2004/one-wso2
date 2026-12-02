@@ -222,7 +222,10 @@ window.config = {
   // },
 
   // CSM as a microfrontend — the remoteEntry.js its own deployment serves.
-  // When set, /csm loads CSM from there and renders it inside this app.
+  // When set, /csm loads CSM from there and renders it inside this app on the
+  // same sign-in, and "CSM Portal" in Customer Success and in Ask Novera search
+  // goes there instead of opening ONE_WSO2_CSM_URL in a new tab. That URL is
+  // then only the link offered if CSM fails to load.
   // ONE_WSO2_CSM_REMOTE_ENTRY_URL: "<your-csm-url>/remoteEntry.js",
 
   // Infra Portal backend. Privileges come from this backend's own /user-info
