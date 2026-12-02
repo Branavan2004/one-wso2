@@ -170,13 +170,7 @@ const COLUMNS: readonly Column[] = [
     render: (e) => {
       const meta = employeeStatusMeta(e.employeeStatus);
       return (
-        <Chip
-          label={meta.label}
-          color={meta.color}
-          size="small"
-          variant="outlined"
-          sx={{ height: 20, fontSize: 10.5, fontWeight: 600, borderWidth: 1.5 }}
-        />
+        <Chip label={meta.label} color={meta.color} size="small" variant="outlined" sx={{ fontWeight: 600 }} />
       );
     },
   },

@@ -84,6 +84,15 @@ describe("MyTeamTable headings", () => {
   });
 });
 
+describe("MyTeamTable status", () => {
+  it("is the standard status chip, as on All Employees", () => {
+    renderTable();
+    const chip = screen.getAllByText("Active")[0].closest<HTMLElement>(".MuiChip-root")!;
+    expect(getComputedStyle(chip).height).not.toBe("20px");
+    expect(getComputedStyle(chip).fontSize).not.toBe("10.5px");
+  });
+});
+
 describe("MyTeamTable sorting", () => {
   // The headline test. The server rejects this field, and the source app leaves
   // its header clickable so clicking it fails with a 400.
