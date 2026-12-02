@@ -221,7 +221,7 @@ function Wizard() {
   };
 
   return (
-    <Box sx={{ maxWidth: 1200 }}>
+    <Box>
       <Stepper activeStep={step} sx={{ mb: 3 }}>
         {STEPS.map((label) => (
           <Step key={label}>

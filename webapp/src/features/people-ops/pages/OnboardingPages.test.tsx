@@ -169,7 +169,21 @@ beforeEach(() => {
 
 // Each of these clicks through the wizard: 1–3 seconds alone, past the default
 // 5 when the whole suite runs at once or on CI's smaller machines.
+// The first width cap above an element, or null when it can use the page's full width.
+const widthCap = (el: HTMLElement) => {
+  for (let e = el.parentElement; e; e = e.parentElement) {
+    const cap = getComputedStyle(e).maxWidth;
+    if (cap && cap !== "none") return cap;
+  }
+  return null;
+};
+
 describe("Single onboarding", { timeout: 20_000 }, () => {
+  it("uses the page's full width, as the other People Ops pages do", () => {
+    show(<SingleOnboardingPage />);
+    expect(widthCap(screen.getByText("Personal info"))).toBeNull();
+  });
+
   it("won't move on until the personal details are complete, and fills the full name", async () => {
     show(<SingleOnboardingPage />);
     await userEvent.click(screen.getByRole("button", { name: "Next" }));

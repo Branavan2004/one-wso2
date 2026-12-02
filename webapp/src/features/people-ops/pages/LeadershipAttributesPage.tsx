@@ -79,7 +79,7 @@ function LeadershipAttributes() {
   const editing = dialog && dialog !== "new" ? dialog : null;
 
   return (
-    <Box sx={{ maxWidth: 720 }}>
+    <Box>
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5, mb: 1.5 }}>
         <TextField
           size="small"

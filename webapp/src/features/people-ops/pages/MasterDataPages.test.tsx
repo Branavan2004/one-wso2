@@ -96,6 +96,15 @@ beforeEach(() => {
   for (const fn of [data.saveCareerFunction, data.saveDesignation, data.saveAttribute]) fn.mockReset().mockResolvedValue(undefined);
 });
 
+// The first width cap above an element, or null when it can use the page's full width.
+const widthCap = (el: HTMLElement) => {
+  for (let e = el.parentElement; e; e = e.parentElement) {
+    const cap = getComputedStyle(e).maxWidth;
+    if (cap && cap !== "none") return cap;
+  }
+  return null;
+};
+
 describe("Career Functions", () => {
   it("opens the first active career function, its designations up its job bands", () => {
     show(<CareerFunctionsPage />);
@@ -227,6 +236,11 @@ describe("Leadership Attributes", () => {
     expect(within(rows[0]).getByText("Leadership Group")).toBeInTheDocument();
     expect(within(rows[0]).getByText("4")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Retired")).toBeInTheDocument();
+  });
+
+  it("uses the page's full width, as Career Functions does", () => {
+    show(<LeadershipAttributesPage />);
+    expect(widthCap(screen.getByRole("table"))).toBeNull();
   });
 
   it("lists them on white, not the page's grey", () => {
