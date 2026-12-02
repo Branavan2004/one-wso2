@@ -24,8 +24,6 @@ import {
   CircularProgress,
   IconButton,
   InputAdornment,
-  MenuItem,
-  Select,
   Skeleton,
   Snackbar,
   Table,
@@ -33,14 +31,13 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
   TextField,
   Tooltip,
   Typography,
 } from "@wso2/oxygen-ui";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
   Columns3Icon,
   DownloadIcon,
   FilterIcon,
@@ -58,7 +55,6 @@ import ReportFilterDialog from "./ReportFilterDialog";
 import { COLUMN_WIDTHS, cellText } from "./reportCells";
 import { getAllKeys, getColumnsForStatus } from "./reportColumns";
 import { employeeDetailPath } from "./reportRoutes";
-import { pageView } from "./reportPaging";
 import { baselineFiltersFor, requestFiltersFor } from "./reportBaseline";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { localIsoDate } from "@utils/localDate";
@@ -210,12 +206,11 @@ export default function EmployeeReportTable({
   const rows: Employee[] = search.data?.employees ?? [];
   const totalCount = search.data?.totalCount ?? null;
 
-  const { canPrev, canNext, rangeLabel } = pageView({
-    page: effectivePage,
-    pageSize,
-    rowCount: rows.length,
-    totalCount,
-  });
+  // The pager keeps the last count while the next page loads, so it doesn't
+  // vanish between pages.
+  const [lastTotal, setLastTotal] = useState<number | null>(null);
+  if (totalCount !== null && totalCount !== lastTotal) setLastTotal(totalCount);
+  const pagerTotal = totalCount ?? lastTotal;
 
   // The CSV generator cannot filter by search text — its payload has no
   // searchString field and the backend passes nil internally — so an export
@@ -589,60 +584,17 @@ export default function EmployeeReportTable({
         </Table>
       </TableContainer>
 
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 1.5,
-          mt: 1.5,
-        }}
-      >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            Rows per page
-          </Typography>
-          <Select
-            size="small"
-            value={pageSize}
-            onChange={(e) => setPageSize(Number(e.target.value))}
-            aria-label="Rows per page"
-          >
-            {PAGE_SIZE_OPTIONS.map((n) => (
-              <MenuItem key={n} value={n}>
-                {n}
-              </MenuItem>
-            ))}
-          </Select>
-        </Box>
-
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ fontVariantNumeric: "tabular-nums" }}
-          >
-            {search.isPending ? "Loading…" : (rangeLabel ?? "No results")}
-          </Typography>
-          <IconButton
-            size="small"
-            aria-label="Previous page"
-            disabled={!canPrev || search.isPending}
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-          >
-            <ChevronLeftIcon size={16} />
-          </IconButton>
-          <IconButton
-            size="small"
-            aria-label="Next page"
-            disabled={!canNext || search.isPending}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            <ChevronRightIcon size={16} />
-          </IconButton>
-        </Box>
-      </Box>
+      {pagerTotal !== null && pagerTotal > 0 && (
+        <TablePagination
+          component="div"
+          count={pagerTotal}
+          page={effectivePage}
+          rowsPerPage={pageSize}
+          rowsPerPageOptions={PAGE_SIZE_OPTIONS}
+          onPageChange={(_, next) => setPage(next)}
+          onRowsPerPageChange={(event) => setPageSize(Number(event.target.value))}
+        />
+      )}
 
       <ColumnSelectorDialog
         open={columnDialogOpen}

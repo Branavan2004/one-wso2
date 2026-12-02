@@ -24,8 +24,11 @@ import { EmployeeStatus } from "../api/peopleOpsTypes";
 import { localIsoDate } from "@utils/localDate";
 
 const saveCsv = vi.fn();
-const searchPayloads: { filters: Record<string, unknown>; searchString?: string }[] = [];
-const result = vi.hoisted(() => ({ employees: [] as Record<string, unknown>[] }));
+const searchPayloads: { filters: Record<string, unknown>; searchString?: string; pagination?: unknown }[] = [];
+const result = vi.hoisted(() => ({
+  employees: [] as Record<string, unknown>[],
+  total: undefined as number | undefined,
+}));
 const downloadMutate = vi.fn((_vars: unknown, opts: { onSuccess: (csv: string) => void }) =>
   opts.onSuccess("a,b\n1,2"),
 );
@@ -36,7 +39,7 @@ vi.mock("../api/useEmployeeReport", () => ({
   useEmployeeSearch: (payload: { filters: Record<string, unknown>; searchString?: string }) => {
     searchPayloads.push(payload);
     return {
-    data: { employees: result.employees, totalCount: result.employees.length },
+    data: { employees: result.employees, totalCount: result.total ?? result.employees.length },
     isLoading: false,
     isError: false,
     error: null,
@@ -52,6 +55,7 @@ beforeEach(() => {
   downloadMutate.mockClear();
   searchPayloads.length = 0;
   result.employees = [];
+  result.total = undefined;
   vi.useFakeTimers({ toFake: ["Date"] });
   // Just past midnight UTC, which is the previous evening in the suite's zone.
   vi.setSystemTime(new Date("2026-08-31T02:00:00.000Z"));
@@ -123,6 +127,18 @@ describe("future joiners on the Active report", () => {
 
 // The personal columns start unticked, so "fewer than all" is the default, not
 // a change worth flagging — the People App badges it anyway.
+describe("paging", () => {
+  it("uses the standard pager, as All Employees and My Team do", () => {
+    result.employees = Array.from({ length: 10 }, (_, i) => ({ employeeId: `LK${100 + i}`, firstName: "Asha" }));
+    result.total = 57;
+    show();
+    expect(screen.getByText("Rows per page:")).toBeInTheDocument();
+    expect(screen.getByText("1–10 of 57")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    expect(searchPayloads[searchPayloads.length - 1].pagination).toEqual({ limit: 10, offset: 10 });
+  });
+});
+
 describe("the preview table", () => {
   it("is on white, not the page's grey", () => {
     render(
