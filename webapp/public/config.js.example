@@ -180,6 +180,12 @@ window.config = {
   // an API. When absent, the rail item is omitted entirely.
   // ONE_WSO2_MARKETINGOPS_ISAC_URL: "<your-isac-url>",
 
+  // ISAC backend base URL, including its /api/v1 segment — the ISAC screens
+  // hosted under Marketing Ops. Shown only while `isac` is on in
+  // ONE_WSO2_PREVIEW_FEATURES below; with the flag on and this unset, the ISAC
+  // screens say "not connected" and make no requests.
+  // ONE_WSO2_ISAC_BACKEND_URL: "<your-isac-backend-url>/api/v1",
+
   // CSM base URL — a separate application, linked as "CSM Portal" at the top of
   // the Customer Success perspective and opened in a new tab (it used to be a
   // launcher tile of its own). When absent, the link is not shown.
@@ -272,7 +278,7 @@ window.config = {
   // ONE_WSO2_PREVIEW_FEATURES: {
   //   infra: false, quickquote: false, nda: false, amplify: false,
   //   marketingCalendar: false, eventsLeadImport: false, swagStore: false,
-  //   procurement: false, novera: false
+  //   procurement: false, novera: false, isac: false
   // },
 
 };

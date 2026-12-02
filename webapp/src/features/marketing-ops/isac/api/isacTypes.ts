@@ -1,0 +1,109 @@
+// Copyright (c) 2026 WSO2 LLC. (https://www.wso2.com).
+//
+// WSO2 LLC. licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+// Wire shapes of the ISAC backend endpoints the hosted screens call, field for
+// field as ISAC's FastAPI routers return them (snake_case kept on purpose, so a
+// shape can be checked against the router without translating names).
+
+/** GET /users/me. ISAC registers the caller on first use. */
+export interface IsacMe {
+  sub: string;
+  email?: string | null;
+  name?: string | null;
+  role: "admin" | "user";
+}
+
+/** One row of GET /lead-enrichment/status. */
+export interface IsacLeadRow {
+  id: number;
+  email: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  job_title: string | null;
+  seniority: string | null;
+  company_id: number | null;
+  raw_company_name: string | null;
+  lead_stage: string | null;
+  lead_type: string | null;
+  enrichment_status: string | null;
+  country: string | null;
+  state: string | null;
+  city: string | null;
+  region: string | null;
+}
+
+export interface IsacLeadPage {
+  items: IsacLeadRow[];
+  total: number;
+}
+
+/** One stage of GET /lead-enrichment/funnel. */
+export interface IsacFunnelStage {
+  stage: string;
+  label: string;
+  count: number;
+}
+
+export interface IsacFacetOption {
+  value: string;
+  count: number;
+}
+
+/** GET /lead-enrichment/facets. */
+export interface IsacLeadFacets {
+  regions: string[];
+  sources: IsacFacetOption[];
+}
+
+/** GET /lead-enrichment/bulk/{run_id}. */
+export interface IsacBulkRun {
+  status: string;
+  done?: number;
+  total?: number;
+  counts?: {
+    applied?: number;
+    no_data?: number;
+    ineligible?: number;
+    skipped_optout?: number;
+    failed?: number;
+  };
+}
+
+/** One proposed value in POST /lead-enrichment/preview. */
+export interface IsacPreviewField {
+  field: string;
+  label: string;
+  current_value: unknown;
+  new_value: unknown;
+  source: string | null;
+  has_new: boolean;
+  is_conflict: boolean;
+  all_proposals?: { source: string; value: unknown }[];
+}
+
+export interface IsacPreview {
+  fields: IsacPreviewField[];
+  source_errors: { source: string; status: string }[];
+}
+
+/** POST /lead-enrichment/apply body. */
+export interface IsacApplyBody {
+  lead_id: number;
+  selections: { field: string; value: unknown; source: string | null }[];
+}
+
+/** Region → member countries, and country → states (GET /countries/*). */
+export type IsacGeoMap = Record<string, string[]>;
