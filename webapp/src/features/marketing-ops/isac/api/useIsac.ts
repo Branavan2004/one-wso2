@@ -40,6 +40,9 @@ import { isIsacBackendConfigured, isacServiceUrls as urls } from "@config/apiCon
 import type {
   IsacApplyBody,
   IsacBulkRun,
+  IsacDashboard,
+  IsacFollowedCompany,
+  IsacTrendMonth,
   IsacFunnelStage,
   IsacGeoMap,
   IsacHistoryKind,
@@ -66,6 +69,9 @@ const KEY = {
   history: (leadId: number, kind: IsacHistoryKind) => [...LEADS, "history", leadId, kind] as const,
   syncState: (leadId: number) => [...LEADS, "sync", leadId] as const,
   syncRun: (runId: string) => [...ROOT, "sync-run", runId] as const,
+  dashboard: [...ROOT, "dashboard"] as const,
+  trends: [...ROOT, "trends"] as const,
+  follows: (sub: string | undefined) => [...ROOT, "follows", sub] as const,
   regionMap: [...ROOT, "countries", "region-map"] as const,
   subdivisions: [...ROOT, "countries", "subdivisions"] as const,
 };
@@ -104,6 +110,44 @@ export function useIsacMe(enabled = true) {
   });
 
   return foldIdentityError(query, subState, retryIdentity);
+}
+
+// ---- dashboard -------------------------------------------------------------
+
+export function useIsacDashboard() {
+  const { getAccessToken, ready } = useBase();
+  return useQuery<IsacDashboard>({
+    queryKey: KEY.dashboard,
+    enabled: ready,
+    queryFn: async () => authedGet<IsacDashboard>(urls.dashboard, await getAccessToken()),
+    retry: httpRetry,
+  });
+}
+
+export function useIsacTrends() {
+  const { getAccessToken, ready } = useBase();
+  return useQuery<IsacTrendMonth[]>({
+    queryKey: KEY.trends,
+    enabled: ready,
+    queryFn: async () => {
+      const res = await authedGet<{ months: IsacTrendMonth[] }>(urls.trends, await getAccessToken());
+      return res.months;
+    },
+    retry: httpRetry,
+  });
+}
+
+// Keyed per user: it's what this person follows.
+export function useIsacFollows() {
+  const { getAccessToken, ready } = useBase();
+  const { state } = useAsgardeoSub();
+  const sub = state.status === "ready" ? state.sub : undefined;
+  return useQuery<IsacFollowedCompany[]>({
+    queryKey: KEY.follows(sub),
+    enabled: ready && Boolean(sub),
+    queryFn: async () => authedGet<IsacFollowedCompany[]>(urls.myFollows, await getAccessToken()),
+    retry: httpRetry,
+  });
 }
 
 // ---- leads -----------------------------------------------------------------

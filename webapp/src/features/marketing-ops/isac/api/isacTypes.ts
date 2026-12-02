@@ -188,5 +188,64 @@ export interface IsacSyncRun {
   counts?: { queued?: number; skipped?: number; failed?: number };
 }
 
+/** GET /dashboard. */
+export interface IsacDashboard {
+  command_stats: {
+    signals_7d: number;
+    signals_7d_g2: number;
+    signals_7d_linkedin: number;
+  };
+  top_accounts: IsacTopAccount[];
+  heat_tier_counts: { hot: number; warm: number; cold: number };
+  source_coverage: {
+    g2_companies: number;
+    linkedin_companies: number;
+    pardot_companies: number;
+    cert_companies: number;
+  };
+  signal_feed: {
+    raw_company_name?: string;
+    buying_stage?: string;
+    last_seen?: string;
+    wso2_product?: string;
+  }[];
+}
+
+export interface IsacTopAccount {
+  company_id: number;
+  company_name: string;
+  intent_score: number;
+  awareness_score: number;
+  heat_tier: string;
+  buying_stage?: string;
+  industry?: string;
+  has_g2: boolean;
+  has_linkedin: boolean;
+  has_pardot: boolean;
+  has_sf: boolean;
+  has_certs: boolean;
+}
+
+/** One month of GET /trends/overview. */
+export interface IsacTrendMonth {
+  month: string;
+  aware_companies: number;
+  intent_companies: number;
+  overlap_companies: number;
+}
+
+/** One entry of GET /users/me/follows. */
+export interface IsacFollowedCompany {
+  company_id: number;
+  canonical_name: string;
+  industry: string | null;
+  funnel_stage: string | null;
+  intent_score: number | null;
+  heat_tier: string | null;
+  previous_stage: string | null;
+  stage_changed_on: string | null;
+  followed_at: string | null;
+}
+
 /** Region → member countries, and country → states (GET /countries/*). */
 export type IsacGeoMap = Record<string, string[]>;

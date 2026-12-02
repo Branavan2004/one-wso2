@@ -16,8 +16,8 @@
 
 import type { ReactNode } from "react";
 import { Box, Chip, Link, Paper, Typography } from "@wso2/oxygen-ui";
-import { isacUrl } from "@config/apiConfig";
 import type { IsacLeadDetail } from "../api/isacTypes";
+import { isacCompanyUrl } from "../lib/isacLinks";
 import { formatDate, formatLocation, httpUrl } from "../lib/leadFormat";
 import { SOURCE_LABEL } from "./historyEvents";
 import { STAGE_ORDER, stageMeta, stagePaletteColor } from "./leadStages";
@@ -37,7 +37,7 @@ export default function LeadOverview({ lead }: { lead: IsacLeadDetail }) {
   const filled = profileFill(lead);
   const linkedin = httpUrl(lead.linkedin_url);
   const website = httpUrl(lead.website);
-  const companyUrl = lead.company_id && httpUrl(isacUrl) ? `${isacUrl.replace(/\/+$/, "")}/companies/${lead.company_id}` : null;
+  const companyUrl = lead.company_id ? isacCompanyUrl(lead.company_id) : null;
   const companyName = lead.company_name || lead.raw_company_name;
   const dnc = (flag: boolean | null) => (flag ? <Chip size="small" color="warning" variant="outlined" label="Do not call" /> : null);
 
