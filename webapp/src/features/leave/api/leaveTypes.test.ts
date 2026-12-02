@@ -49,6 +49,13 @@ describe("leaveTypesForLocation", () => {
     ]);
   });
 
+  it("treats UK sub-locations and padded values as the UK", () => {
+    for (const location of ["UK - TL", " UK ", "UK "]) {
+      expect(leaveTypesForLocation(location), location).toEqual(leaveTypesForLocation("UK"));
+    }
+    expect(leaveTypesForLocation("UKraine")).toEqual(leaveTypesForLocation("Sri Lanka"));
+  });
+
   it("leaves Sri Lanka unchanged", () => {
     expect(leaveTypesForLocation("Sri Lanka")).toEqual(["casual", "maternity", "paternity", "lieu"]);
   });

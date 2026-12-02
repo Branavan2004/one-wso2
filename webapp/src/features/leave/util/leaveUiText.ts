@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { LeaveType } from "../api/leaveTypes";
+import { locationKey, type LeaveType } from "../api/leaveTypes";
 import { CANCEL_WINDOW_DAYS } from "./franceLeave";
 
 // User-visible copy, transcribed from the leave-app.
@@ -26,7 +26,9 @@ import { CANCEL_WINDOW_DAYS } from "./franceLeave";
 // ended up reworded and 17 missing.
 //
 // Nothing here is invented. A string that the source does not have is a
-// question, not something to write.
+// question, not something to write. The one exception is the UK leave types
+// (Adoption, Shared Parental, Parental Bereavement), which are One WSO2's own
+// and mirror the leave backend's policy.bal.
 
 /**
  * The caption beside Submit, telling the user who will read their comment —
@@ -178,6 +180,11 @@ export const REPORT_VALIDATION_MESSAGE = {
   endBeforeStart: "End date must be after start date",
 } as const;
 
+/** "a" or "an" before a leave label, from its first letter: "an Adoption", "a Casual". */
+export function articleFor(label: string): "a" | "an" {
+  return /^[aeiou]/i.test(label) ? "an" : "a";
+}
+
 /** The confirmation before a leave is posted — `GeneralLeave.tsx:222-229`. */
 export const SUBMIT_CONFIRMATION = {
   title: "Do you want to submit this leave?",
@@ -198,7 +205,7 @@ export const SUBMIT_CONFIRMATION = {
     dateRange: string;
     portionLabel: string;
   }): string =>
-    `This will submit a ${args.leaveLabel} request for ${args.workingDays} working day` +
+    `This will submit ${articleFor(args.leaveLabel)} ${args.leaveLabel} request for ${args.workingDays} working day` +
     `${args.workingDays !== 1 ? "s" : ""} (${args.dateRange}, ${args.portionLabel}).`,
 } as const;
 
@@ -223,9 +230,10 @@ export const LEAVE_TOOLTIP: Partial<Record<LeaveType, string>> = {
   sick: "Sick Leave",
 };
 
-// `types/types.ts:93-106`. Twelve labels for nine types, because four of them
-// are named differently depending on where the employee sits: `casual` is
-// "Casual/Annual" in Sri Lanka, "Casual" in India and "Casual Leave" in Spain.
+// `types/types.ts:93-106`, plus the three UK labels, which are One WSO2's own.
+// Some types are named differently depending on where the employee sits:
+// `casual` is "Casual/Annual" in Sri Lanka, "Casual" in India and "Casual
+// Leave" in Spain.
 // Collapsing them to one label each — which the port had done — renames leave
 // for three of the four locations.
 const LEAVE_LABEL = {
@@ -254,7 +262,10 @@ const COMMON_LABELS: Partial<Record<LeaveType, string>> = {
   sabbatical: LEAVE_LABEL.SABBATICAL,
 };
 
-/** Per-location, from `LeaveSelection.tsx:57-109`. */
+/**
+ * Per-location, from `LeaveSelection.tsx:57-109`. The UK entry is One WSO2's
+ * own and mirrors the leave backend's policy.bal.
+ */
 const LOCATION_LABELS: Record<string, Partial<Record<LeaveType, string>>> = {
   "Sri Lanka": { casual: LEAVE_LABEL.CASUAL },
   India: {
@@ -289,7 +300,8 @@ const LOCATION_LABELS: Record<string, Partial<Record<LeaveType, string>>> = {
  * offered outside its own location still has a name rather than a blank.
  */
 export function leaveTypeLabel(location: string | null | undefined, type: LeaveType): string {
-  const forLocation = (location ? LOCATION_LABELS[location] : undefined) ?? LOCATION_LABELS["Sri Lanka"];
+  const key = locationKey(location);
+  const forLocation = (key ? LOCATION_LABELS[key] : undefined) ?? LOCATION_LABELS["Sri Lanka"];
   return forLocation[type] ?? COMMON_LABELS[type] ?? GENERIC_LABEL[type];
 }
 

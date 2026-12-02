@@ -347,9 +347,11 @@ export const LEAVE_TYPE_COLOR: Record<LeaveType, string> = {
   rtt: "#795548",
   compassionate: "#e91e63",
   other_authorized: "#ff5722",
-  adoption: "#8bc34a",
+  // Dark enough for the chip's text on its own 10% tint (WCAG AA 4.5:1), and
+  // hues no other type uses.
+  adoption: "#616100",
   shared_parental: "#673ab7",
-  parental_bereavement: "#9e9e9e",
+  parental_bereavement: "#b71c1c",
 };
 
 /** LeadReportTable.tsx:76 — the tint for a type the registry does not know. */
@@ -369,12 +371,13 @@ export function defaultLeaveTypeForLocation(location: string | null | undefined)
 
 // Which of the location-specific (quota-tracked) leave types apply where,
 // plus an eligibility caveat where one exists — matches leave-app's
-// LOCATION_LEAVE_TYPES (LeaveSelection.tsx) exactly, including the two
-// India entries that are only available in a specific state. `info` is
+// LOCATION_LEAVE_TYPES (LeaveSelection.tsx), including the two India entries that are only available in a specific state. `info` is
 // eligibility policy, not a glossary note — it's rendered as always-visible
 // text under the button (see LeaveSelectionIcon.tsx), not a hover tooltip.
 // Sri Lanka (and any location we don't otherwise recognize) only gets
 // casual — matches leave-app's EmployeeLocation.LK default branch.
+// The UK entry is One WSO2's own, not from the leave-app: it mirrors the
+// leave backend's policy.bal, which allows the three UK-only types.
 const LOCATION_LEAVE_TYPES: Record<string, { type: LeaveType; info?: string }[]> = {
   "Sri Lanka": [{ type: "casual" }],
   India: [
@@ -405,12 +408,20 @@ const LOCATION_LEAVE_TYPES: Record<string, { type: LeaveType; info?: string }[]>
 // location-specific about them.
 const COMMON_LEAVE_TYPES: LeaveType[] = ["maternity", "paternity", "lieu"];
 
+// HRIS has UK sub-locations such as "UK - TL", and some values carry stray
+// spaces. Map them to the "UK" key, the same way the leave backend's
+// policy.bal isUkLocation does. Other locations pass through trimmed.
+export function locationKey(location: string | null | undefined): string | undefined {
+  const trimmed = location?.trim();
+  if (!trimmed) return undefined;
+  return trimmed.startsWith("UK - ") ? "UK" : trimmed;
+}
+
 function locationEntries(
   location: string | null | undefined,
 ): { type: LeaveType; info?: string }[] {
-  return (
-    (location ? LOCATION_LEAVE_TYPES[location] : undefined) ?? LOCATION_LEAVE_TYPES["Sri Lanka"]
-  );
+  const key = locationKey(location);
+  return (key ? LOCATION_LEAVE_TYPES[key] : undefined) ?? LOCATION_LEAVE_TYPES["Sri Lanka"];
 }
 
 // The eligibility caveat for a (location, type) pair, if one exists — e.g.
