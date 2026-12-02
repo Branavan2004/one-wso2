@@ -41,11 +41,13 @@ export default function IsacShell({
   title,
   subtitle,
   hideHeader,
+  wideSubtitle,
   children,
 }: {
   title: string;
   subtitle?: string;
   hideHeader?: boolean;
+  wideSubtitle?: boolean;
   children: ReactNode;
 }) {
   useDocumentTitle(`${title} · ISAC`);
@@ -55,6 +57,7 @@ export default function IsacShell({
       title={title}
       subtitle={subtitle}
       hideHeader={hideHeader}
+      wideSubtitle={wideSubtitle}
     >
       <IsacGate>{children}</IsacGate>
     </MarketingOpsShell>

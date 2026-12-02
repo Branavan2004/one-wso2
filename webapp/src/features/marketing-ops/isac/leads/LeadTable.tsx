@@ -32,16 +32,12 @@ import {
 } from "@wso2/oxygen-ui";
 import { WandSparkles } from "@wso2/oxygen-ui-icons-react";
 import { Link as RouterLink } from "react-router";
-import { isacUrl } from "@config/apiConfig";
 import type { IsacLeadRow } from "../api/isacTypes";
+import { isacCompanyUrl } from "../lib/isacLinks";
 import { formatLocation, leadInitials, leadName } from "../lib/leadFormat";
 import { leadPath } from "./leadFilters";
 import { stageMeta, stagePaletteColor } from "./leadStages";
 
-// Company pages aren't hosted here yet, so they open in ISAC itself.
-function isacPageUrl(path: string): string | null {
-  return /^https?:\/\//i.test(isacUrl) ? `${isacUrl.replace(/\/+$/, "")}${path}` : null;
-}
 
 const NO_WRAP = { whiteSpace: "nowrap" } as const;
 
@@ -132,7 +128,7 @@ function LeadRow({
   const name = leadName(lead);
   const stage = stageMeta(lead.lead_stage);
   const location = formatLocation(lead.city, lead.state, lead.country);
-  const companyUrl = lead.company_id ? isacPageUrl(`/companies/${lead.company_id}`) : null;
+  const companyUrl = lead.company_id ? isacCompanyUrl(lead.company_id) : null;
   const enriched = lead.enrichment_status === "enriched";
 
   return (

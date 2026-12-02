@@ -1644,6 +1644,9 @@ export const isacServiceUrls = {
     isacQuery("/lead-enrichment/preview", new URLSearchParams({ lead_id: String(leadId) })),
   // POST {lead_id, selections: [{field, value, source}]} — writes the chosen values.
   leadApply: `${isacBackendUrl}/lead-enrichment/apply`,
+  dashboard: `${isacBackendUrl}/dashboard`,
+  trends: `${isacBackendUrl}/trends/overview`,
+  myFollows: `${isacBackendUrl}/users/me/follows`,
   leadDetail: (leadId: number) => `${isacBackendUrl}/lead-enrichment/lead/${leadId}`,
   leadHistory: (leadId: number, params: URLSearchParams) =>
     isacQuery(`/lead-enrichment/lead/${leadId}/history`, params),

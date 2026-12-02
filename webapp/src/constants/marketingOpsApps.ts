@@ -106,10 +106,15 @@ const ISAC_APP: MenuApp = {
   icon: SatelliteDishIcon,
   purpose:
     "Intent signals and lead enrichment: Salesforce, Pardot, LinkedIn, G2 and Reo signals with Apollo, ZoomInfo and AI enrichment.",
-  // Leads is the first of ISAC's screens to be ported; keep the group shape so
-  // the next ones land under it rather than changing the rail.
+  // ISAC's screens are ported one at a time; they land under this group.
   alwaysGroup: true,
   items: [
+    {
+      id: "mops-isac-dashboard",
+      label: "Dashboard",
+      desc: "The marketing funnel, the accounts you follow, the hottest accounts and this week's signals.",
+      path: "/marketing-ops/isac/dashboard",
+    },
     {
       id: "mops-isac-leads",
       label: "Leads",

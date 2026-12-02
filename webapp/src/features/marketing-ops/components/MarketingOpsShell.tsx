@@ -52,6 +52,7 @@ export default function MarketingOpsShell({
   title,
   subtitle,
   hideHeader = false,
+  wideSubtitle = false,
   children,
 }: {
   // Which operation this screen belongs to — informational, not decorative: the
@@ -71,6 +72,8 @@ export default function MarketingOpsShell({
   // drop out of view. Only once the children render: that navigation is part
   // of them, so the spinner, the error and the config hint keep the header.
   hideHeader?: boolean;
+  // Let a long subtitle use the page's width instead of wrapping at 70 characters.
+  wideSubtitle?: boolean;
   children: ReactNode;
 }) {
   const configured = isMarketingOpsBackendConfigured();
@@ -126,7 +129,7 @@ export default function MarketingOpsShell({
         {title}
       </Typography>
       {subtitle && (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2.25, maxWidth: "70ch" }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2.25, maxWidth: wideSubtitle ? "none" : "70ch" }}>
           {subtitle}
         </Typography>
       )}
