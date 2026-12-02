@@ -48,8 +48,9 @@ export default function IsacLeadDetailPage({ tab }: { tab: "overview" | "history
 }
 
 function LeadDetail({ tab }: { tab: "overview" | "history" }) {
-  const leadId = Number(useParams().leadId);
-  const validId = Number.isInteger(leadId) && leadId > 0;
+  const rawId = useParams().leadId ?? "";
+  const validId = /^[1-9]\d*$/.test(rawId);
+  const leadId = validId ? Number(rawId) : NaN;
   const lead = useIsacLead(leadId);
   const [enriching, setEnriching] = useState(false);
   const [search] = useSearchParams();

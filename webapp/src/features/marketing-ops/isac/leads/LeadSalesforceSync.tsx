@@ -39,7 +39,7 @@ export default function LeadSalesforceSync({ leadId }: { leadId: number }) {
     return (
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
         <Typography variant="caption" color="error">
-          Couldn't read the Salesforce sync state.
+          Couldn't read the Salesforce sync state. {isacErrorMessage(state.error)}
         </Typography>
         <Button size="small" onClick={() => void state.refetch()} disabled={state.isFetching}>
           Retry
@@ -57,11 +57,14 @@ export default function LeadSalesforceSync({ leadId }: { leadId: number }) {
   const outcome =
     runId === null || running ? null
     : run.isError ? "Could not check sync progress."
+    : run.data?.status === "interrupted" ? "The send was interrupted. It is retried automatically."
     : run.data?.status === "failed" || counts.failed ? "Could not send to Salesforce."
     : counts.queued ? "Sent. Salesforce will update shortly."
     : "Nothing new to send.";
   const error = send.isError ? isacErrorMessage(send.error) : refresh.isError ? isacErrorMessage(refresh.error) : null;
-  const message = error ?? outcome;
+  // Once Salesforce has answered (synced or failed), that is the news, not the earlier send.
+  const settled = state.data.status === "synced" || state.data.status === "failed";
+  const message = error ?? (settled ? null : outcome);
 
   const onClick = () => {
     if (action === "send") {

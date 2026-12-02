@@ -60,14 +60,27 @@ export function httpUrl(value: string | null | undefined): string | null {
   return value && /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
 }
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+// ISAC sends UTC without a zone ("2026-03-05T10:00:00") or a bare date ("2026-03-05").
+function parseIsacDate(iso: string): Date {
+  if (DATE_ONLY.test(iso)) return new Date(`${iso}T00:00:00Z`);
+  return new Date(/(Z|[+-]\d\d:\d\d)$/.test(iso) ? iso : `${iso}Z`);
+}
+
+/** A bare date is shown as that calendar day wherever the reader is. */
 export function formatDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { dateStyle: "medium" });
+  const d = parseIsacDate(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, {
+    dateStyle: "medium",
+    ...(DATE_ONLY.test(iso) && { timeZone: "UTC" }),
+  });
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "";
-  const d = new Date(iso.endsWith("Z") || /[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
+  const d = parseIsacDate(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }

@@ -86,6 +86,14 @@ describe("ISAC lead page", () => {
     expect(screen.queryByText(/^Last activity:/)).not.toBeInTheDocument();
   });
 
+  it("treats an id that isn't a plain whole number as not found", () => {
+    for (const id of ["0x10", "1e2", "7.0", "0"]) {
+      const { unmount } = renderAt(`/marketing-ops/isac/leads/${id}`);
+      expect(screen.getByText("This lead doesn't exist in ISAC.")).toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it("never links a non-http address", () => {
     renderAt("/marketing-ops/isac/leads/7");
     expect(screen.queryByRole("link", { name: "LinkedIn" })).not.toBeInTheDocument();

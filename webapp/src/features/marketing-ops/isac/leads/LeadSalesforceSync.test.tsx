@@ -17,6 +17,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpError } from "@api/http";
 import type { IsacLeadSyncState } from "../api/isacTypes";
 import LeadSalesforceSync from "./LeadSalesforceSync";
 
@@ -59,13 +60,30 @@ beforeEach(() => {
 });
 
 describe("LeadSalesforceSync", () => {
-  it("offers Retry when the sync state can't be read", async () => {
+  it("offers Retry, with ISAC's reason, when the sync state can't be read", async () => {
     const refetch = vi.fn();
-    m.state = { data: undefined, isError: true, isFetching: false, refetch };
+    const error = new HttpError("/crm-sync/leads/7", 500, JSON.stringify({ detail: "Database unavailable" }));
+    m.state = { data: undefined, isError: true, isFetching: false, error, refetch };
     render(<LeadSalesforceSync leadId={7} />);
-    expect(screen.getByText("Couldn't read the Salesforce sync state.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't read the Salesforce sync state. Database unavailable")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it("shows Synced, not the earlier send's message, once Salesforce has applied it", async () => {
+    const { rerender } = render(<LeadSalesforceSync leadId={7} />);
+    await userEvent.click(screen.getByRole("button", { name: "Sync to Salesforce" }));
+    m.state = { ...m.state, data: { ...SENDABLE, status: "synced", needs_sync: false, synced_at: null } };
+    rerender(<LeadSalesforceSync leadId={7} />);
+    expect(screen.queryByText("Sent. Salesforce will update shortly.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Synced" })).toBeDisabled();
+  });
+
+  it("says an interrupted send will be retried", async () => {
+    m.run = { data: { status: "interrupted" }, isError: false };
+    render(<LeadSalesforceSync leadId={7} />);
+    await userEvent.click(screen.getByRole("button", { name: "Sync to Salesforce" }));
+    expect(screen.getByText("The send was interrupted. It is retried automatically.")).toBeInTheDocument();
   });
 
   it("replaces the earlier send's message with the result of a status check", async () => {

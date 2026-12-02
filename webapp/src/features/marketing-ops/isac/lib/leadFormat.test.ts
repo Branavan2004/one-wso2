@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { IsacLeadRow } from "../api/isacTypes";
-import { formatLocation, httpUrl, leadInitials, leadName } from "./leadFormat";
+import { formatDate, formatDateTime, formatLocation, httpUrl, leadInitials, leadName } from "./leadFormat";
 
 function lead(fields: Partial<IsacLeadRow>): IsacLeadRow {
   return {
@@ -72,5 +72,17 @@ describe("httpUrl", () => {
     expect(httpUrl("javascript:alert(1)")).toBeNull();
     expect(httpUrl("linkedin.com/in/ada")).toBeNull();
     expect(httpUrl(null)).toBeNull();
+  });
+});
+
+describe("ISAC dates", () => {
+  it("shows a bare date as that calendar day in every time zone", () => {
+    const day = new Date(Date.UTC(2026, 2, 5)).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
+    expect(formatDate("2026-03-05")).toBe(day);
+  });
+
+  it("reads a timestamp without a zone as UTC", () => {
+    expect(formatDateTime("2026-03-05T10:00:00")).toBe(formatDateTime("2026-03-05T10:00:00Z"));
+    expect(formatDate("2026-03-05T10:00:00")).toBe(formatDate("2026-03-05T10:00:00Z"));
   });
 });
