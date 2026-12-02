@@ -140,14 +140,15 @@ export function useIsacTrends() {
 // Keyed per user: it's what this person follows.
 export function useIsacFollows() {
   const { getAccessToken, ready } = useBase();
-  const { state } = useAsgardeoSub();
+  const { state, retry } = useAsgardeoSub();
   const sub = state.status === "ready" ? state.sub : undefined;
-  return useQuery<IsacFollowedCompany[]>({
+  const query = useQuery<IsacFollowedCompany[]>({
     queryKey: KEY.follows(sub),
     enabled: ready && Boolean(sub),
     queryFn: async () => authedGet<IsacFollowedCompany[]>(urls.myFollows, await getAccessToken()),
     retry: httpRetry,
   });
+  return foldIdentityError(query, state, retry);
 }
 
 // ---- leads -----------------------------------------------------------------

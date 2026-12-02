@@ -54,14 +54,17 @@ export default function MarketingFunnel() {
 
   return (
     <Section title={`Marketing Funnel${funnel ? ` — ${monthLabel(funnel.month)}` : ""}`} action={monthPicker}>
-      {trends.isError && !trends.data ? (
-        <ErrorNotice onRetry={() => void trends.refetch()} retrying={trends.isFetching}>
-          Couldn't load the funnel. {isacErrorMessage(trends.error)}
+      {trends.isError && (
+        <ErrorNotice onRetry={() => void trends.refetch()} retrying={trends.isFetching} sx={{ mb: trends.data ? 1.5 : 0 }}>
+          Couldn't {trends.data ? "refresh" : "load"} the funnel. {isacErrorMessage(trends.error)}
         </ErrorNotice>
-      ) : (
-        <Box sx={trends.isPending ? { opacity: 0.6 } : undefined}>
+      )}
+      {trends.isError && !trends.data ? null : (
+        <Box sx={{ overflowX: "auto", opacity: trends.isPending ? 0.6 : 1 }}>
           {funnel || trends.isPending ? (
-            <FunnelChart stages={funnel?.cards ?? PLACEHOLDER} />
+            <Box sx={{ minWidth: 640 }}>
+              <FunnelChart stages={funnel?.cards ?? PLACEHOLDER} />
+            </Box>
           ) : (
             <Typography variant="body2" color="text.secondary">
               No trend data yet.

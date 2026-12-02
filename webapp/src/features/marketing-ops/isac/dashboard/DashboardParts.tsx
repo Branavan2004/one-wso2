@@ -92,7 +92,7 @@ export function Bar({ label, value, pct, color, suffix = "" }: {
         </Typography>
       </Box>
       <Box sx={{ height: 6, borderRadius: 3, bgcolor: "action.hover", overflow: "hidden" }}>
-        <Box sx={{ height: "100%", width: `${Math.max(pct, 1)}%`, borderRadius: 3, bgcolor: color }} />
+        <Box sx={{ height: "100%", width: `${Math.min(Math.max(pct, 0), 100)}%`, borderRadius: 3, bgcolor: color }} />
       </Box>
     </Box>
   );

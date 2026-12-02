@@ -130,6 +130,36 @@ describe("ISAC dashboard", () => {
     expect(screen.getByText(/Engage →/)).toBeInTheDocument();
   });
 
+  it("shows no direction for a move whose new stage is unknown", () => {
+    state.follows = q([
+      {
+        company_id: 9,
+        canonical_name: "Initech",
+        industry: null,
+        funnel_stage: null,
+        intent_score: null,
+        heat_tier: null,
+        previous_stage: "engage",
+        stage_changed_on: "2026-11-20",
+        followed_at: null,
+      },
+    ]);
+    render(<IsacDashboardPage />);
+    expect(screen.getByText(/Engage → —/)).toBeInTheDocument();
+    expect(screen.queryByText("▼")).not.toBeInTheDocument();
+    expect(screen.queryByText("▲")).not.toBeInTheDocument();
+  });
+
+  it("keeps the funnel on screen and offers Retry when a refresh fails", async () => {
+    const refetch = vi.fn();
+    state.trends = q((state.trends as { data: unknown }).data, { isError: true, error: new Error("Failed to fetch"), refetch });
+    render(<IsacDashboardPage />);
+    expect(screen.getByText(/Couldn't refresh the funnel/)).toBeInTheDocument();
+    expect(screen.getByText("1,000")).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: /retry/i })[0]);
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it("keeps the funnel and follows when the main dashboard call fails", () => {
     state.dashboard = q(undefined, { isError: true, error: new Error("Failed to fetch") });
     render(<IsacDashboardPage />);

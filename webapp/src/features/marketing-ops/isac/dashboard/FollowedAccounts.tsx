@@ -78,11 +78,13 @@ export default function FollowedAccounts() {
                     <TableCell sx={{ whiteSpace: "nowrap" }}>
                       {f.previous_stage && f.stage_changed_on ? (
                         <Typography variant="body2" component="span">
-                          <Box component="span" sx={{ color: up ? "success.main" : "error.main", mr: 0.5 }}>
-                            {up ? "▲" : "▼"}
-                          </Box>
+                          {up !== null && (
+                            <Box component="span" sx={{ color: up ? "success.main" : "error.main", mr: 0.5 }}>
+                              {up ? "▲" : "▼"}
+                            </Box>
+                          )}
                           {COMPANY_STAGES[f.previous_stage]?.label ?? f.previous_stage} →{" "}
-                          {COMPANY_STAGES[f.funnel_stage ?? ""]?.label ?? f.funnel_stage}
+                          {f.funnel_stage ? (COMPANY_STAGES[f.funnel_stage]?.label ?? f.funnel_stage) : "—"}
                           <Box component="span" sx={{ color: "text.secondary" }}>
                             {" "}
                             · {formatDate(f.stage_changed_on)}
