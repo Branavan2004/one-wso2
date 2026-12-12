@@ -69,7 +69,10 @@ describe("planSummaries", () => {
   });
 
   it("has nothing to do when the contents already fit", () => {
-    expect(planSummaries(plan([content(1, 100)], { fits: true }), [1]).feasible).toBe(false);
+    // A content that would need a summary, in a plan that says summaries are not in use: only the "nothing to summarise" rule can refuse it.
+    const choice = planSummaries(plan([content(1, 500_000)], { usesSummaries: false }), [1]);
+    expect(choice.feasible).toBe(false);
+    expect(choice.reason).toMatch(/already fit/);
   });
 
   it("refuses nothing chosen, and a content that is not linked", () => {
