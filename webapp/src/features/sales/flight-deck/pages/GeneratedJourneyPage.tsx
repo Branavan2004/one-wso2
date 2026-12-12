@@ -68,7 +68,8 @@ function JourneyScreen({ product, stageParam }: { product: string; stageParam: s
   const productPath = bySlug?.path;
   // Admins read the whole journey; everyone else reads only what is published. The other query stays off.
   const adminJourney = useAdminJourney(routeId, gate.isAdmin);
-  const sellerJourney = useJourney(!gate.isAdmin && !gate.isResolving ? routeId : null);
+  // The seller's view is only asked for once it is known the person is not an admin: not while that is being checked, and not when the check failed.
+  const sellerJourney = useJourney(!gate.isAdmin && !gate.isResolving && !gate.isError ? routeId : null);
   const add = useAddJourneySection();
   const reorder = useReorderJourneySections();
   // The stage is in the address, so a refresh, a shared link and the back button all keep it.
@@ -123,6 +124,8 @@ function JourneyScreen({ product, stageParam }: { product: string; stageParam: s
     body = <Alert severity="info">Flight Deck isn&apos;t connected yet. Set <code>ONE_WSO2_SMART_SEARCH_BACKEND_URL</code> in <code>public/config.js</code> and reload.</Alert>;
   } else if (subState.status === "error") {
     body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={retryIdentity}>Retry</Button>}>Couldn&apos;t confirm who you are, so the journey can&apos;t load yet.</Alert>;
+  } else if (gate.isError) {
+    body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={gate.retry}>Retry</Button>}>Couldn&apos;t check your access, so the journey can&apos;t load yet.</Alert>;
   } else if (routes.isPending && !routes.isError) {
     body = <Box aria-busy="true" aria-label="Loading the journey"><Skeleton variant="rectangular" height={320} sx={{ borderRadius: "20px" }} /></Box>;
   } else if (routes.isError) {

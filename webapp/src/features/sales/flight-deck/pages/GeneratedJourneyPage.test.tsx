@@ -24,7 +24,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const mocks = vi.hoisted(() => {
   const noop = () => ({ mutateAsync: vi.fn(), isPending: false });
   const state = {
-    gate: { isAdmin: false, isResolving: false } as { isAdmin: boolean; isResolving: boolean },
+    gate: { isAdmin: false, isResolving: false } as { isAdmin: boolean; isResolving: boolean; isError?: boolean; retry?: () => void },
     basis: { configured: true, subState: { status: "ready" } as { status: string } },
     retryIdentity: vi.fn(),
     seller: {} as Record<string, unknown>,
@@ -214,6 +214,16 @@ describe("a journey that can't be shown", () => {
     open();
     expect(screen.getByLabelText("Loading the journey")).toBeInTheDocument();
     expect(mocks.sellerIds.at(-1)).toBeNull();
+  });
+
+  it("says so, with a retry, when the access check fails, and reads no journey meanwhile", async () => {
+    const retry = vi.fn();
+    mocks.gate = { isAdmin: false, isResolving: false, isError: true, retry };
+    open();
+    expect(screen.getByText("Couldn't check your access, so the journey can't load yet.")).toBeInTheDocument();
+    expect(mocks.sellerIds.at(-1)).toBeNull();
+    await userEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalled();
   });
 
   it("offers a retry when it can't load", async () => {
