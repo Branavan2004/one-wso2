@@ -201,10 +201,11 @@ describe("Flight Deck Home", () => {
     expect(screen.getByRole("link", { name: "Sales journeys" })).toHaveAttribute("href", "/sales/flight-deck/journeys");
   });
 
-  it("shows nothing of the AI Sales Journey while it is switched off: no tile, no card", () => {
+  it("keeps the Sales journeys tile and the Sales journey card while the AI Sales Journey is switched off, as the coming-soon versions they were", () => {
     setAiJourney(false);
     renderPage();
-    expect(screen.queryByRole("link", { name: "Sales journeys" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sales journeys" })).toHaveAttribute("href", "/sales/flight-deck/soon?page=Sales%20journeys");
+    expect(screen.getByText("Sales journey")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open the journeys" })).not.toBeInTheDocument();
     expect(screen.queryByText("Learn the pitch")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "My Board" })).toBeInTheDocument();

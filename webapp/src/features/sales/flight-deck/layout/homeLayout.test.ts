@@ -257,9 +257,8 @@ describe("what the layout editor says about each kind of card", () => {
     expect(CARD_LABEL.mustReads.hint).not.toMatch(/coming soon/i);
   });
 
-  it("describes the Sales journey card as what it is, now that it works", () => {
-    expect(CARD_LABEL.journey.hint).toBe("A path for each product");
-    expect(CARD_LABEL.journey.hint).not.toMatch(/coming soon/i);
+  it("still says the Sales journey card is coming, as it is until the AI Sales Journey is switched on", () => {
+    expect(CARD_LABEL.journey.hint).toBe("Coming soon");
   });
 
   it("gives every kind of card a name and a description", () => {

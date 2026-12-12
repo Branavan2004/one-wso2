@@ -156,15 +156,24 @@ describe("the layout tab", () => {
     expect(screen.getAllByText("Products").length).toBeGreaterThan(0);
   });
 
-  it("does not offer the Sales journey card or the Sales journeys quick link while the AI Sales Journey is switched off", async () => {
+  it("keeps the Sales journey card and the Sales journeys quick link in the editor while the AI Sales Journey is switched off, as coming soon", async () => {
     setAiJourney(false);
     const user = userEvent.setup();
     renderTab();
-    expect(screen.queryByText(/Always shown, last/)).not.toBeInTheDocument();
-    expect(screen.getByText("The tiles under the Ask bar. My Board is always there.")).toBeInTheDocument();
+    expect(screen.getByText("Always shown, last. Coming soon.")).toBeInTheDocument();
+    expect(screen.getByText("The tiles under the Ask bar. My Board and Sales journeys are always there.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Sales journey" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Add card/ }));
-    expect(screen.getByRole("menuitem", { name: /Page card/ })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: /Sales journey/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Sales journey/ })).toHaveTextContent("Already on the briefing");
+  });
+
+  it("says what the Sales journey card and tile do while the AI Sales Journey is switched on", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    expect(screen.getByText("Always shown, last. Opens the Sales journeys.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete Sales journey" }));
+    await user.click(screen.getByRole("button", { name: /Add card/ }));
+    expect(screen.getByRole("menuitem", { name: /Sales journey/ })).toHaveTextContent("A path for each product");
   });
 });
 

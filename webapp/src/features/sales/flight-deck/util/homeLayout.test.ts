@@ -35,11 +35,12 @@ describe("quickTilesFor", () => {
     expect(tiles[3].to).toBe("/sales/flight-deck/journeys");
   });
 
-  it("has no Sales journeys tile while the AI Sales Journey is switched off", () => {
+  it("keeps the Sales journeys tile while the AI Sales Journey is switched off, and it opens the coming-soon page, as before", () => {
     setAiJourney(false);
-    expect(quickTilesFor(["/products", "/essential"], tree).tiles.map((t) => t.label)).toEqual(["My Board", "Products", "Essential"]);
-    expect(quickTilesFor([], tree).tiles.map((t) => t.label)).toEqual(["My Board"]);
-    expect(quickTilesFor(["/products"], undefined).tiles.map((t) => t.label)).toEqual(["My Board"]);
+    expect(quickTilesFor(["/products", "/essential"], tree).tiles.map((t) => t.label)).toEqual(["My Board", "Products", "Essential", "Sales journeys"]);
+    expect(quickTilesFor(["/products", "/essential"], tree).tiles.at(-1)?.to).toBe("/sales/flight-deck/soon?page=Sales%20journeys");
+    expect(quickTilesFor([], tree).tiles.map((t) => t.label)).toEqual(["My Board", "Sales journeys"]);
+    expect(quickTilesFor(["/products"], undefined).tiles.map((t) => t.label)).toEqual(["My Board", "Sales journeys"]);
   });
 
   it("can reach a page inside a page", () => {

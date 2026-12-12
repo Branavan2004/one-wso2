@@ -225,15 +225,15 @@ function CardView({ card, onOpen }: { card: HomeCard; onOpen: (item: FlightDeckC
     case "mustReads":
       return <MustReadsCard onOpen={onOpen} />;
     case "journey":
-      return <JourneyCard />;
+      // While the AI Sales Journey is off, the card is the "coming soon" one it has always been.
+      return isPreviewEnabled("aiSalesJourney") ? <JourneyCard /> : <Placeholder label={CARD_LABEL[card.type].label} />;
   }
 }
 
 export default function TodayBriefing({ cards, onOpen, today }: { cards: readonly HomeCard[]; onOpen: (item: FlightDeckContent) => void; today?: string }) {
   const now = useLocalToday();
   const day = today ?? now;
-  // The Sales journey card only shows while the AI Sales Journey is switched on.
-  const shown = cards.filter((c) => cardLive(c, day) && (c.type !== "journey" || isPreviewEnabled("aiSalesJourney")));
+  const shown = cards.filter((c) => cardLive(c, day));
   if (shown.length === 0) return null;
   return (
     <Box component="section" aria-labelledby="home-today" sx={{ mb: 5 }}>

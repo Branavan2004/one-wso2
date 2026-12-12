@@ -77,7 +77,7 @@ export const CARD_LABEL: Record<CardType, { label: string; hint: string; once: b
   material: { label: "Material card", hint: "Opens a piece of content you choose", once: false },
   recent: { label: "Recently viewed", hint: "What each person last opened", once: true },
   mustReads: { label: "Must-reads", hint: "The contents admins marked as must-reads", once: true },
-  journey: { label: "Sales journey", hint: "A path for each product", once: true },
+  journey: { label: "Sales journey", hint: "Coming soon", once: true },
 };
 
 const SECTION_IDS: readonly HomeSectionId[] = ["quick", "today", "feed", "spotlight"];
