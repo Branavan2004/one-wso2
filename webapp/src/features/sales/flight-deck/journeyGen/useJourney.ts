@@ -62,7 +62,10 @@ export function useJourney(routeId: number | null) {
     queryFn: async () => {
       const token = await getAccessToken();
       try {
-        return readSellerJourney(await authedGet<unknown>(flightDeckServiceUrls.generatedJourneyProduct(routeId as number), token));
+        const journey = readSellerJourney(await authedGet<unknown>(flightDeckServiceUrls.generatedJourneyProduct(routeId as number), token));
+        // An answer that can't be read is a failed load (with a Retry), not "no such journey": only a 404 says that.
+        if (!journey) throw new Error("The server's answer could not be read.");
+        return journey;
       } catch (error) {
         if (error instanceof HttpError && error.status === 404) return null;
         throw error;
@@ -82,7 +85,9 @@ export function useAdminJourney(routeId: number | null, enabled: boolean) {
     queryFn: async () => {
       const token = await getAccessToken();
       try {
-        return readAdminJourney(await authedGet<unknown>(flightDeckServiceUrls.adminJourney(routeId as number), token));
+        const journey = readAdminJourney(await authedGet<unknown>(flightDeckServiceUrls.adminJourney(routeId as number), token));
+        if (!journey) throw new Error("The server's answer could not be read.");
+        return journey;
       } catch (error) {
         if (error instanceof HttpError && error.status === 404) return null;
         throw error;

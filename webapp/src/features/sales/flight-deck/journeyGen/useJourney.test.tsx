@@ -74,6 +74,16 @@ describe("reading journeys", () => {
     await waitFor(() => expect(bad.result.current.isError).toBe(true));
   });
 
+  it("fails, rather than saying there is no journey, when a successful answer cannot be read", async () => {
+    mocks.get.mockResolvedValue({});
+    const seller = renderHook(() => useJourney(3), { wrapper });
+    await waitFor(() => expect(seller.result.current.isError).toBe(true), { timeout: 5000 });
+    expect(seller.result.current.data).toBeUndefined();
+    client = new QueryClient();
+    const admin = renderHook(() => useAdminJourney(3, true), { wrapper });
+    await waitFor(() => expect(admin.result.current.isError).toBe(true), { timeout: 5000 });
+  });
+
   it("asks for nothing without a product, or when not signed in", () => {
     renderHook(() => useJourney(null), { wrapper });
     mocks.ready = false;
