@@ -238,6 +238,8 @@ const JourneyPage = lazy(() => import("@features/sales/flight-deck/pages/Journey
 const FlightDeckSoonPage = lazy(() => import("@features/sales/flight-deck/pages/FlightDeckSoonPage"));
 const MyBoardPage = lazy(() => import("@features/sales/flight-deck/pages/MyBoardPage"));
 const MustReadsPage = lazy(() => import("@features/sales/flight-deck/pages/MustReadsPage"));
+const GeneratedJourneysPage = lazy(() => import("@features/sales/flight-deck/pages/GeneratedJourneysPage"));
+const GeneratedJourneyPage = lazy(() => import("@features/sales/flight-deck/pages/GeneratedJourneyPage"));
 const FlightDeckLibraryPage = lazy(() => import("@features/sales/flight-deck/pages/FlightDeckLibraryPage"));
 const FlightDeckPagePage = lazy(() => import("@features/sales/flight-deck/pages/FlightDeckPagePage"));
 import OverviewRedirect from "@features/sales/dashboard/components/OverviewRedirect";
@@ -1380,6 +1382,26 @@ export default function App() {
                   </Suspense>
                 }
               />
+              {isPreviewEnabled("aiSalesJourney") && (
+                <>
+              <Route
+                path="sales/flight-deck/journeys"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <GeneratedJourneysPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="sales/flight-deck/journeys/:routeId"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <GeneratedJourneyPage />
+                  </Suspense>
+                }
+              />
+                </>
+              )}
               {isPreviewEnabled("salesJourney") && (
                 <>
                 <Route
