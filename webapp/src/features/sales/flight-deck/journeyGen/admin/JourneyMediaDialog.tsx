@@ -166,6 +166,9 @@ export default function JourneyMediaDialog({ sectionTitle, initial, onSubmit, on
               })}
             </List>
           )}
+          {list.isError && rows.length > 0 && (
+            <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void list.fetchNextPage()}>Retry</Button>}>Couldn&apos;t load more.</Alert>
+          )}
           {list.hasNextPage && <Button fullWidth size="small" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{list.isFetchingNextPage ? "Loading…" : "Show more"}</Button>}
         </Box>
         {unavailable && <Alert severity="warning" sx={{ mt: 2 }}>Some contents are not available any more. Remove them to save.</Alert>}
