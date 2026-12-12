@@ -28,6 +28,21 @@ export const SALES_FLIGHT_DECK_BOARD_PATH = "/sales/flight-deck/board";
 /** Every must-read, reached only from "View all" on the Must-reads card on Home. */
 export const SALES_FLIGHT_DECK_MUST_READS_PATH = "/sales/flight-deck/must-reads";
 
+/** The products that have a Sales Journey. */
+export const SALES_FLIGHT_DECK_JOURNEYS_PATH = "/sales/flight-deck/journeys";
+
+/** One product's Sales Journey, by the id of its page. */
+export function journeyPath(routeId: number): string {
+  return `${SALES_FLIGHT_DECK_JOURNEYS_PATH}/${routeId}`;
+}
+
+/** The page id in a journey address, or null when it is not a plain whole number. */
+export function routeIdFrom(raw: string | undefined): number | null {
+  if (!raw || !/^[0-9]{1,9}$/.test(raw)) return null;
+  const id = Number(raw);
+  return id > 0 ? id : null;
+}
+
 /** A Flight Deck page shown inside One WSO2; under the Library's address so the menu keeps Library lit. */
 export function flightDeckPagePath(routePath: string): string {
   return `${SALES_FLIGHT_DECK_LIBRARY_PATH}/page?path=${encodeURIComponent(routePath)}`;

@@ -56,6 +56,12 @@ export function visibleChildren(route: FlightDeckRoute | undefined): FlightDeckR
   return (route?.children ?? []).filter((c) => c && c.isRouteVisible === true && typeof c.path === "string" && c.path.startsWith("/")).sort((a, b) => a.routeOrder - b.routeOrder);
 }
 
+/** Whether a page is a product: one directly under the Products page. Only products have a Sales Journey. */
+export function isProductPage(tree: readonly FlightDeckRoute[] | undefined, routeId: number): boolean {
+  const products = findRouteOrNamed(tree, PRODUCTS_PATH, "Products");
+  return Boolean(products && nodesOf(products.children).some((c) => c.routeId === routeId));
+}
+
 /** The main parts of the navigation bar people may open, apart from Products. */
 export function salesAssetRoutes(tree: readonly FlightDeckRoute[] | undefined): FlightDeckRoute[] {
   const products = findRouteOrNamed(tree, PRODUCTS_PATH, "Products");

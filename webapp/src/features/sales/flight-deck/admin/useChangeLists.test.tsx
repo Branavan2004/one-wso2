@@ -47,8 +47,8 @@ describe("what an admin change refreshes", () => {
     const { result } = renderHook(() => useChange<number>(async () => undefined), { wrapper });
     await act(async () => { result.current.mutate(1); });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(refreshed(spy)).toHaveLength(15);
-    expect(refreshed(spy)).toEqual(expect.arrayContaining(["feed", "board", "library-search", "admin-contents", "tags"]));
+    expect(refreshed(spy)).toHaveLength(16);
+    expect(refreshed(spy)).toEqual(expect.arrayContaining(["feed", "board", "library-search", "admin-contents", "tags", "journey"]));
   });
 
   it("refreshes only the lists it is given", async () => {

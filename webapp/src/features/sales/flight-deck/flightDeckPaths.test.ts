@@ -16,7 +16,19 @@
 
 
 import { describe, expect, it } from "vitest";
-import { pagePathFrom, flightDeckPagePath, flightDeckSoonPath, soonPageName } from "./flightDeckPaths";
+import { pagePathFrom, flightDeckPagePath, flightDeckSoonPath, journeyPath, routeIdFrom, soonPageName, SALES_FLIGHT_DECK_JOURNEYS_PATH } from "./flightDeckPaths";
+
+describe("the Sales Journey addresses", () => {
+  it("lists the products at one address and opens a product by its page id", () => {
+    expect(SALES_FLIGHT_DECK_JOURNEYS_PATH).toBe("/sales/flight-deck/journeys");
+    expect(journeyPath(42)).toBe("/sales/flight-deck/journeys/42");
+  });
+
+  it("reads a page id back only when it is a plain positive whole number", () => {
+    expect(routeIdFrom("42")).toBe(42);
+    for (const bad of [undefined, "", "0", "-1", "1.5", "abc", "12abc", " 7", "1e3", "9999999999", "00x"]) expect(routeIdFrom(bad)).toBeNull();
+  });
+});
 
 describe("the coming-soon page address", () => {
   it("carries the page name, encoded", () => {
