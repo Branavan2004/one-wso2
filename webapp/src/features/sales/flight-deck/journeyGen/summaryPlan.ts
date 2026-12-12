@@ -58,13 +58,14 @@ export function planSummaries(plan: SizePlan, chosen: readonly number[]): Summar
   const remaining = plan.limit - others;
   if (remaining <= 0) return refused(`The contents you did not choose already use all ${formatChars(plan.limit)} characters. Choose more contents to summarise.`, plan.effectiveTotal);
   const chosenContents = ids.map((id) => byId.get(id)!);
-  const shares = fairShares(chosenContents.map((c) => c.chars), remaining);
+  // Each counts by its effective length (its current summary, else its full text), and one that already fits its share is left as it is.
+  const shares = fairShares(chosenContents.map((c) => c.effectiveChars), remaining);
   const targets: Record<number, number> = {};
   let after = others;
   for (const [index, content] of chosenContents.entries()) {
     const share = shares[index];
-    after += Math.min(share, content.chars);
-    if (share >= content.chars) continue;
+    after += Math.min(share, content.effectiveChars);
+    if (share >= content.effectiveChars) continue;
     if (!content.canSummarize) return refused(`“${content.title}” is too long to summarise. Split it into smaller contents, or take it out.`, plan.effectiveTotal);
     if (share < content.minChars) return refused(`“${content.title}” would have to shrink to ${formatChars(share)} characters, which is too little to keep what matters. Choose more contents to summarise, or take some out.`, plan.effectiveTotal);
     targets[content.contentId] = share;

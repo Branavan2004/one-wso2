@@ -87,6 +87,32 @@ describe("planSummaries", () => {
     expect(planSummaries(stale, [1]).targets).toEqual({ 1: 100_000 });
   });
 
+  it("keeps a chosen content's current summary when it already fits its share", () => {
+    // The same numbers as the server's test: A is 350,000 with a current 50,000 summary, B is 360,000.
+    const both = plan([content(1, 350_000, { state: "summarized", effectiveChars: 50_000 }), content(2, 360_000)]);
+    const choice = planSummaries(both, [1, 2]);
+    expect(choice.feasible).toBe(true);
+    expect(choice.targets).toEqual({ 2: 350_000 });
+    expect(choice.afterTotal).toBe(400_000);
+  });
+
+  it("summarises a chosen content again when its current summary is too big for its share", () => {
+    const big = plan([content(1, 350_000, { state: "summarized", effectiveChars: 300_000 }), content(2, 360_000)]);
+    expect(planSummaries(big, [1, 2]).targets).toEqual({ 1: 200_000, 2: 200_000 });
+  });
+
+  it("counts a stale summary by the full length, so it stays eligible for replacement", () => {
+    const stale = plan([content(1, 350_000, { state: "stale" }), content(2, 360_000)]);
+    expect(planSummaries(stale, [1, 2]).targets).toEqual({ 1: 200_000, 2: 200_000 });
+  });
+
+  it("says there is nothing to do when every chosen summary already fits", () => {
+    const fitting = plan([content(1, 350_000, { state: "summarized", effectiveChars: 50_000 }), content(2, 360_000, { state: "summarized", effectiveChars: 60_000 })]);
+    const choice = planSummaries(fitting, [1, 2]);
+    expect(choice.feasible).toBe(false);
+    expect(choice.reason).toMatch(/already short enough/);
+  });
+
   it("counts a chosen content once, however many times it is listed", () => {
     expect(planSummaries(three, [2, 3, 3, 2]).targets).toEqual({ 2: 150_000, 3: 150_000 });
   });
