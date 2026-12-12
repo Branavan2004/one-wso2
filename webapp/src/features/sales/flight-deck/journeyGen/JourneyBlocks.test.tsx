@@ -65,6 +65,23 @@ describe("every format is drawn", () => {
     expect(screen.getByText("First")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("Second")).toBeInTheDocument();
+    expect(screen.queryByText("First")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByText("First")).toBeInTheDocument();
+    expect(screen.queryByText("Second")).not.toBeInTheDocument();
+  });
+
+  it("steps: a stepper opens the step that is chosen, and its tab controls the panel it opens", async () => {
+    show([block({ type: "steps", mode: "stepper", items: [{ title: "First", sources: [1] }, { title: "Second", sources: [1] }, { title: "Third", sources: [1] }] })]);
+    expect(screen.getByText("First")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Step 3: Third" }));
+    expect(screen.getByText("Third")).toBeInTheDocument();
+    expect(screen.queryByText("First")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Step 3: Third" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", screen.getByRole("tab", { name: "Step 3: Third" }).id);
+    await userEvent.click(screen.getByRole("tab", { name: "Step 1: First" }));
+    expect(screen.getByText("First")).toBeInTheDocument();
+    expect(screen.queryByText("Third")).not.toBeInTheDocument();
   });
 
   it("accordion, table and callout", async () => {
