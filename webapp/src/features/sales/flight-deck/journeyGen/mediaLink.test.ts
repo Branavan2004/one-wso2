@@ -31,6 +31,12 @@ describe("isValidMediaLink", () => {
     "https://example.com/?q=1",
     "https://example.com#top",
     "https://example.com:8443?x=1",
+    // The highest port there is, and a port written with leading zeros.
+    "https://example.com:65535",
+    "https://example.com:00080",
+    // Something that only looks like a port, in the path or the query.
+    "https://example.com/a:99999",
+    "https://example.com?x=:99999",
   ])("accepts %s", (link) => expect(isValidMediaLink(link)).toBe(true));
 
   it.each([
@@ -50,6 +56,10 @@ describe("isValidMediaLink", () => {
     "https://example.com/\"quoted\"",
     "https://-example.com",
     "https://example.com:99999999",
+    "https://example.com:65536",
+    "https://example.com:70000/a?b=c",
+    "https://example.com:0",
+    "https://example.com:00000",
     "https://example.com?q=a b",
     "https://example.com?q=<b>",
     "https://example.com ?q=1",

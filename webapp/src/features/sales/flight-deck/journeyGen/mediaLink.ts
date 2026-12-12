@@ -33,7 +33,9 @@ export const isValidMediaLink = (link: string): boolean => {
   const text = link.trim();
   if (text.length === 0 || text.length > MEDIA_LINK_MAX || !MEDIA_LINK.test(text) || hasHiddenCharacter(text)) return false;
   try {
-    return new URL(text).protocol === "https:";
+    // The URL parser refuses a port above 65535 itself; port 0 it accepts, which no browser can connect to and the server refuses.
+    const url = new URL(text);
+    return url.protocol === "https:" && url.port !== "0";
   } catch {
     return false;
   }
