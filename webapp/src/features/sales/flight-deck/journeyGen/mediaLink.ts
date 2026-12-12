@@ -100,7 +100,10 @@ export function mediaPlanOf(item: Pick<MediaItem, "kind" | "link" | "contentType
   const vimeo = vimeoEmbed(item.link);
   if (vimeo) return { kind: "frame", src: vimeo };
   const kind = item.kind === "link" ? classifyLink(item.link) : { contentType: item.contentType, contentSubtype: item.contentSubtype || null };
-  return viewerPlanOf({ contentType: kind.contentType, contentSubtype: kind.contentSubtype, contentLink: item.link }, blocked);
+  // A mobile YouTube address is the same video as the desktop one, but the embed rules know only the desktop host: it is planned as that.
+  // The item keeps its own address for opening in a new window.
+  const planned = item.link.replace(/^(https:\/\/)m\.youtube\.com(?=[/:?#]|$)/i, "$1www.youtube.com");
+  return viewerPlanOf({ contentType: kind.contentType, contentSubtype: kind.contentSubtype, contentLink: planned }, blocked);
 }
 
 /** Whether the frame is wide like a video or a slide deck (16 by 9), or tall like a document. */

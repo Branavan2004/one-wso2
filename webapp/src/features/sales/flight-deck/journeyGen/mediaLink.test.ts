@@ -129,6 +129,9 @@ describe("mediaPlanOf", () => {
 
   it("frames a video link at once", () => {
     expect(mediaPlanOf(link("https://www.youtube.com/watch?v=abcdefghijk"), [])).toEqual({ kind: "frame", src: "https://www.youtube.com/embed/abcdefghijk" });
+    // A mobile YouTube address is framed like the desktop one, and a host that only ends in the name is not it.
+    expect(mediaPlanOf(link("https://m.youtube.com/watch?v=abcdefghijk"), [])).toEqual({ kind: "frame", src: "https://www.youtube.com/embed/abcdefghijk" });
+    expect(mediaPlanOf(link("https://m.youtube.com.evil.example/watch?v=abcdefghijk"), []).kind).not.toBe("frame");
     expect(mediaPlanOf(link("https://vimeo.com/123456"), [])).toEqual({ kind: "frame", src: "https://player.vimeo.com/video/123456" });
     expect(mediaPlanOf(link("https://docs.google.com/presentation/d/abc123/edit"), [])).toEqual({ kind: "frame", src: "https://docs.google.com/presentation/d/abc123/embed" });
   });
