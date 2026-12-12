@@ -167,7 +167,8 @@ export default function JourneyMediaDialog({ sectionTitle, initial, onSubmit, on
             </List>
           )}
           {list.isError && rows.length > 0 && (
-            <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void list.fetchNextPage()}>Retry</Button>}>Couldn&apos;t load more.</Alert>
+            // A failed next page is asked for again; with every page loaded, what failed is the refresh of those pages, so they are reloaded.
+            <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void (list.hasNextPage ? list.fetchNextPage() : list.refetch())}>Retry</Button>}>{list.hasNextPage ? "Couldn't load more." : "Couldn't refresh the contents."}</Alert>
           )}
           {list.hasNextPage && <Button fullWidth size="small" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{list.isFetchingNextPage ? "Loading…" : "Show more"}</Button>}
         </Box>

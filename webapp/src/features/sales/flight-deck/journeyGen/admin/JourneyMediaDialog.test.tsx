@@ -24,12 +24,14 @@ const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
   loaded: true,
   failed: false,
+  hasNext: false,
   fetchNextPage: vi.fn(),
+  refetch: vi.fn(),
   onSubmit: vi.fn(),
   onClose: vi.fn(),
 }));
 vi.mock("../../admin/useAdminContent", () => ({
-  useAdminContentPicker: () => ({ data: mocks.loaded ? { pages: [{ items: mocks.rows, total: mocks.rows.length }] } : undefined, isError: mocks.failed, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: mocks.fetchNextPage, refetch: vi.fn() }),
+  useAdminContentPicker: () => ({ data: mocks.loaded ? { pages: [{ items: mocks.rows, total: mocks.rows.length }] } : undefined, isError: mocks.failed, hasNextPage: mocks.hasNext, isFetchingNextPage: false, fetchNextPage: mocks.fetchNextPage, refetch: mocks.refetch }),
 }));
 vi.mock("../../api/useLinkCheck", () => ({ useBlockedFrames: () => ({ data: [] }) }));
 
@@ -50,7 +52,9 @@ beforeEach(() => {
   mocks.rows = [row(1, "Product tour"), row(2, "Security webinar"), row(3, "Pricing deck", "slides")];
   mocks.loaded = true;
   mocks.failed = false;
+  mocks.hasNext = false;
   mocks.fetchNextPage.mockReset();
+  mocks.refetch.mockReset();
 });
 
 describe("choosing the contents of a contents-only section", () => {
@@ -284,8 +288,9 @@ describe("choosing the contents of a contents-only section", () => {
     expect(mocks.onClose).not.toHaveBeenCalled();
   });
 
-  it("keeps the contents that loaded, says so, and offers a retry, when more cannot be loaded", async () => {
+  it("keeps the contents that loaded, says so, and asks for the next page again, when more cannot be loaded", async () => {
     mocks.failed = true;
+    mocks.hasNext = true;
     show();
     expect(screen.getByRole("button", { name: "Add Product tour" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Pricing deck" })).toBeInTheDocument();
@@ -293,6 +298,18 @@ describe("choosing the contents of a contents-only section", () => {
     expect(within(alert).getByText("Couldn't load more.")).toBeInTheDocument();
     await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
     expect(mocks.fetchNextPage).toHaveBeenCalledTimes(1);
+    expect(mocks.refetch).not.toHaveBeenCalled();
+  });
+
+  it("reloads the loaded pages, not a next page, when their refresh failed and nothing more is left to load", async () => {
+    mocks.failed = true;
+    show();
+    expect(screen.getByRole("button", { name: "Add Product tour" })).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(within(alert).getByText("Couldn't refresh the contents.")).toBeInTheDocument();
+    await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchNextPage).not.toHaveBeenCalled();
   });
 
   it("waits while the Library loads, and says when nothing is found", () => {
