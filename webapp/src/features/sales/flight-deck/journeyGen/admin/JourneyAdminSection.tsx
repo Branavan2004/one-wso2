@@ -319,7 +319,7 @@ export default function JourneyAdminSection({ section, canMoveUp, canMoveDown, o
       {dialog === "settings" && <JourneySectionDialog heading="Section settings" submitLabel="Save" kindLocked initial={{ title: section.title, format: section.format, prompt: section.prompt, showSources: section.showSources }} onSubmit={saveSettings} onClose={() => setDialog(null)} />}
       {dialog === "contents" && <JourneyContentsDialog sectionTitle={section.title} current={section.contents} onSubmit={saveContents} onClose={() => setDialog(null)} />}
       {dialog === "change" && (
-        <JourneyPromptDialog title="Change the draft" text="Say what to change. The AI revises the current draft as you ask, using only the linked contents. If you don't like the result, Undo brings the earlier draft back." onSubmit={async (prompt) => { const failed = await start(prompt, true); if (!failed) setDialog(null); return failed; }} onClose={() => setDialog(null)} />
+        <JourneyPromptDialog title="Change the draft" text="Say what to change. The AI revises the current draft as you ask, using only the linked contents. If you don't like the result, Undo brings the earlier draft back." onSubmit={async (prompt) => { const failed = await start(prompt, true); if (!failed) setDialog((now) => (now === "change" ? null : now)); return failed; }} onClose={() => setDialog(null)} />
       )}
       {dialog === "edit" && draft && draft.blocks[0] && openedOn !== null && <JourneyBlockEditorDialog block={draft.blocks[0]} sources={draft.sources} onSubmit={saveEdit} onClose={() => setDialog(null)} />}
       {dialog === "size" && <JourneySizeDialog section={section} onWrite={() => void writeAgain()} onNotice={onNotice} onClose={() => setDialog(null)} />}

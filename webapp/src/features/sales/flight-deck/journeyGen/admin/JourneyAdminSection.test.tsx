@@ -185,6 +185,16 @@ describe("writing a section with the AI", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("shows the size dialog, and does not close it, when a change with an instruction finds the contents too long", async () => {
+    mocks.generate.mockRejectedValue(httpError(409, JSON.stringify({ code: "toolong", message: "Too long." })));
+    show(section({ status: "draft", draft: draftCopy() }));
+    await userEvent.click(screen.getByRole("button", { name: "Change with an instruction" }));
+    await userEvent.type(within(screen.getByRole("dialog")).getByRole("textbox", { name: "What should change?" }), "Make it shorter");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Change it" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("These contents are too long together")).toBeInTheDocument();
+  });
+
   it("stays open with the reason when the change can't be started", async () => {
     mocks.generate.mockRejectedValue(httpError(409));
     show(section({ status: "draft", draft: draftCopy() }));
