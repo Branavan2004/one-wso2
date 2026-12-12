@@ -122,13 +122,13 @@ afterEach(() => vi.restoreAllMocks());
 describe("the Sales journey switch of a product page", () => {
   it("opens that product's journey, on a page directly under Products", () => {
     renderPage("/products/api");
-    expect(screen.getByRole("link", { name: "Sales journey" })).toHaveAttribute("href", "/sales/flight-deck/journeys/31");
+    expect(screen.getByRole("link", { name: "Sales journey" })).toHaveAttribute("href", "/sales/flight-deck/journeys/api");
   });
 
   it("is on a product that is hidden too, which only an admin can open", () => {
     mocks.admin = true;
     renderPage("/products/old");
-    expect(screen.getByRole("link", { name: "Sales journey" })).toHaveAttribute("href", "/sales/flight-deck/journeys/32");
+    expect(screen.getByRole("link", { name: "Sales journey" })).toHaveAttribute("href", "/sales/flight-deck/journeys/old");
   });
 
   it("is not there while the AI Sales Journey is switched off, on a product page or any other", () => {

@@ -31,12 +31,20 @@ export const SALES_FLIGHT_DECK_MUST_READS_PATH = "/sales/flight-deck/must-reads"
 /** The products that have a Sales Journey. */
 export const SALES_FLIGHT_DECK_JOURNEYS_PATH = "/sales/flight-deck/journeys";
 
-/** One product's Sales Journey, by the id of its page. */
-export function journeyPath(routeId: number): string {
-  return `${SALES_FLIGHT_DECK_JOURNEYS_PATH}/${routeId}`;
+/** The last part of a product page's path ("/products/api-manager" gives "api-manager"), or null when the path has none. */
+export function productSlugOf(routePath: string | undefined): string | null {
+  const last = routePath?.trim().replace(/\/+$/, "").split("/").pop();
+  return last ? last : null;
 }
 
-/** The page id in a journey address, or null when it is not a plain whole number. */
+/** One product's Sales Journey, or one stage of it, named after its page: "/products/api-manager" gives ".../journeys/api-manager". */
+export function journeyPath(productPath: string, stage?: string): string {
+  const slug = productSlugOf(productPath);
+  if (!slug) return SALES_FLIGHT_DECK_JOURNEYS_PATH;
+  return `${SALES_FLIGHT_DECK_JOURNEYS_PATH}/${encodeURIComponent(slug)}${stage ? `/${encodeURIComponent(stage)}` : ""}`;
+}
+
+/** The page id in an older journey address (".../journeys/374"), or null when it is not a plain whole number. */
 export function routeIdFrom(raw: string | undefined): number | null {
   if (!raw || !/^[0-9]{1,9}$/.test(raw)) return null;
   const id = Number(raw);

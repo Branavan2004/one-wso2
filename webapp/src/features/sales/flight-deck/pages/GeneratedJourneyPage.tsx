@@ -15,7 +15,7 @@
 // under the License.
 
 import { Fragment, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { Alert, Box, Button, Divider, Skeleton, Snackbar, Typography } from "@wso2/oxygen-ui";
 import { ArrowLeftIcon, PlusIcon } from "@wso2/oxygen-ui-icons-react";
 import { serverReason } from "../admin/serverReason";
@@ -27,10 +27,10 @@ import BrandBar from "../components/BrandBar";
 import { PageHero } from "../components/WingmanHero";
 import ProductViewToggle from "../components/ProductViewToggle";
 import { useRoutes } from "../api/useFlightDeckPages";
-import { flattenRoutes } from "../util/routeTree";
+import { findProductBySlug, flattenRoutes } from "../util/routeTree";
 import { NIGHT_CANVAS_SX } from "../flight/bold";
 import { Eyebrow } from "../flight/kit";
-import { flightDeckPagePath, journeyPath, routeIdFrom, SALES_FLIGHT_DECK_JOURNEYS_PATH, SALES_FLIGHT_DECK_LIBRARY_PATH } from "../flightDeckPaths";
+import { flightDeckPagePath, journeyPath, routeIdFrom, SALES_FLIGHT_DECK_JOURNEYS_PATH } from "../flightDeckPaths";
 import JourneyBlocks from "../journeyGen/JourneyBlocks";
 import JourneyStageRail, { STAGE_PANEL_ID } from "../journeyGen/JourneyStageRail";
 import JourneyAdminSection from "../journeyGen/admin/JourneyAdminSection";
@@ -49,23 +49,33 @@ function Unavailable({ text }: { text: string }) {
   );
 }
 
-/** One address, one screen: the stage chosen and any open dialog are forgotten when the address changes. */
+/** One product, one screen: an open dialog is forgotten when the product changes, but not when the stage does. */
 function GeneratedJourneyPage() {
-  const { routeId } = useParams();
-  return <JourneyScreen key={routeId ?? ""} routeId={routeIdFrom(routeId)} />;
+  const { product, stage } = useParams();
+  return <JourneyScreen key={product ?? ""} product={product ?? ""} stageParam={stage} />;
 }
 
-function JourneyScreen({ routeId }: { routeId: number | null }) {
+function JourneyScreen({ product, stageParam }: { product: string; stageParam: string | undefined }) {
   const { configured, subState, retryIdentity } = useFlightDeckBasis();
   const gate = useFlightDeckAdminGate(true);
+  const routes = useRoutes();
+  const navigate = useNavigate();
+  // The address names the product after its page ("api-manager"). An older address has the page's number: it is sent on to the new one.
+  const bySlug = findProductBySlug(routes.data, product);
+  const olderId = bySlug ? null : routeIdFrom(product);
+  const olderRoute = olderId === null ? undefined : flattenRoutes(routes.data).find((r) => r.routeId === olderId);
+  const routeId = bySlug?.routeId ?? null;
+  const productPath = bySlug?.path;
   // Admins read the whole journey; everyone else reads only what is published. The other query stays off.
   const adminJourney = useAdminJourney(routeId, gate.isAdmin);
   const sellerJourney = useJourney(!gate.isAdmin && !gate.isResolving ? routeId : null);
   const add = useAddJourneySection();
   const reorder = useReorderJourneySections();
-  const routes = useRoutes();
-  const productPath = routeId === null ? undefined : flattenRoutes(routes.data).find((r) => r.routeId === routeId)?.path;
-  const [chosen, setChosen] = useState<StageKey | null>(null);
+  // The stage is in the address, so a refresh, a shared link and the back button all keep it.
+  const chosen: StageKey | null = STAGES.find((s) => s.key === stageParam)?.key ?? null;
+  const chooseStage = (key: StageKey) => {
+    if (productPath) void navigate(journeyPath(productPath, key));
+  };
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -113,6 +123,12 @@ function JourneyScreen({ routeId }: { routeId: number | null }) {
     body = <Alert severity="info">Flight Deck isn&apos;t connected yet. Set <code>ONE_WSO2_SMART_SEARCH_BACKEND_URL</code> in <code>public/config.js</code> and reload.</Alert>;
   } else if (subState.status === "error") {
     body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={retryIdentity}>Retry</Button>}>Couldn&apos;t confirm who you are, so the journey can&apos;t load yet.</Alert>;
+  } else if (routes.isPending && !routes.isError) {
+    body = <Box aria-busy="true" aria-label="Loading the journey"><Skeleton variant="rectangular" height={320} sx={{ borderRadius: "20px" }} /></Box>;
+  } else if (routes.isError) {
+    body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void routes.refetch()}>Retry</Button>}>Couldn&apos;t load this journey.</Alert>;
+  } else if (olderRoute) {
+    body = <Navigate to={journeyPath(olderRoute.path, stageParam)} replace />;
   } else if (routeId === null) {
     body = <Unavailable text="That address isn't a Sales Journey." />;
   } else if (gate.isResolving || (query.isPending && !query.isError)) {
@@ -128,7 +144,7 @@ function JourneyScreen({ routeId }: { routeId: number | null }) {
         {gate.isAdmin && <Alert severity="info" sx={{ mb: 3 }}>Add sections to a stage, choose the contents each one is written from, write it with AI, read the draft, then publish it. Sellers only see what is published.</Alert>}
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "320px minmax(0, 1fr)" }, gap: { xs: 2, md: 4 }, alignItems: "start" }}>
           <Box sx={{ position: { md: "sticky" }, top: { md: 16 } }}>
-            <JourneyStageRail counts={counts} active={active} onChange={setChosen} />
+            <JourneyStageRail counts={counts} active={active} onChange={chooseStage} />
           </Box>
           <Box role="tabpanel" id={STAGE_PANEL_ID} aria-labelledby={`journey-tab-${active}`} sx={{ minWidth: 0 }}>
             <Eyebrow>Stage {stage.number}</Eyebrow>
@@ -163,7 +179,7 @@ function JourneyScreen({ routeId }: { routeId: number | null }) {
     );
   }
 
-  usePageTimeTracker(reveal && routeId !== null ? journeyPath(routeId) : null);
+  usePageTimeTracker(reveal && productPath ? journeyPath(productPath) : null);
 
   return (
     <Box sx={{ position: "relative", flex: "1 0 auto", m: -3, p: 3, pb: 6, minWidth: 0, overflowX: "clip", ...NIGHT_CANVAS_SX }}>
@@ -173,7 +189,7 @@ function JourneyScreen({ routeId }: { routeId: number | null }) {
         <Button component={Link} to={SALES_FLIGHT_DECK_JOURNEYS_PATH} startIcon={<ArrowLeftIcon size={16} />} sx={{ mb: 2 }}>All journeys</Button>
         {reveal && (
           <PageHero eyebrow="Sales journey" title={name} scene="climb">
-            {routeId !== null && <ProductViewToggle active="journey" journeyTo={journeyPath(routeId)} contentTo={productPath ? flightDeckPagePath(productPath) : SALES_FLIGHT_DECK_LIBRARY_PATH} />}
+            {productPath && <ProductViewToggle active="journey" journeyTo={journeyPath(productPath)} contentTo={flightDeckPagePath(productPath)} />}
           </PageHero>
         )}
         {body}

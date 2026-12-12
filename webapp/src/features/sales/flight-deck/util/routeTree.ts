@@ -16,6 +16,7 @@
 
 
 import type { FlightDeckRoute } from "../api/flightDeckTypes";
+import { productSlugOf } from "../flightDeckPaths";
 
 export const PRODUCTS_PATH = "/products";
 
@@ -60,6 +61,14 @@ export function visibleChildren(route: FlightDeckRoute | undefined): FlightDeckR
 export function isProductPage(tree: readonly FlightDeckRoute[] | undefined, routeId: number): boolean {
   const products = findRouteOrNamed(tree, PRODUCTS_PATH, "Products");
   return Boolean(products && nodesOf(products.children).some((c) => c.routeId === routeId));
+}
+
+/** The product whose page is named `slug` ("api-manager" finds "/products/api-manager"): one directly under the Products page. */
+export function findProductBySlug(tree: readonly FlightDeckRoute[] | undefined, slug: string): FlightDeckRoute | undefined {
+  const products = findRouteOrNamed(tree, PRODUCTS_PATH, "Products");
+  const want = slug.trim().toLowerCase();
+  if (!want) return undefined;
+  return nodesOf(products?.children).find((c) => typeof c.path === "string" && productSlugOf(c.path)?.toLowerCase() === want);
 }
 
 /** The main parts of the navigation bar people may open, apart from Products. */

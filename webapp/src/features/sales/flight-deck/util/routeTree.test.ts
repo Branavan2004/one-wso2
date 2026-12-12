@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { FlightDeckRoute } from "../api/flightDeckTypes";
-import { findRoute, findRouteOrNamed, flattenRoutes, isProductPage, normalPath, salesAssetRoutes, visibleChildren } from "./routeTree";
+import { findProductBySlug, findRoute, findRouteOrNamed, flattenRoutes, isProductPage, normalPath, salesAssetRoutes, visibleChildren } from "./routeTree";
 
 const route = (routeId: number, path: string, over: Partial<FlightDeckRoute> = {}): FlightDeckRoute => ({ routeId, path, menuItem: `Page ${routeId}`, routeOrder: routeId, children: [], isRouteVisible: true, ...over });
 
@@ -177,5 +177,30 @@ describe("isProductPage", () => {
 
   it("finds Products by its name when its address is different", () => {
     expect(isProductPage([route(3, "/other", { menuItem: "Products", children: [route(31, "/other/a")] })], 31)).toBe(true);
+  });
+});
+
+describe("findProductBySlug", () => {
+  const products: FlightDeckRoute[] = [
+    route(3, "/products", { children: [route(31, "/products/api-manager", { children: [route(311, "/products/api-manager/deep")] }), route(32, "/products/Old-One", { isRouteVisible: false })] }),
+    route(4, "/essential", { children: [route(41, "/essential/api-manager")] }),
+  ];
+
+  it("finds a product by the last part of its page's path, whatever the case, hidden or not", () => {
+    expect(findProductBySlug(products, "api-manager")?.routeId).toBe(31);
+    expect(findProductBySlug(products, "API-Manager")?.routeId).toBe(31);
+    expect(findProductBySlug(products, "old-one")?.routeId).toBe(32);
+  });
+
+  it("finds only pages directly under Products, not a page under a product or under another page", () => {
+    expect(findProductBySlug(products, "deep")).toBeUndefined();
+    expect(findProductBySlug(products, "essential")).toBeUndefined();
+    expect(findProductBySlug(products, "products")).toBeUndefined();
+  });
+
+  it("finds nothing for an empty name, an unknown one, no tree or no Products page", () => {
+    for (const slug of ["", "  ", "nope"]) expect(findProductBySlug(products, slug)).toBeUndefined();
+    expect(findProductBySlug(undefined, "api-manager")).toBeUndefined();
+    expect(findProductBySlug([route(4, "/essential", { children: [route(41, "/essential/a")] })], "a")).toBeUndefined();
   });
 });

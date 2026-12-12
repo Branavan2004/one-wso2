@@ -1393,7 +1393,15 @@ export default function App() {
                 }
               />
               <Route
-                path="sales/flight-deck/journeys/:routeId"
+                path="sales/flight-deck/journeys/:product"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <GeneratedJourneyPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="sales/flight-deck/journeys/:product/:stage"
                 element={
                   <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
                     <GeneratedJourneyPage />

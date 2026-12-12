@@ -16,15 +16,29 @@
 
 
 import { describe, expect, it } from "vitest";
-import { pagePathFrom, flightDeckPagePath, flightDeckSoonPath, journeyPath, routeIdFrom, soonPageName, SALES_FLIGHT_DECK_JOURNEYS_PATH } from "./flightDeckPaths";
+import { pagePathFrom, flightDeckPagePath, flightDeckSoonPath, journeyPath, productSlugOf, routeIdFrom, soonPageName, SALES_FLIGHT_DECK_JOURNEYS_PATH } from "./flightDeckPaths";
 
 describe("the Sales Journey addresses", () => {
-  it("lists the products at one address and opens a product by its page id", () => {
+  it("lists the products at one address and opens a product, and a stage of it, by the name of its page", () => {
     expect(SALES_FLIGHT_DECK_JOURNEYS_PATH).toBe("/sales/flight-deck/journeys");
-    expect(journeyPath(42)).toBe("/sales/flight-deck/journeys/42");
+    expect(journeyPath("/products/api-manager")).toBe("/sales/flight-deck/journeys/api-manager");
+    expect(journeyPath("/products/api-manager", "pricing")).toBe("/sales/flight-deck/journeys/api-manager/pricing");
+    expect(journeyPath("/products/api-manager/")).toBe("/sales/flight-deck/journeys/api-manager");
   });
 
-  it("reads a page id back only when it is a plain positive whole number", () => {
+  it("falls back to the list when a page path has no name, and encodes what it puts in the address", () => {
+    for (const bad of ["", "   ", "/", "///"]) expect(journeyPath(bad)).toBe("/sales/flight-deck/journeys");
+    expect(journeyPath("/products/a b&c")).toBe("/sales/flight-deck/journeys/a%20b%26c");
+  });
+
+  it("takes the product name from the last part of the page path", () => {
+    expect(productSlugOf("/products/choreo")).toBe("choreo");
+    expect(productSlugOf("choreo")).toBe("choreo");
+    expect(productSlugOf(undefined)).toBeNull();
+    expect(productSlugOf("/")).toBeNull();
+  });
+
+  it("reads an older address's page id back only when it is a plain positive whole number", () => {
     expect(routeIdFrom("42")).toBe(42);
     for (const bad of [undefined, "", "0", "-1", "1.5", "abc", "12abc", " 7", "1e3", "9999999999", "00x"]) expect(routeIdFrom(bad)).toBeNull();
   });

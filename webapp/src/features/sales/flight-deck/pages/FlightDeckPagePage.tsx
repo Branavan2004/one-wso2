@@ -231,7 +231,7 @@ function PageScreen() {
             )
           }
         >
-          {isPreviewEnabled("aiSalesJourney") && route && isProductPage(routes.data, route.routeId) && <ProductViewToggle active="content" journeyTo={journeyPath(route.routeId)} contentTo={flightDeckPagePath(route.path)} />}
+          {isPreviewEnabled("aiSalesJourney") && route && isProductPage(routes.data, route.routeId) && <ProductViewToggle active="content" journeyTo={journeyPath(route.path)} contentTo={flightDeckPagePath(route.path)} />}
           {details.data?.description?.trim() && <Typography sx={{ maxWidth: 560, color: "rgba(226,232,240,.82)", overflowWrap: "anywhere" }} style={cssOf(details.data.customPageTheme?.description)}>{details.data.description.trim()}</Typography>}
         </HeroFrame>
       )}

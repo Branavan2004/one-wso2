@@ -35,7 +35,7 @@ vi.mock("../journeyGen/useJourney", () => ({ useJourneyProducts: () => mocks.pro
 
 import GeneratedJourneysPage from "./GeneratedJourneysPage";
 
-const product = (routeId: number, name: string, publishedSections: number) => ({ routeId, name, path: `/products/${routeId}`, publishedSections });
+const product = (routeId: number, name: string, publishedSections: number) => ({ routeId, name, path: `/products/${name.toLowerCase()}`, publishedSections });
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
 const open = () => render(<MemoryRouter><GeneratedJourneysPage /></MemoryRouter>);
 
@@ -52,7 +52,7 @@ describe("the list of products with a journey", () => {
     open();
     const items = within(screen.getByRole("list", { name: "Products" })).getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    expect(screen.getByRole("link", { name: "Choreo" })).toHaveAttribute("href", "/sales/flight-deck/journeys/1");
+    expect(screen.getByRole("link", { name: "Choreo" })).toHaveAttribute("href", "/sales/flight-deck/journeys/choreo");
     expect(screen.getByText("5 sections published")).toBeInTheDocument();
     expect(screen.getByText("1 section published")).toBeInTheDocument();
   });
@@ -65,7 +65,7 @@ describe("the list of products with a journey", () => {
   it("shows an admin every product, so a journey can be started", () => {
     mocks.gate = { isAdmin: true, isResolving: false };
     open();
-    expect(screen.getByRole("link", { name: "Ballerina" })).toHaveAttribute("href", "/sales/flight-deck/journeys/3");
+    expect(screen.getByRole("link", { name: "Ballerina" })).toHaveAttribute("href", "/sales/flight-deck/journeys/ballerina");
     expect(screen.getByText("Nothing published yet")).toBeInTheDocument();
   });
 

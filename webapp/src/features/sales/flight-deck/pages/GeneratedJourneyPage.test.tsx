@@ -17,7 +17,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => {
     reorder: vi.fn(),
     reorderPending: false,
     tracked: [] as unknown[],
+    routes: {} as Record<string, unknown>,
     noop,
   };
   return state;
@@ -57,7 +58,7 @@ vi.mock("../journeyGen/useJourney", () => ({
   useUnpublishJourneySection: mocks.noop,
   useDeleteJourneySection: mocks.noop,
 }));
-vi.mock("../api/useFlightDeckPages", () => ({ useRoutes: () => ({ data: [{ routeId: 31, path: "/sales/products/api-platform", menuItem: "API Platform", routeOrder: 1, children: [] }] }) }));
+vi.mock("../api/useFlightDeckPages", () => ({ useRoutes: () => mocks.routes }));
 vi.mock("../admin/useAdminContent", () => ({ useAdminContentPicker: () => ({ data: { pages: [{ items: [], total: 0 }] }, isError: false, hasNextPage: false }) }));
 
 import { HttpError } from "@api/http";
@@ -72,8 +73,26 @@ const adminSection = (sectionId: number, stage: string, title: string, sortOrder
 const adminData = (sections: unknown[]) => readAdminJourney({ routeId: 3, productName: "Choreo", sections });
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
 
-const open = (address = "/journeys/3") =>
-  render(<MemoryRouter initialEntries={[address]}><Routes><Route path="/journeys/:routeId" element={<GeneratedJourneyPage />} /></Routes></MemoryRouter>);
+// The Products page, with the product the journey is of (page 3, "/products/choreo") and another one.
+const PRODUCTS_TREE = [{ routeId: 1, path: "/products", menuItem: "Products", routeOrder: 1, children: [
+  { routeId: 3, path: "/products/choreo", menuItem: "Choreo", routeOrder: 1, children: [] },
+  { routeId: 4, path: "/products/api-platform", menuItem: "API Platform", routeOrder: 2, children: [] },
+] }];
+
+const WHERE = "/sales/flight-deck/journeys";
+function Where() {
+  return <output data-testid="where">{useLocation().pathname}</output>;
+}
+const open = (address = `${WHERE}/choreo`) =>
+  render(
+    <MemoryRouter initialEntries={[address]}>
+      <Routes>
+        <Route path={`${WHERE}/:product`} element={<GeneratedJourneyPage />} />
+        <Route path={`${WHERE}/:product/:stage`} element={<GeneratedJourneyPage />} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  );
 
 beforeEach(() => {
   mocks.gate = { isAdmin: false, isResolving: false };
@@ -81,6 +100,7 @@ beforeEach(() => {
   mocks.sellerIds = [];
   mocks.adminCalls = [];
   mocks.tracked = [];
+  mocks.routes = ok(PRODUCTS_TREE);
   mocks.reorderPending = false;
   mocks.retryIdentity.mockReset();
   mocks.add.mockReset();
@@ -129,9 +149,50 @@ describe("the journey as a seller reads it", () => {
     expect(mocks.adminCalls.at(-1)).toEqual([3, false]);
   });
 
-  it("counts time on the journey, by its address", () => {
+  it("counts time on the journey, by its address, whatever the stage", async () => {
     open();
-    expect(mocks.tracked.at(-1)).toBe("/sales/flight-deck/journeys/3");
+    expect(mocks.tracked.at(-1)).toBe("/sales/flight-deck/journeys/choreo");
+    await userEvent.click(screen.getByRole("tab", { name: /Pricing/ }));
+    expect(mocks.tracked.at(-1)).toBe("/sales/flight-deck/journeys/choreo");
+  });
+
+  it("opens the stage named in the address", () => {
+    open(`${WHERE}/choreo/pricing`);
+    expect(screen.getByRole("tab", { name: /Pricing/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("heading", { name: "How pricing works", level: 3 })).toBeInTheDocument();
+  });
+
+  it("starts at the first stage with sections when the stage in the address is not one", () => {
+    open(`${WHERE}/choreo/nonsense`);
+    expect(screen.getByRole("tab", { name: /Product and platform/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("where")).toHaveTextContent(`${WHERE}/choreo/nonsense`);
+  });
+
+  it("puts the stage chosen in the address, so a refresh or a shared link keeps it", async () => {
+    open();
+    expect(screen.getByTestId("where")).toHaveTextContent(`${WHERE}/choreo`);
+    await userEvent.click(screen.getByRole("tab", { name: /Pricing/ }));
+    expect(screen.getByTestId("where")).toHaveTextContent(`${WHERE}/choreo/pricing`);
+    await userEvent.click(screen.getByRole("tab", { name: /Battlecards/ }));
+    expect(screen.getByTestId("where")).toHaveTextContent(`${WHERE}/choreo/battlecards`);
+  });
+
+  it("finds the product by the name of its page, without caring about case", () => {
+    open(`${WHERE}/Choreo`);
+    expect(screen.getByRole("heading", { name: "Choreo", level: 1 })).toBeInTheDocument();
+    expect(mocks.sellerIds.at(-1)).toBe(3);
+  });
+
+  it("sends an older address with the page's number on to the new one, keeping the stage", async () => {
+    open(`${WHERE}/3/pricing`);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(`${WHERE}/choreo/pricing`));
+    expect(screen.getByRole("tab", { name: /Pricing/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("sends the older address of a journey with no stage to the product's address", async () => {
+    open(`${WHERE}/3`);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(`${WHERE}/choreo`));
+    expect(screen.getByTestId("where")).not.toHaveTextContent("/3");
   });
 
   it("has a way back to the list", () => {
@@ -171,11 +232,27 @@ describe("a journey that can't be shown", () => {
     expect(screen.getByText("This product has no journey, or it isn't open to you.")).toBeInTheDocument();
   });
 
-  it.each(["abc", "0", "1.5", "-2"])("says an address like %s is not a journey, and asks for nothing", (id) => {
-    open(`/journeys/${id}`);
+  it.each(["abc", "0", "1.5", "-2", "99", "products"])("says an address like %s is not a journey, and asks for nothing", (name) => {
+    open(`${WHERE}/${name}`);
     expect(screen.getByText("That address isn't a Sales Journey.")).toBeInTheDocument();
     expect(mocks.sellerIds.at(-1)).toBeNull();
     expect(mocks.adminCalls.at(-1)?.[0]).toBeNull();
+  });
+
+  it("waits for the list of pages before saying anything about the address", () => {
+    mocks.routes = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    open();
+    expect(screen.getByLabelText("Loading the journey")).toBeInTheDocument();
+    expect(screen.queryByText("That address isn't a Sales Journey.")).not.toBeInTheDocument();
+    expect(mocks.sellerIds.at(-1)).toBeNull();
+  });
+
+  it("offers a retry when the list of pages can't load", async () => {
+    const refetch = vi.fn();
+    mocks.routes = { data: undefined, isPending: false, isError: true, refetch };
+    open();
+    await userEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalled();
   });
 
   it("says Flight Deck is not connected", () => {
@@ -290,6 +367,6 @@ describe("the journey as an admin edits it", () => {
 
   it("counts time on the journey once it is shown", () => {
     open();
-    expect(mocks.tracked.at(-1)).toBe("/sales/flight-deck/journeys/3");
+    expect(mocks.tracked.at(-1)).toBe("/sales/flight-deck/journeys/choreo");
   });
 });

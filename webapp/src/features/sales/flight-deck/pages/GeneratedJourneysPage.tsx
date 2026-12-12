@@ -76,7 +76,7 @@ function GeneratedJourneysPage() {
           return (
             <Box key={p.routeId} role="listitem">
               <Card variant="outlined" sx={{ height: "100%", overflow: "hidden", transition: "transform .22s cubic-bezier(.4,0,.2,1)", "&:hover": { transform: "translateY(-3px)" } }}>
-                <CardActionArea component={Link} to={journeyPath(p.routeId)} aria-label={p.name} sx={{ height: "100%", display: "block", textAlign: "left" }}>
+                <CardActionArea component={Link} to={journeyPath(p.path)} aria-label={p.name} sx={{ height: "100%", display: "block", textAlign: "left" }}>
                   <Box sx={{ position: "relative", height: 180, overflow: "hidden" }}>
                     <FlightScene scene={look.scene} accent={look.accent} pick={String(p.routeId)} />
                   </Box>
