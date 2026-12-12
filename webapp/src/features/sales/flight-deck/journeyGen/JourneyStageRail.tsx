@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { Box, ButtonBase, Typography } from "@wso2/oxygen-ui";
+import { Box, ButtonBase, Typography, useMediaQuery, useTheme } from "@wso2/oxygen-ui";
 import { WARM_INK } from "../flight/bold";
 import { STAGES, type StageKey } from "./journeyTypes";
 
@@ -22,8 +22,11 @@ export const STAGE_PANEL_ID = "journey-stage-panel";
 
 /** The ten stages, one under the other on a wide screen and in a row to scroll on a narrow one. A filled ring says the stage has sections. */
 export default function JourneyStageRail({ counts, active, onChange }: { counts: Readonly<Record<StageKey, number>>; active: StageKey; onChange: (stage: StageKey) => void }) {
+  // The same breakpoint as the layout below: a column from "md" up, a row under it.
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up("md"), { noSsr: true });
   return (
-    <Box role="tablist" aria-label="Journey stages" aria-orientation="vertical" sx={{ display: "flex", flexDirection: { xs: "row", md: "column" }, gap: { xs: 1, md: 0.5 }, overflowX: { xs: "auto", md: "visible" }, pb: { xs: 1, md: 0 } }}>
+    <Box role="tablist" aria-label="Journey stages" aria-orientation={wide ? "vertical" : "horizontal"} sx={{ display: "flex", flexDirection: { xs: "row", md: "column" }, gap: { xs: 1, md: 0.5 }, overflowX: { xs: "auto", md: "visible" }, pb: { xs: 1, md: 0 } }}>
       {STAGES.map((stage) => {
         const selected = stage.key === active;
         const count = counts[stage.key] ?? 0;
