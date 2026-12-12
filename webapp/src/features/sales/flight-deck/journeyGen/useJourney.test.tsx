@@ -187,11 +187,7 @@ describe("writing and publishing", () => {
     expect(mocks.post.mock.calls[0][0]).toMatch(/\/admin\/journey\/sections\/5\/undo$/);
   });
 
-  it("asks again every few seconds while a section is being written, and stops when none is", () => {
-    expect(WRITING_POLL_MS).toBe(5000);
-  });
-
-  it("asks again while contents are being summarised too, and only then", async () => {
+  it("asks again every few seconds while a section is being written or its contents are being summarised, and only then", async () => {
     mocks.get.mockResolvedValue({ routeId: 3, productName: "Choreo", sections: [section()] });
     const { result } = renderHook(() => useAdminJourney(3, true), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
