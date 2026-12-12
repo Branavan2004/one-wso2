@@ -41,7 +41,7 @@ function BlockView({ block, id }: { block: JourneyBlock; id: string }) {
     case "text": return <TextBlockView heading={block.heading} paragraphs={block.paragraphs} bullets={block.bullets} />;
     case "cards": return <CardsBlockView mode={block.mode} items={block.items} />;
     case "tabs": return <TabsBlockView tabs={block.tabs} id={id} />;
-    case "steps": return <StepsBlockView mode={block.mode} items={block.items} />;
+    case "steps": return <StepsBlockView mode={block.mode} items={block.items} id={id} />;
     case "accordion": return <AccordionBlockView items={block.items} />;
     case "table": return <TableBlockView columns={block.columns} rows={block.rows} />;
     case "callout": return <CalloutBlockView kind={block.kind} text={block.text} sources={block.sources} />;

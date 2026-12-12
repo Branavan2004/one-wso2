@@ -22,7 +22,7 @@ import type { StepItem } from "../blockShapes";
 import { PartSources } from "../SourceLinks";
 
 /** An ordered sequence: a deck shows one big slide at a time, a stepper shows the numbered steps with the chosen one open. */
-export default function StepsBlockView({ mode, items }: { mode: "deck" | "stepper"; items: StepItem[] }) {
+export default function StepsBlockView({ mode, items, id }: { mode: "deck" | "stepper"; items: StepItem[]; id: string }) {
   const [active, setActive] = useState(0);
   const current = Math.min(active, items.length - 1);
   const item = items[current];
@@ -32,11 +32,11 @@ export default function StepsBlockView({ mode, items }: { mode: "deck" | "steppe
       {mode === "stepper" && (
         <Stack direction="row" role="tablist" aria-label="Steps" useFlexGap spacing={1} sx={{ mb: 2, flexWrap: "wrap" }}>
           {items.map((s, i) => (
-            <Button key={i} role="tab" aria-selected={i === current} size="small" variant={i === current ? "contained" : "outlined"} onClick={() => setActive(i)} aria-label={`Step ${i + 1}: ${s.title}`}>{i + 1}</Button>
+            <Button key={i} role="tab" id={`${id}-tab-${i}`} aria-controls={`${id}-panel-${i}`} aria-selected={i === current} size="small" variant={i === current ? "contained" : "outlined"} onClick={() => setActive(i)} aria-label={`Step ${i + 1}: ${s.title}`}>{i + 1}</Button>
           ))}
         </Stack>
       )}
-      <Box sx={{ p: { xs: 2, md: mode === "deck" ? 4 : 2.5 }, minHeight: mode === "deck" ? 220 : undefined, border: 1, borderColor: "divider", borderRadius: "10px", bgcolor: "action.hover" }}>
+      <Box {...(mode === "stepper" ? { role: "tabpanel", id: `${id}-panel-${current}`, "aria-labelledby": `${id}-tab-${current}` } : {})} sx={{ p: { xs: 2, md: mode === "deck" ? 4 : 2.5 }, minHeight: mode === "deck" ? 220 : undefined, border: 1, borderColor: "divider", borderRadius: "10px", bgcolor: "action.hover" }}>
         <Typography className="hud-eyebrow" variant="caption" sx={{ display: "block", mb: 1, fontWeight: 700 }}>{mode === "deck" ? "Slide" : "Step"} {current + 1} of {items.length}</Typography>
         <Typography component="h4" sx={{ fontWeight: 700, fontSize: mode === "deck" ? "1.5rem" : "1.1rem", mb: 1, overflowWrap: "anywhere" }}>{item.title}</Typography>
         {item.body && <Typography sx={{ lineHeight: 1.65, overflowWrap: "anywhere" }}>{item.body}</Typography>}
