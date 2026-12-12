@@ -19,8 +19,8 @@ import { viewerPlanOf, type ViewerPlan } from "../util/viewerPlan";
 import type { MediaItem } from "./blockShapes";
 import { MEDIA_LINK_MAX } from "./journeyTypes";
 
-/** The same rule the server applies: https, a plain host (no user name or password), an optional port and path, no spaces or markup. */
-const MEDIA_LINK = /^https:\/\/[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?(\/[^\s<>"'\\]*)?$/;
+/** The same rule the server applies: https, a plain host (no user name or password), an optional port, then an optional path, query or fragment (which may follow the host at once), no spaces or markup. */
+const MEDIA_LINK = /^https:\/\/[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][^\s<>"'\\]*)?$/;
 
 /** Whether a text holds a control character, or one that changes the order text is read in (embedding, override and isolate controls). The server refuses the same ones. */
 const hasHiddenCharacter = (text: string): boolean =>

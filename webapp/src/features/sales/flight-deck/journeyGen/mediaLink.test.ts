@@ -26,6 +26,11 @@ describe("isValidMediaLink", () => {
     "https://example.com",
     "https://example.com:8443/a/b?c=d#e",
     "https://docs.google.com/presentation/d/abc123/edit",
+    // A query or a fragment may follow the host at once, as in the server's rule.
+    "https://example.com?q=1",
+    "https://example.com/?q=1",
+    "https://example.com#top",
+    "https://example.com:8443?x=1",
   ])("accepts %s", (link) => expect(isValidMediaLink(link)).toBe(true));
 
   it.each([
@@ -45,6 +50,11 @@ describe("isValidMediaLink", () => {
     "https://example.com/\"quoted\"",
     "https://-example.com",
     "https://example.com:99999999",
+    "https://example.com?q=a b",
+    "https://example.com?q=<b>",
+    "https://example.com ?q=1",
+    "https://user:pass@example.com?q=1",
+    "http://example.com?q=1",
   ])("refuses %s", (link) => expect(isValidMediaLink(link)).toBe(false));
 
   it("refuses an address that is too long, and trims the one it is given", () => {
