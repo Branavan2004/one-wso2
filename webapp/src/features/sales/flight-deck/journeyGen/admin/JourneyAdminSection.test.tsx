@@ -195,6 +195,23 @@ describe("writing a section with the AI", () => {
     expect(within(dialog).getByText("These contents are too long together")).toBeInTheDocument();
   });
 
+  it("goes on with the change that was asked for, not a fresh writing, once the contents fit", async () => {
+    const before = mocks.sizePlan;
+    mocks.sizePlan = { ...(before as object), fits: true, usesSummaries: false, effectiveTotal: 300000 };
+    try {
+      mocks.generate.mockRejectedValueOnce(httpError(409, JSON.stringify({ code: "toolong", message: "Too long." })));
+      show(section({ status: "draft", draft: draftCopy() }));
+      await userEvent.click(screen.getByRole("button", { name: "Change with an instruction" }));
+      await userEvent.type(within(screen.getByRole("dialog")).getByRole("textbox", { name: "What should change?" }), "Remove prices");
+      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Change it" }));
+      await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Write it with AI" }));
+      await waitFor(() => expect(mocks.generate).toHaveBeenCalledTimes(2));
+      expect(mocks.generate).toHaveBeenLastCalledWith({ sectionId: 5, prompt: "Remove prices", edit: true, confirm: false });
+    } finally {
+      mocks.sizePlan = before;
+    }
+  });
+
   it("stays open with the reason when the change can't be started", async () => {
     mocks.generate.mockRejectedValue(httpError(409));
     show(section({ status: "draft", draft: draftCopy() }));

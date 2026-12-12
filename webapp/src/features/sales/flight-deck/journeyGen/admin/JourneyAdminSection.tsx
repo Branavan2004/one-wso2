@@ -13,7 +13,7 @@
 // KIND, either express or implied.  See the License for the
 // specific language governing permissions and limitations
 // under the License.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Box, Button, Chip, CircularProgress, Dialog as ConfirmDialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@wso2/oxygen-ui";
 import { ArrowDownIcon, ArrowUpIcon, FileTextIcon, PencilIcon, SettingsIcon, SparklesIcon, Trash2Icon, UploadIcon, Undo2Icon } from "@wso2/oxygen-ui-icons-react";
 import ConfirmDelete from "../../admin/ConfirmDelete";
@@ -96,10 +96,15 @@ export default function JourneyAdminSection({ section, canMoveUp, canMoveDown, o
   const mediaBlock = (draft ?? published)?.blocks.find((b) => b.type === "media");
   const mediaItems = mediaBlock?.type === "media" ? mediaBlock.items : [];
 
+  // The instruction of a change that was held back because the contents are too long: when the admin goes on from the size dialog, that change is
+  // made, not a fresh writing.
+  const heldChange = useRef<string | null>(null);
+
   const start = async (prompt: string | undefined, edit: boolean, confirm = false): Promise<string | null> => {
     setFailure(null);
     try {
       await generate.mutateAsync({ sectionId: section.sectionId, prompt, edit, confirm });
+      heldChange.current = null;
       setView("draft");
       onNotice("The AI is writing it. You can leave this page: the draft will be here when you come back.", "success");
       return null;
@@ -111,6 +116,7 @@ export default function JourneyAdminSection({ section, canMoveUp, canMoveDown, o
       }
       // Too long to be read together, or being summarised: the size dialog says which contents to summarise, or how far along it is.
       if (code === "toolong" || code === "summarizing") {
+        heldChange.current = edit && prompt ? prompt : null;
         setDialog("size");
         return null;
       }
@@ -121,6 +127,16 @@ export default function JourneyAdminSection({ section, canMoveUp, canMoveDown, o
   const writeAgain = async () => {
     if (busy || !hasContents) return;
     const failed = await start(section.prompt || undefined, false);
+    if (failed) setFailure(failed);
+  };
+
+  // Going on from the size dialog: the change that was asked for if one was held back, else a fresh writing.
+  const goOnFromSize = async () => {
+    const held = heldChange.current;
+    heldChange.current = null;
+    if (held === null) return writeAgain();
+    if (busy || !hasContents) return;
+    const failed = await start(held, true);
     if (failed) setFailure(failed);
   };
 
@@ -259,7 +275,7 @@ export default function JourneyAdminSection({ section, canMoveUp, canMoveDown, o
             <Typography variant="caption" color="text.secondary">
               {summarizing ? "Summarising long contents…" : `Summaries of long contents: ${section.summaries.filter((s) => s.status === "ready").length} ready${section.summaries.some((s) => s.status === "failed") ? ", some failed" : ""}.`}
             </Typography>
-            <Button size="small" onClick={() => setDialog("size")}>See the contents</Button>
+            <Button size="small" onClick={() => { heldChange.current = null; setDialog("size"); }}>See the contents</Button>
           </Box>
         )}
       </Box>}
@@ -322,7 +338,7 @@ export default function JourneyAdminSection({ section, canMoveUp, canMoveDown, o
         <JourneyPromptDialog title="Change the draft" text="Say what to change. The AI revises the current draft as you ask, using only the linked contents. If you don't like the result, Undo brings the earlier draft back." onSubmit={async (prompt) => { const failed = await start(prompt, true); if (!failed) setDialog((now) => (now === "change" ? null : now)); return failed; }} onClose={() => setDialog(null)} />
       )}
       {dialog === "edit" && draft && draft.blocks[0] && openedOn !== null && <JourneyBlockEditorDialog block={draft.blocks[0]} sources={draft.sources} onSubmit={saveEdit} onClose={() => setDialog(null)} />}
-      {dialog === "size" && <JourneySizeDialog section={section} onWrite={() => void writeAgain()} onNotice={onNotice} onClose={() => setDialog(null)} />}
+      {dialog === "size" && <JourneySizeDialog section={section} onWrite={() => void goOnFromSize()} onNotice={onNotice} onClose={() => setDialog(null)} />}
       {dialog === "media" && <JourneyMediaDialog sectionTitle={section.title} initial={mediaItems} onSubmit={saveMediaContents} onClose={() => setDialog(null)} />}
       {dialog === "same" && (
         <ConfirmDialog open onClose={() => setDialog(null)}>
