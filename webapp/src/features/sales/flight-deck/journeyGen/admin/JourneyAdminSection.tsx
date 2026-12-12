@@ -89,7 +89,8 @@ export default function JourneyAdminSection({ section, canMoveUp, canMoveDown, o
   const preview = shown === "draft" ? draft : shown === "published" ? published : null;
   const status = STATUS[section.status];
   const hasContents = section.contents.length > 0;
-  const canPublish = Boolean(draft) && section.status === "draft";
+  // Publishing sends the draft, so it is only offered while the draft is the copy on screen: the admin publishes what they are looking at.
+  const canPublish = Boolean(draft) && section.status === "draft" && shown === "draft";
   const formatLabel = isMedia ? MEDIA_FORMAT.label : FORMATS.find((f) => f.value === section.format)?.label ?? section.format;
   // The draft's contents; with no readable draft, the published ones, so that saving never starts from an empty list by surprise.
   const mediaBlock = (draft ?? published)?.blocks.find((b) => b.type === "media");
@@ -305,7 +306,7 @@ export default function JourneyAdminSection({ section, canMoveUp, canMoveDown, o
               {section.status === "published" ? "This draft is what sellers see." : published ? "Draft, not published yet. Sellers still see the earlier published version." : "Draft, not published yet. Sellers can't see it."} {isMedia ? "Saved" : "Written"} by {draft.generatedBy || "an admin"} on {when(draft.generatedAt)}.
             </Alert>
           ) : (
-            published && <Alert severity="success" sx={{ mb: 2 }}>This is what sellers see. Published{published.publishedBy ? ` by ${published.publishedBy}` : ""} on {when(published.publishedAt)}.</Alert>
+            published && <Alert severity="success" sx={{ mb: 2 }}>This is what sellers see. Published{published.publishedBy ? ` by ${published.publishedBy}` : ""} on {when(published.publishedAt)}.{draft && section.status === "draft" ? " A newer draft is waiting: switch to Draft to read it and publish it." : ""}</Alert>
           )}
           {/* An admin always sees the sources of a draft, to check it against them; sellers see them only when the section says so. */}
           <JourneyBlocks blocks={preview.blocks} sources={preview.sources} showSources={shown === "draft" ? true : (published?.showSources ?? true)} idPrefix={`admin-${section.sectionId}-${shown}`} />

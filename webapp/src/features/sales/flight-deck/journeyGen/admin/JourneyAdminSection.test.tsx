@@ -528,6 +528,25 @@ describe("publishing", () => {
     expect(await screen.findByText("Couldn't publish it. Try again.")).toBeInTheDocument();
   });
 
+  it("offers to publish only while the draft is the copy on screen, so the admin publishes what they are looking at", async () => {
+    show(section({ status: "draft", draft: draftCopy(), published: publishedCopy() }));
+    expect(screen.getByRole("button", { name: "Publish for sellers" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Published" }));
+    expect(screen.queryByRole("button", { name: /Publish for sellers/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/A newer draft is waiting: switch to Draft to read it and publish it\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Draft" }));
+    await userEvent.click(screen.getByRole("button", { name: "Publish for sellers" }));
+    expect(mocks.publish).toHaveBeenCalledWith({ sectionId: 5, generatedAt: DRAFT_AT });
+  });
+
+  it("says nothing about a newer draft when the published copy is the draft, or there is no draft", () => {
+    const { unmount } = show(section({ status: "published", published: publishedCopy() }));
+    expect(screen.queryByText(/A newer draft is waiting/)).not.toBeInTheDocument();
+    unmount();
+    show(section({ status: "published", draft: draftCopy(), published: publishedCopy() }));
+    expect(screen.queryByText(/A newer draft is waiting/)).not.toBeInTheDocument();
+  });
+
   it("doesn't offer to publish when there is no draft, or the draft is what is published already", () => {
     const { unmount } = show(section());
     expect(screen.queryByRole("button", { name: /Publish for sellers/ })).not.toBeInTheDocument();
