@@ -29,7 +29,7 @@ vi.mock("@api/http", async (orig) => ({ ...(await orig<typeof import("@api/http"
 vi.mock("@config/apiConfig", async (orig) => ({ ...(await orig<typeof import("@config/apiConfig")>()), isSmartSearchBackendConfigured: () => true }));
 
 import { HttpError } from "@api/http";
-import { useAddJourneySection, useAdminJourney, useDeleteJourneySection, useGenerateJourneySection, useJourney, useJourneyProducts, usePublishJourneySection, useUpdateJourneySection, useUndoJourneySection, WRITING_POLL_MS, useReorderJourneySections, useSetJourneyContents, useUnpublishJourneySection, useJourneySizePlan, useSummarizeJourneyContents, useSaveJourneyMedia } from "./useJourney";
+import { useAddJourneySection, useAdminJourney, useDeleteJourneySection, useGenerateJourneySection, useJourney, useJourneyProducts, usePublishJourneySection, useUpdateJourneySection, useUndoJourneySection, WRITING_POLL_MS, useReorderJourneySections, useSetJourneyContents, useUnpublishJourneySection, useJourneySizePlan, useSummarizeJourneyContents, useSaveJourneyMedia, useEditJourneyDraft } from "./useJourney";
 
 let client = new QueryClient();
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -285,6 +285,21 @@ describe("summarising long contents", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     rerender({ sig: "b" });
     await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("editing a draft by hand", () => {
+  it("puts the block with the time of the draft that was edited, which is what the server's stale-draft check uses, and passes a 409 on as it is", async () => {
+    mocks.put.mockResolvedValue(section());
+    const { result } = renderHook(() => useEditJourneyDraft(), { wrapper });
+    const block = { type: "text", paragraphs: ["Edited"], paragraphSources: [[1]] };
+    let answer: unknown;
+    await act(async () => { answer = await result.current.mutateAsync({ sectionId: 5, block, generatedAt: "2026-12-08 10:00:00" }); });
+    expect(mocks.put.mock.calls[0][0]).toMatch(/\/admin\/journey\/sections\/5\/draft$/);
+    expect(mocks.put.mock.calls[0][2]).toEqual({ block, generatedAt: "2026-12-08 10:00:00" });
+    expect((answer as { sectionId: number }).sectionId).toBe(5);
+    mocks.put.mockRejectedValue(httpError(409));
+    await act(async () => { await expect(result.current.mutateAsync({ sectionId: 5, block, generatedAt: "2026-12-08 10:00:00" })).rejects.toBeInstanceOf(HttpError); });
   });
 });
 
