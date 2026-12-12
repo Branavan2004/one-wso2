@@ -70,14 +70,6 @@ export type PreviewFeature =
    */
   | "nda"
   /**
-   * Novera, WSO2's assistant: the `/novera` chat, the Novera button in the
-   * top-bar search and the Ask Novera panel that ends every search. Held back
-   * until the agent orchestrator is deployed for One WSO2: its address in
-   * ONE_WSO2_NOVERA_URL, the One WSO2 origin allowed by its CORS, and the One
-   * WSO2 access token accepted by it. The app search itself is unaffected.
-   */
-  | "novera"
-  /**
    * Marketing Ops → Marketing Calendar, the month view of events, content, social
    * posts and emails planned in GitHub: its rail group, the
    * `/marketing-ops/marketing-calendar` route, and its backend calls. Held back

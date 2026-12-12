@@ -46,7 +46,12 @@ export function pointsText(points: number): string {
 
 /** "1 Coin" or "120 Coins". */
 export function coinsText(coins: number): string {
-  return `${num(coins)} ${coins === 1 ? "Coin" : "Coins"}`;
+  return `${coinNum(coins)} ${coins === 1 ? "Coin" : "Coins"}`;
+}
+
+/** A Coin amount with up to 2 decimal places: 10, 0.37, 2.5, 1,250.75. */
+export function coinNum(coins: number | null | undefined): string {
+  return (coins ?? 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
 /** What `points` become at the rate: Coins for every whole block, and the points carried over to the next one. */
@@ -63,7 +68,8 @@ export function convertPoints(points: number, blockPoints: number, blockCoins: n
   const held = Math.max(0, Math.floor(points));
   if (!(blockPoints > 0)) return { coins: 0, carried: held };
   const blocks = Math.floor(held / blockPoints);
-  return { coins: blocks * blockCoins, carried: held - blocks * blockPoints };
+  // In cents, so 37 x 0.01 is 0.37 and not 0.37000000000000005.
+  return { coins: Math.round(blocks * blockCoins * 100) / 100, carried: held - blocks * blockPoints };
 }
 
 /** Progress to the next Coins, 0 to 1. Zero for a rate without a positive block. */
@@ -102,7 +108,7 @@ export interface RateExample {
  * that can't be used (a block below one).
  */
 export function rateExample(blockPoints: number, blockCoins: number): RateExample | null {
-  if (!(blockPoints >= 1) || !(blockCoins >= 1)) return null;
+  if (!(blockPoints >= 1) || !(blockCoins >= 0.01)) return null;
   const points = examplePoints(blockPoints);
   return { points, ...convertPoints(points, blockPoints, blockCoins) };
 }

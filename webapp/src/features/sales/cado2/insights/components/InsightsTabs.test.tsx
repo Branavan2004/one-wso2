@@ -83,7 +83,7 @@ const reportData: QuoteReport = {
   ...meta, total: 120, page: 1, pageSize: 50, truncated: false,
   rows: [{
     quoteId: 31, quoteNumber: "Q-26-00031", versionNumber: 2, status: "SUBMITTED", accountName: "Northwind", opportunityName: "Renewal",
-    region: "NA", partnerName: null, channel: "DIRECT", dealKind: "RENEWAL", recordTypeName: "Renewal", currency: "EUR", years: 3, isPrimary: true, tcv: "738000.00", tcvConverted: "820000.00",
+    region: "NA", partnerName: null, channel: "DIRECT", dealKind: "RENEWAL", recordTypeName: "Renewal", currency: "EUR", years: 3, startDate: "2027-01-01", endDate: "2029-12-31", isPrimary: true, tcv: "738000.00", tcvConverted: "820000.00",
     arrConverted: "273333.33", maxDiscretionaryPercent: "12.50", ownerEmail: "rep@example.com", createdAt: "2026-10-01T09:00:00Z",
     submittedAt: "2026-10-18T09:00:00Z", approvedAt: null, daysInApproval: 4, waitingOn: ["CFO"],
   }],
@@ -207,6 +207,11 @@ describe("Quote Report (D106)", () => {
     expect(within(table).getByText("In approval")).toBeInTheDocument();
     await userEvent.setup().click(within(table).getByRole("button", { name: "TCV (USD)" }));
     expect(onChange).toHaveBeenCalledWith({ sort: "VALUE", order: "desc", page: 1 });
+    // D200: by the subscription dates too.
+    await userEvent.setup().click(within(table).getByRole("button", { name: "Start" }));
+    expect(onChange).toHaveBeenCalledWith({ sort: "START_DATE", order: "desc", page: 1 });
+    await userEvent.setup().click(within(table).getByRole("button", { name: "End" }));
+    expect(onChange).toHaveBeenCalledWith({ sort: "END_DATE", order: "desc", page: 1 });
   });
 
   it("exports every matching row, and says when the cap cut it short", async () => {
@@ -262,12 +267,15 @@ describe("Quote Report (D106)", () => {
     expect(screen.getByText("Submitted 1 Aug 2026 – today")).toBeInTheDocument();
   });
 
-  it("keeps the grid to 8 columns, combining related facts", () => {
+  it("shows the report's columns, combining related facts", () => {
     const { rerender } = render(<MemoryRouter><QuoteReportTab filters={DEFAULT_FILTERS} onChange={vi.fn()} /></MemoryRouter>);
     const table = within(screen.getByRole("table", { name: "Quote report" }));
     expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Quote", "Account", "Status", "Deal", "Years", "TCV (USD)", "Submitted", "Days in approval",
+      "Quote", "Account", "Status", "Deal", "Years", "Start", "End", "TCV (USD)", "Submitted", "Days in approval",
     ]);
+    // D200: the subscription dates.
+    expect(table.getByText("1 Jan 2027")).toBeInTheDocument();
+    expect(table.getByText("31 Dec 2029")).toBeInTheDocument();
     // D191: the contract years.
     expect(table.getAllByRole("row")[1]).toHaveTextContent(/Direct3/);
     // D192: the primary quote, under its number.

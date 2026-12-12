@@ -114,6 +114,9 @@ export interface ReportRow {
   readonly currency: string | null;
   /** Contract years (D191); null before the dates are set. */
   readonly years: number | null;
+  /** Subscription dates, YYYY-MM-DD (D200); null until set, and no end without a subscription term. */
+  readonly startDate: string | null;
+  readonly endDate: string | null;
   /** The opportunity's primary quote, the one synced to Salesforce (D192). */
   readonly isPrimary: boolean;
   readonly tcv: string;
@@ -137,7 +140,15 @@ export interface QuoteReport extends MoneyMeta {
   readonly truncated: boolean;
 }
 
-export type ReportSort = "CREATED" | "SUBMITTED" | "APPROVED" | "VALUE" | "ACCOUNT" | "DAYS_IN_APPROVAL";
+export type ReportSort =
+  | "CREATED"
+  | "SUBMITTED"
+  | "APPROVED"
+  | "VALUE"
+  | "ACCOUNT"
+  | "DAYS_IN_APPROVAL"
+  | "START_DATE"
+  | "END_DATE";
 export type ReportDateField = "CREATED" | "SUBMITTED" | "APPROVED";
 
 export type ReportPeriod = "" | "30" | "90" | "quarter" | "year" | "custom";

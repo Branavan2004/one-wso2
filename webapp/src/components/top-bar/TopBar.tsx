@@ -41,7 +41,6 @@ import AppsGridIcon from "./AppsGridIcon";
 import BrandLockup, { BRAND_CLEAR_SPACE } from "./BrandLockup";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router";
 import { landingPath } from "@config/landingConfig";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import PinnedTabs from "@features/pinned/components/PinnedTabs";
 import PinThisPageButton from "@features/pinned/components/PinThisPageButton";
 import StoreButton from "@features/swag-store/components/StoreButton";
@@ -105,9 +104,6 @@ export default function TopBar({
     [userInfo.data?.privileges],
   );
   const theme = useTheme();
-  // Novera (the button in the search pill, and the Ask Novera rows of the
-  // search) only while its preview flag is on; the search itself is always there.
-  const noveraEnabled = isPreviewEnabled("novera");
   const location = useLocation();
   // On the results page the search bar shows the text it lists results for.
   const queryFor = (loc: { pathname: string; search: string }) =>
@@ -148,8 +144,8 @@ export default function TopBar({
   // "Show all results" (the same search the results page runs).
   const results = useSearchResults(searchQuery, userCaps);
   const suggestions = useMemo<Suggestion[]>(
-    () => (results.trimmed ? suggestionsFor(results.primaryApp, results.subApps, { novera: noveraEnabled }) : []),
-    [results.trimmed, results.primaryApp, results.subApps, noveraEnabled],
+    () => (results.trimmed ? suggestionsFor(results.primaryApp, results.subApps) : []),
+    [results.trimmed, results.primaryApp, results.subApps],
   );
   const showSuggestions = suggestOpen && suggestions.length > 0;
 
@@ -311,8 +307,8 @@ export default function TopBar({
               borderColor: isFocused ? "primary.main" : "divider",
               // A 20px corner: well rounded, but still a search field rather than a capsule.
               borderRadius: "20px",
-              // Room for the Novera button at the start of the pill when it is shown.
-              pl: noveraEnabled ? (hasPinned ? { sm: 1.75, md: 0.75 } : 0.75) : 1.75,
+              // Room for the Novera button at the start of the pill (hidden below md when pinned).
+              pl: hasPinned ? { sm: 1.75, md: 0.75 } : 0.75,
               pr: 1.75,
               py: 0.5,
               minHeight: 40,
@@ -334,48 +330,46 @@ export default function TopBar({
                 describes it (describeChild keeps the button's own name). Hidden
                 below md when pinned apps leave the pill only 200px; the Ask Novera
                 row in the suggestions still reaches Novera there. */}
-            {noveraEnabled ? (
-              <Tooltip
-                describeChild
-                arrow
-                placement="bottom-start"
-                title={
-                  <Box sx={{ py: 0.25 }}>
-                    <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
-                      Ask Novera
-                    </Box>
-                    <Box component="span" sx={{ display: "block", opacity: 0.85 }}>
-                      Chat with Novera, Choreo Labs&rsquo; assistant
-                    </Box>
+            <Tooltip
+              describeChild
+              arrow
+              placement="bottom-start"
+              title={
+                <Box sx={{ py: 0.25 }}>
+                  <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+                    Ask Novera
                   </Box>
-                }
+                  <Box component="span" sx={{ display: "block", opacity: 0.85 }}>
+                    Chat with Novera, Choreo Labs&rsquo; assistant
+                  </Box>
+                </Box>
+              }
+            >
+              <IconButton
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  // Asks Novera what is typed in the search bar, as the same
+                  // button does in the phone search; with nothing typed, it
+                  // opens Novera to start a chat.
+                  closeSuggestions();
+                  openNovera(searchQuery.trim() || undefined);
+                }}
+                aria-label="Ask Novera"
+                sx={{
+                  display: hasPinned ? { sm: "none", md: "inline-flex" } : "inline-flex",
+                  flexShrink: 0,
+                  width: 30,
+                  height: 30,
+                  borderRadius: "14px",
+                  bgcolor: "primary.main",
+                  color: "primary.contrastText",
+                  "&:hover": { bgcolor: "primary.dark" },
+                }}
               >
-                <IconButton
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    // Asks Novera what is typed in the search bar, as the same
-                    // button does in the phone search; with nothing typed, it
-                    // opens Novera to start a chat.
-                    closeSuggestions();
-                    openNovera(searchQuery.trim() || undefined);
-                  }}
-                  aria-label="Ask Novera"
-                  sx={{
-                    display: hasPinned ? { sm: "none", md: "inline-flex" } : "inline-flex",
-                    flexShrink: 0,
-                    width: 30,
-                    height: 30,
-                    borderRadius: "14px",
-                    bgcolor: "primary.main",
-                    color: "primary.contrastText",
-                    "&:hover": { bgcolor: "primary.dark" },
-                  }}
-                >
-                  <SparklesIcon size={18} />
-                </IconButton>
-              </Tooltip>
-            ) : null}
+                <SparklesIcon size={18} />
+              </IconButton>
+            </Tooltip>
             <SearchIcon size={16} style={{ flexShrink: 0 }} />
             <InputBase
               inputRef={inputRef}
@@ -514,8 +508,8 @@ export default function TopBar({
           initialQuery={searchQuery}
           userCaps={userCaps}
           // Without these the panel shows neither the Novera button nor the Ask Novera panel.
-          onAskNovera={noveraEnabled ? (question) => openNovera(question) : undefined}
-          onOpenNovera={noveraEnabled ? () => openNovera() : undefined}
+          onAskNovera={(question) => openNovera(question)}
+          onOpenNovera={() => openNovera()}
           // Keep the top bar's field in step with the panel's. Emptying it (the
           // clear button or deleting the text) closes the panel and returns to the
           // page, with focus back in the top bar's now-empty field.

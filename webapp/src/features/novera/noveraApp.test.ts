@@ -14,48 +14,19 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { PERSPECTIVES, findPerspectiveByPath } from "@constants/perspectives";
+import { isEdgeToEdgeLocation } from "@layouts/fullPageRoutes";
 
-// Whether Novera's preview flag is on, per test. The registry reads it as it
-// loads, so each test loads a fresh copy.
-const flag = vi.hoisted(() => ({ on: false }));
-vi.mock("@config/previewFeatures", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@config/previewFeatures")>()),
-  isPreviewEnabled: (feature: string) => feature === "novera" && flag.on,
-}));
-
-async function loadRegistry() {
-  vi.resetModules();
-  return import("@constants/perspectives");
-}
-
-afterEach(() => {
-  flag.on = false;
-});
-
-describe("Novera in the app registry", () => {
-  it("is left out entirely with the flag off: no locked tile, no rail on /novera", async () => {
-    const { PERSPECTIVES, findPerspectiveByPath } = await loadRegistry();
-    expect(PERSPECTIVES.some((p) => p.key === "novera")).toBe(false);
-    expect(findPerspectiveByPath("/novera")).toBeUndefined();
-  });
-
-  it("is an app with the flag on, opening at /novera with New chat", async () => {
-    flag.on = true;
-    const { PERSPECTIVES, findPerspectiveByPath } = await loadRegistry();
+describe("Novera as an app", () => {
+  it("is in the app registry, opening at /novera with New chat", () => {
     const novera = PERSPECTIVES.find((p) => p.key === "novera");
     expect(novera).toMatchObject({ access: true, path: "/novera", forwardsToFirstItem: true });
     expect(novera?.sections?.map((s) => s.id)).toEqual(["novera-new-chat"]);
     expect(findPerspectiveByPath("/novera")?.key).toBe("novera");
   });
-});
 
-describe("Novera's page, edge to edge", () => {
-  it("only with the flag on: without it /novera is the not-found page, with the usual padding", async () => {
-    vi.resetModules();
-    const { isEdgeToEdgeLocation } = await import("@layouts/fullPageRoutes");
-    expect(isEdgeToEdgeLocation({ pathname: "/novera" })).toBe(false);
-    flag.on = true;
+  it("fills the content area edge to edge", () => {
     expect(isEdgeToEdgeLocation({ pathname: "/novera" })).toBe(true);
   });
 });

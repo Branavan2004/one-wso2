@@ -24,7 +24,7 @@ import { useAmplifySettings, useMyPoints, usePointRules, usePointValues, type Se
 import { useAmplifyGrant } from "../api/useAmplifyEditorAccess";
 import { useSaveSettings, useSetPointRule } from "../api/useAmplifyMutations";
 import { SETTINGS_CONFLICT_MESSAGE, describeAmplifyError } from "../util/amplifyError";
-import { SCHEDULE_LABELS, isCoinSchedule, rateExample } from "../util/coins";
+import { SCHEDULE_LABELS, coinNum, isCoinSchedule, rateExample } from "../util/coins";
 import { num } from "../util/dashboardFormat";
 import { MAX_RULE_POINTS, parseRulePoints } from "../util/points";
 import {
@@ -40,7 +40,9 @@ import {
   SHARING_ENABLED,
   SPREAD_MINUTES,
   booleanSetting,
+  coinSetting,
   numberSetting,
+  parseCoinAmount,
   parseWholeNumber,
   settingChanges,
   settingsFormKey,
@@ -240,6 +242,7 @@ function NumberBox({
   disabled,
   max,
   min = 0,
+  step = 1,
   width = 120,
 }: {
   label: string;
@@ -249,6 +252,7 @@ function NumberBox({
   disabled: boolean;
   max: number;
   min?: number;
+  step?: number;
   width?: number;
 }) {
   return (
@@ -260,7 +264,7 @@ function NumberBox({
       disabled={disabled}
       error={error}
       sx={{ width, "& input": { textAlign: "right" } }}
-      slotProps={{ htmlInput: { min, max, step: 1, "aria-label": label } }}
+      slotProps={{ htmlInput: { min, max, step, "aria-label": label } }}
     />
   );
 }
@@ -359,7 +363,7 @@ function AdminForm({
   const [busy, setBusy] = useState(false);
 
   const savedPoints = numberSetting(settings, COIN_BLOCK_POINTS);
-  const savedCoins = numberSetting(settings, COIN_BLOCK_COINS);
+  const savedCoins = coinSetting(settings, COIN_BLOCK_COINS);
   const savedSchedule = stringSetting(settings, COIN_SCHEDULE);
   const savedWallets = booleanSetting(settings, COIN_WALLETS_ENABLED);
   const savedLimit = numberSetting(settings, OWN_POST_DAILY_LIMIT);
@@ -389,8 +393,15 @@ function AdminForm({
 
   const coinsAvailable = savedPoints !== null && savedCoins !== null && isCoinSchedule(savedSchedule);
   const blockPoints = parseWholeNumber(pointsText, SETTING_RANGES[COIN_BLOCK_POINTS]);
-  const blockCoins = parseWholeNumber(coinsText, SETTING_RANGES[COIN_BLOCK_COINS]);
-  const rateValid = !coinsAvailable || (blockPoints !== null && blockCoins !== null);
+  const blockCoins = parseCoinAmount(coinsText, SETTING_RANGES[COIN_BLOCK_COINS]);
+  // At most 1 Coin per point (amplify-api checks the pair too).
+  const rateTooHigh = blockPoints !== null && blockCoins !== null && blockCoins > blockPoints;
+  const rateOk = blockPoints !== null && blockCoins !== null && !rateTooHigh;
+  // A stored rate outside today's ranges only blocks saving once the rate (or its schedule) is edited, so it can't
+  // lock the posting limits, rules and switches on the same form.
+  const rateTouched =
+    pointsText.trim() !== start.pointsText.trim() || coinsText.trim() !== start.coinsText.trim() || schedule !== start.schedule;
+  const rateValid = !coinsAvailable || rateOk || !rateTouched;
   const limitRange = SETTING_RANGES[OWN_POST_DAILY_LIMIT];
   const limit = savedLimit === null ? null : parseWholeNumber(limitText, limitRange);
   const limitValid = savedLimit === null || limit !== null;
@@ -399,8 +410,7 @@ function AdminForm({
   const totalTooHigh = canEditValues && featuredTotalTooHigh(valueTexts);
   const featuredNeedsApproval =
     canEditValues && valueTexts.OWN_POST.trim() === "" && valueTexts.FEATURED_EXTRA.trim() !== start.valueTexts.FEATURED_EXTRA.trim();
-  const rateEdited =
-    pointsText.trim() !== start.pointsText.trim() || coinsText.trim() !== start.coinsText.trim() || schedule !== start.schedule;
+  const rateEdited = rateTouched;
   const limitEdited = limitText.trim() !== start.limitText.trim();
   const walletsEdited = wallets !== start.wallets;
   const postingEdited = posting !== start.posting;
@@ -496,7 +506,11 @@ function AdminForm({
       <Card title="Coins" icon={<CoinMark size={22} />}>
         {coinsAvailable ? (
           <>
-            <Row first label="Conversion rate" help="Points turn into Coins in whole blocks; the rest carries over.">
+            <Row
+              first
+              label="Conversion rate"
+              help="Points turn into Coins in whole blocks; the rest carries over. Coins can have 2 decimal places, e.g. 1 point = 0.01 Coins."
+            >
               <NumberBox
                 label="Points"
                 value={pointsText}
@@ -511,16 +525,19 @@ function AdminForm({
                 label="Coins"
                 value={coinsText}
                 onChange={setCoinsText}
-                error={blockCoins === null}
+                error={blockCoins === null || rateTooHigh}
                 disabled={busy}
-                min={1}
+                min={SETTING_RANGES[COIN_BLOCK_COINS].min}
+                step={0.01}
                 max={SETTING_RANGES[COIN_BLOCK_COINS].max}
               />
               <Typography variant="body2">Coins</Typography>
             </Row>
-            {!rateValid && (
+            {!rateOk && (
               <Typography variant="caption" color="error" sx={{ display: "block", mb: 1 }}>
-                Use whole numbers from 1 to 100,000.
+                {rateTooHigh
+                  ? "At most 1 Coin per point."
+                  : "Points: a whole number from 1 to 10,000. Coins: 0.01 to 1,000, with at most 2 decimal places."}
               </Typography>
             )}
             <Row label="Convert automatically" help="No approval step: verified points convert on this schedule.">
@@ -571,7 +588,7 @@ function AdminForm({
             sx={{ border: "1px solid", borderColor: "warning.light", bgcolor: "action.hover", borderRadius: AMPLIFY_RADIUS, px: 2, py: 1.5, mt: 0.5 }}
           >
             <Typography variant="body2">
-              <strong>Example at this rate:</strong> {num(example.points)} points → <strong>{num(example.coins)} Coins</strong>
+              <strong>Example at this rate:</strong> {num(example.points)} points → <strong>{coinNum(example.coins)} Coins</strong>
               {example.carried > 0 ? `, ${num(example.carried)} points carry over to the next run.` : "."}
             </Typography>
           </Box>

@@ -1118,22 +1118,16 @@ export const PERSPECTIVES: readonly PerspectiveDef[] = [
   // Novera, the digital assistant, as an app like Legal or People Ops. Only New
   // chat is listed here: while Novera is open, the rail shows New chat and this
   // account's saved chats grouped by day instead, built at runtime by
-  // useNoveraRail (features/novera/useNoveraRail.ts). Behind the same preview
-  // flag as the /novera route, and left out entirely without it (not a locked
-  // tile), so neither the switcher nor the rail shows it.
-  ...(isPreviewEnabled("novera")
-    ? [
-        {
-          key: NOVERA_PERSPECTIVE_KEY,
-          label: "Novera",
-          icon: SparklesIcon,
-          access: true,
-          path: NOVERA_PATH,
-          forwardsToFirstItem: true,
-          sections: [NOVERA_NEW_CHAT_SECTION],
-        },
-      ]
-    : []),
+  // useNoveraRail (features/novera/useNoveraRail.ts).
+  {
+    key: NOVERA_PERSPECTIVE_KEY,
+    label: "Novera",
+    icon: SparklesIcon,
+    access: true,
+    path: NOVERA_PATH,
+    forwardsToFirstItem: true,
+    sections: [NOVERA_NEW_CHAT_SECTION],
+  },
   // Customer Success — the CSM portal and the CS team's own sites, all of which
   // live outside One WSO2 (the CSM portal used to be a launcher tile of its own).
   // Every row is a link that opens in a new tab, so the landing lists them

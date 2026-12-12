@@ -45,8 +45,9 @@ export interface SettingRange {
 
 /** The ranges of the number settings Amplify Admin edits (amplify-api `EDITABLE_SETTINGS`). */
 export const SETTING_RANGES = {
-  [COIN_BLOCK_POINTS]: { min: 1, max: 100_000 },
-  [COIN_BLOCK_COINS]: { min: 1, max: 100_000 },
+  [COIN_BLOCK_POINTS]: { min: 1, max: 10_000 },
+  /** Coins, at most 2 decimal places: 1 point = 0.01 Coins is 1 point = 0.01 Coins. */
+  [COIN_BLOCK_COINS]: { min: 0.01, max: 1000 },
   [OWN_POST_DAILY_LIMIT]: { min: 0, max: 50 },
   [MAX_POSTS_PER_DAY]: { min: 0, max: 10_000 },
   [MAX_POSTS_PER_HOUR]: { min: 0, max: 10_000 },
@@ -66,6 +67,17 @@ export function numberSetting(settings: readonly AmplifySetting[], key: string):
   return typeof value === "number" && Number.isInteger(value) ? value : null;
 }
 
+/** A Coin amount setting's value (more than 0, at most 2 decimal places); null when missing or not one. */
+export function coinSetting(settings: readonly AmplifySetting[], key: string): number | null {
+  const value = findSetting(settings, key)?.value;
+  return typeof value === "number" && isCoinAmount(value) ? value : null;
+}
+
+/** Whether `n` is a Coin amount: more than 0 with at most 2 decimal places. */
+export function isCoinAmount(n: number): boolean {
+  return Number.isFinite(n) && n > 0 && Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
+}
+
 /** A true/false setting's value; null when missing or not a boolean. */
 export function booleanSetting(settings: readonly AmplifySetting[], key: string): boolean | null {
   const value = findSetting(settings, key)?.value;
@@ -82,6 +94,14 @@ export function stringSetting(settings: readonly AmplifySetting[], key: string):
 export function parseWholeNumber(text: string, range: SettingRange): number | null {
   const value = text.trim();
   if (!/^\d{1,7}$/.test(value)) return null;
+  const n = Number(value);
+  return n >= range.min && n <= range.max ? n : null;
+}
+
+/** The Coin amount a field holds (e.g. 0.01, 2.5, 10), within `range`. Null for blank, more than 2 decimal places, or out of range. */
+export function parseCoinAmount(text: string, range: SettingRange): number | null {
+  const value = text.trim();
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(value) && !/^\.\d{1,2}$/.test(value)) return null;
   const n = Number(value);
   return n >= range.min && n <= range.max ? n : null;
 }

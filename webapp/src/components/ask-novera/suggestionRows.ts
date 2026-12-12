@@ -30,20 +30,16 @@ export interface Suggestion {
 
 /**
  * The dropdown's rows, in order: the Best Match, its first SUGGESTED_SCREENS
- * related screens, "Show all results", and last "Ask Novera" when Novera is on.
+ * related screens, "Show all results", and last "Ask Novera".
  * The top bar's ↑/↓ and Enter move through these, so the order here is the
  * keyboard order.
  */
-export function suggestionsFor(
-  primaryApp: AppResult | null,
-  subApps: readonly AppResult[],
-  { novera = false }: { novera?: boolean } = {},
-): Suggestion[] {
+export function suggestionsFor(primaryApp: AppResult | null, subApps: readonly AppResult[]): Suggestion[] {
   const rows: Suggestion[] = [];
   if (primaryApp) rows.push({ id: `best-${primaryApp.id}`, entry: primaryApp, kind: "best" });
   for (const s of subApps.slice(0, SUGGESTED_SCREENS)) rows.push({ id: `screen-${s.id}`, entry: s, kind: "screen" });
   rows.push({ id: "all", entry: null, kind: "all" });
-  if (novera) rows.push({ id: "novera", entry: null, kind: "novera" });
+  rows.push({ id: "novera", entry: null, kind: "novera" });
   return rows;
 }
 

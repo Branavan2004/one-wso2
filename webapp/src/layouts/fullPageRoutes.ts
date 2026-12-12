@@ -15,7 +15,6 @@
 // under the License.
 
 import { matchPath } from "react-router";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { NOVERA_PATH } from "@features/novera/noveraApp";
 import { CSM_BASE_PATH } from "@config/apiConfig";
 import { isTilArticleSearch, TIL_FEED_PATH } from "@features/til/util/tilArticleView";
@@ -62,7 +61,5 @@ export function isRaillessLocation(location: { pathname: string }): boolean {
  * the rest, with its own scrolling message list and the composer at the bottom.
  */
 export function isEdgeToEdgeLocation(location: { pathname: string }): boolean {
-  // Behind Novera's preview flag, like its route: without it /novera is the
-  // not-found page, which keeps the usual padding and scrolling.
-  return isPreviewEnabled("novera") && matchPath(NOVERA_PATH, location.pathname) !== null;
+  return matchPath(NOVERA_PATH, location.pathname) !== null;
 }

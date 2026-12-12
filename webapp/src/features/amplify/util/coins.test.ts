@@ -20,6 +20,7 @@ import {
   nextConversion,
   rateSentence,
   SCHEDULE_LABELS,
+  coinNum,
   coinsText,
   conversionSentence,
   convertPoints,
@@ -121,5 +122,19 @@ describe("the My points & Coins band", () => {
   it("counts converted points as all points less the held ones, never below zero", () => {
     expect(convertedPoints(1240, 40)).toBe(1200);
     expect(convertedPoints(10, 40)).toBe(0);
+  });
+});
+
+describe("fractional Coins", () => {
+  it("converts 1 point = 0.01 Coins in cents, without float noise", () => {
+    expect(convertPoints(37, 1, 0.01)).toEqual({ coins: 0.37, carried: 0 });
+    expect(convertPoints(25, 10, 2.5)).toEqual({ coins: 5, carried: 5 });
+  });
+  it("shows Coin amounts with up to 2 decimal places", () => {
+    expect(coinsText(0.37)).toBe("0.37 Coins");
+    expect(coinsText(1)).toBe("1 Coin");
+    expect(coinNum(1250.5)).toBe("1,250.5");
+    expect(rateSentence(1, 0.01)).toBe("Every 1 point becomes 0.01 Coins, automatically.");
+    expect(rateExample(1, 0.01)).toEqual({ points: 12, coins: 0.12, carried: 0 });
   });
 });

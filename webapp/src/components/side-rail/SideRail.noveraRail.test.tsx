@@ -19,12 +19,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// The real registry, perspective lookup and rail hook, with Novera's flag on.
-// The registry reads the flag as it loads, so this mock comes first.
-vi.mock("@config/previewFeatures", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@config/previewFeatures")>()),
-  isPreviewEnabled: (feature: string) => feature === "novera",
-}));
+// The real registry, perspective lookup and rail hook.
 vi.mock("@hooks/useAsgardeoSub", () => ({ useAsgardeoSub: () => ({ state: { status: "ready", sub: "acc" }, retry: () => {} }) }));
 vi.mock("@features/security/grc/shim/useAuthApiClient", () => ({
   useAuthApiClient: () => vi.fn(),

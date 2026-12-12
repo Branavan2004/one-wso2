@@ -61,10 +61,11 @@ function itemCells(item: CalendarItem): [label: string, value: string][] {
   ];
 }
 
-// Titles, abstracts and email bodies are text people typed in GitHub. A cell
-// starting with =, +, -, @, a tab or a carriage return can run as a formula in
-// a spreadsheet, so such a cell gets a leading quote, unless it is just a
-// number. A cell with a quote, comma or line break is quoted, inner quotes doubled.
+// Titles, abstracts, email bodies and captions are text people typed in
+// GitHub. A cell starting with =, +, -, @, a tab or a carriage return can run
+// as a formula in a spreadsheet, so such a cell gets a leading quote, unless
+// it is just a number. A cell with a quote, comma or line break is quoted,
+// inner quotes doubled.
 function csvCell(value: string): string {
   const guarded = !NUMERIC_LIKE.test(value) && /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;

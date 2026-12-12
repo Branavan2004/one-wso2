@@ -1,7 +1,7 @@
 # Novera chat — functional specification
 
-**Status:** built, behind the `novera` preview flag (off by default). **The flag must not be turned on
-in any environment until the token review in [Auth](#5-auth) is done.**
+**Status:** released. Novera is no longer behind a preview flag: it is on wherever
+`ONE_WSO2_NOVERA_URL` is set. The token review is described in [Auth](#5-auth).
 
 **Issues:** the feature, [wso2-digital-team-project-management#2423](https://github.com/wso2-enterprise/wso2-digital-team-project-management/issues/2423);
 the token review, [#2424](https://github.com/wso2-enterprise/wso2-digital-team-project-management/issues/2424).
@@ -29,9 +29,8 @@ its answers; it knows nothing about the domains behind it.
 
 ## 2. The page (`/novera`)
 
-- **An app like any other** (Legal, People Ops…): it is in the app switcher, behind the `novera`
-  preview flag (without the flag it is not there at all, and `/novera` is the not-found page), and
-  keeps One WSO2's top bar and side rail. The **conversation** fills the content
+- **An app like any other** (Legal, People Ops…): it is in the app switcher, and keeps One WSO2's top
+  bar and side rail. The **conversation** fills the content
   area edge to edge (no padding; the area itself does not scroll, the messages do), with the
   **composer** at the bottom. You leave it like any other app, from the rail or the app switcher:
   there is no close button, and Esc does not leave it.
@@ -74,15 +73,13 @@ its answers; it knows nothing about the domains behind it.
 
 ## 3. Ways in from the search
 
-All behind the `novera` flag:
-
 - An **Ask Novera button** inside the top-bar search pill. It asks the text in the search bar, or
   opens Novera to start a chat when nothing (or only spaces) is typed. Below `md`, when pinned apps
   leave the pill only 200px, the button is hidden; the row below still reaches Novera.
 - An **"Ask Novera “…”" row** at the bottom of the search suggestions, below "Show all results".
 - On phones, the full-screen search adds an **Ask Novera** panel under the results ("Ask Novera “…”",
   for any text) and an **Ask Novera** button in its field, which behaves as the top-bar button.
-  Its placeholder reads "Search apps, or ask Novera a question…"; with the flag off it is unchanged.
+  Its placeholder reads "Search apps, or ask Novera a question…".
 
 **One rule on every screen size:** Novera is asked only when chosen (the button or the Ask Novera
 row/panel). **Enter always searches:** it opens the highlighted row, or the Best Match app, or with no
@@ -133,8 +130,7 @@ asked once, then removed from the history entry, so a reload or Back does not as
 - **Forwarded, not exchanged:** the orchestrator relays the same token to each MCP it calls, over
   HTTPS. Every MCP it calls therefore holds a token that works against any One WSO2 backend that
   accepts this audience, until it expires.
-- **This boundary needs a security review before the flag is turned on** (tracked in the token-review
-  issue). Options: a token exchange to a Novera-only audience (or per-MCP audiences), or MCPs that
+- **This boundary needs a security review** (tracked in the token-review issue). Options: a token exchange to a Novera-only audience (or per-MCP audiences), or MCPs that
   accept an orchestrator credential plus a signed user assertion instead.
 
 ## 6. Configuration
@@ -142,7 +138,6 @@ asked once, then removed from the history entry, so a reload or Back does not as
 | Key | Where | What |
 |---|---|---|
 | `ONE_WSO2_NOVERA_URL` | `config.js` | The agent orchestrator's base URL. Unset: Novera is "not available". |
-| `novera` | `ONE_WSO2_PREVIEW_FEATURES` | Turns on the route, the button and the search rows. Off by default. |
 
 Turning Novera on in an environment also needs:
 
@@ -169,7 +164,7 @@ In development, Vite proxies `/novera-api` to an orchestrator on `localhost:8000
   New chat and chats by day (moving on at midnight), the selected chat, opening a chat from the rail
   (replacing the entry), and `/novera` resolving to Novera's rail.
 - `features/novera/noveraApp.test.ts`, `layouts/fullPageRoutes.test.ts`: Novera in the registry and
-  edge to edge only with its flag on.
+  edge to edge.
 - `features/novera/pages/NoveraPage.test.tsx`: router state only, asked once, the rail's New chat
   starts a new chat.
-- `components/ask-novera/AskNoveraPalette.test.tsx`: the search entry points, with the flag on and off.
+- `components/ask-novera/AskNoveraPalette.test.tsx`: the search entry points.

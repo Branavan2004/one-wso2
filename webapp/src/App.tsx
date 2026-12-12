@@ -1546,9 +1546,8 @@ export default function App() {
           {/* Behind the same preview flag as its rail entry, so the page is not
               reachable by URL either. */}
           {isPreviewEnabled("nda") && <Route path="legal/nda" element={<NdaPage />} />}
-          {/* Novera as a full page. Behind its preview flag, like the button and the
-              Ask Novera panel that lead here, so the page is not reachable by URL either. */}
-          {isPreviewEnabled("novera") && <Route path="novera" element={<NoveraPage />} />}
+          {/* Novera, the assistant: an app with its chats in the side rail. */}
+          <Route path="novera" element={<NoveraPage />} />
           {/* Every result of a search: Enter in the top-bar search, or "Show all results". */}
           <Route path="search" element={<SearchResultsPage />} />
           {/* Security — the GRC platform's Risk Hub and Admin Console, lifted

@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import { Outlet, useLocation } from "react-router";
 import { Box, useAppShell } from "@wso2/oxygen-ui";
 import TopBar from "@components/top-bar/TopBar";
@@ -31,7 +31,6 @@ import IdleTimeoutProvider from "@context/idle-timeout/IdleTimeoutProvider";
 import SessionExpiryWatcher from "@components/session-expiry/SessionExpiryWatcher";
 import PageErrorBoundary from "@components/error-boundary/PageErrorBoundary";
 import { isEdgeToEdgeLocation, isFullPageLocation, isRaillessLocation } from "@layouts/fullPageRoutes";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import { NoveraHistoryProvider } from "@features/novera/NoveraHistoryProvider";
 
 const SIDEBAR_COLLAPSED_KEY = "one-wso2.sidebar.collapsed";
@@ -115,9 +114,8 @@ export default function AppLayout(): JSX.Element {
         }}
       >
         {/* Novera's chats, shared by its page and its side rail (see
-            NoveraHistoryProvider). The flag is set once per load, so the tree
-            keeps its shape from page to page. */}
-        <NoveraHistoryScope>
+            NoveraHistoryProvider). */}
+        <NoveraHistoryProvider>
         <AppShellLayout
           header={
             <TopBar
@@ -164,7 +162,7 @@ export default function AppLayout(): JSX.Element {
           </Box>
           <AppFooter />
         </AppShellLayout>
-        </NoveraHistoryScope>
+        </NoveraHistoryProvider>
 
         {waffleAnchor && (
           <WaffleOverlay
@@ -190,9 +188,4 @@ export default function AppLayout(): JSX.Element {
     </IdleTimeoutProvider>
     </TourProvider>
   );
-}
-
-/** NoveraHistoryProvider while Novera's preview flag is on; otherwise nothing. */
-function NoveraHistoryScope({ children }: { children: ReactNode }): JSX.Element {
-  return isPreviewEnabled("novera") ? <NoveraHistoryProvider>{children}</NoveraHistoryProvider> : <>{children}</>;
 }

@@ -24,7 +24,9 @@ import {
   OWN_POST_DAILY_LIMIT,
   SETTING_RANGES,
   booleanSetting,
+  coinSetting,
   numberSetting,
+  parseCoinAmount,
   parseWholeNumber,
   settingChanges,
   settingsFormKey,
@@ -100,5 +102,27 @@ describe("settingsFormKey", () => {
     const before = settingsFormKey(settings);
     expect(settingsFormKey(settings)).toBe(before);
     expect(settingsFormKey([setting(COIN_BLOCK_POINTS, 100, 4), ...settings.slice(1)])).not.toBe(before);
+  });
+});
+
+describe("Coin amounts", () => {
+  const range = SETTING_RANGES[COIN_BLOCK_COINS];
+  it("takes up to 2 decimal places from 0.01 to 1,000", () => {
+    expect(parseCoinAmount("0.01", range)).toBe(0.01);
+    expect(parseCoinAmount(" 2.5 ", range)).toBe(2.5);
+    expect(parseCoinAmount(".5", range)).toBe(0.5);
+    expect(parseCoinAmount("10", range)).toBe(10);
+    expect(parseCoinAmount("1000", range)).toBe(1000);
+  });
+  it.each(["", "0", "0.00", "0.005", "1000.01", "1e2", "-1", "abc", "1,5"])("refuses %j", (text) => {
+    expect(parseCoinAmount(text, range)).toBeNull();
+  });
+  it("reads a stored fractional rate", () => {
+    const s = (value: unknown): AmplifySetting[] =>
+      [{ key: COIN_BLOCK_COINS, value, version: 1 } as unknown as AmplifySetting];
+    expect(coinSetting(s(0.01), COIN_BLOCK_COINS)).toBe(0.01);
+    expect(coinSetting(s(10), COIN_BLOCK_COINS)).toBe(10);
+    expect(coinSetting(s(0.005), COIN_BLOCK_COINS)).toBeNull();
+    expect(coinSetting(s("0.01"), COIN_BLOCK_COINS)).toBeNull();
   });
 });

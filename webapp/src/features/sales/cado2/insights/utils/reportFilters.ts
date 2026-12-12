@@ -82,7 +82,16 @@ export const DATE_FIELDS: readonly { readonly value: ReportDateField; readonly l
   { value: "APPROVED", label: "Approved" },
 ];
 
-export const REPORT_SORTS: readonly ReportSort[] = ["CREATED", "SUBMITTED", "APPROVED", "VALUE", "ACCOUNT", "DAYS_IN_APPROVAL"];
+export const REPORT_SORTS: readonly ReportSort[] = [
+  "CREATED",
+  "SUBMITTED",
+  "APPROVED",
+  "VALUE",
+  "ACCOUNT",
+  "DAYS_IN_APPROVAL",
+  "START_DATE",
+  "END_DATE",
+];
 
 export const DEFAULT_FILTERS: ReportFilters = {
   q: "",

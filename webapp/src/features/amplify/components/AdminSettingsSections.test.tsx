@@ -152,7 +152,7 @@ describe("Coins", () => {
     expect(h.scopes.at(-1)).toBe("po");
     const coins = screen.getByRole("region", { name: "Coins" });
     expect(within(coins).getByText("Conversion rate")).toBeTruthy();
-    expect(within(coins).getByText("Points turn into Coins in whole blocks; the rest carries over.")).toBeTruthy();
+    expect(within(coins).getByText("Points turn into Coins in whole blocks; the rest carries over. Coins can have 2 decimal places, e.g. 1 point = 0.01 Coins.")).toBeTruthy();
     expect(field("Points").value).toBe("100");
     expect(field("Coins").value).toBe("10");
     const schedule = screen.getByRole("combobox", { name: "Convert automatically" }) as HTMLSelectElement;
@@ -179,12 +179,57 @@ describe("Coins", () => {
     expect(screen.getByText(WALLETS_HELP)).toBeTruthy();
   });
 
-  it.each(["0", "", "2.5", "100001"])("won't save a block of %j and has no example for it", (value) => {
+  it.each(["0", "", "0.005", "1000.01"])("won't save a block of %j Coins and has no example for it", (value) => {
     render(<AdminSettingsForm />);
     fireEvent.change(field("Coins"), { target: { value } });
     expect(saveButton().disabled).toBe(true);
     expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByText("Use whole numbers from 1 to 100,000.")).toBeTruthy();
+    expect(
+      screen.getByText("Points: a whole number from 1 to 10,000. Coins: 0.01 to 1,000, with at most 2 decimal places."),
+    ).toBeTruthy();
+  });
+
+  it("won't save a block of 10,001 points (the most is 10,000)", () => {
+    render(<AdminSettingsForm />);
+    fireEvent.change(field("Points"), { target: { value: "10001" } });
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it("still saves other settings when a stored rate is outside today's ranges", async () => {
+    load([setting("coin.block_points", 20000, 3), setting("coin.block_coins", 10, 2), setting("coin.schedule", "MONTHLY", 1),
+      setting("external_share.daily_limit", 3, 5)]);
+    render(<AdminSettingsForm />);
+    expect(
+      screen.getByText("Points: a whole number from 1 to 10,000. Coins: 0.01 to 1,000, with at most 2 decimal places."),
+    ).toBeTruthy();
+    fireEvent.change(field("Own posts one person can submit a day"), { target: { value: "4" } });
+    expect(saveButton().disabled).toBe(false);
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(h.saveSettings).toHaveBeenCalled());
+    expect(h.saveSettings.mock.calls[0][0].changes).toEqual([{ key: "external_share.daily_limit", value: 4, version: 5 }]);
+  });
+
+  it("takes 1 point = 0.01 Coins and works out the example in cents", async () => {
+    render(<AdminSettingsForm />);
+    fireEvent.change(field("Points"), { target: { value: "1" } });
+    fireEvent.change(field("Coins"), { target: { value: "0.01" } });
+    expect(example().textContent).toContain("12 points → 0.12 Coins");
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(h.saveSettings).toHaveBeenCalled());
+    expect(h.saveSettings.mock.calls[0][0].changes).toEqual(
+      expect.arrayContaining([
+        { key: "coin.block_points", value: 1, version: expect.any(Number) },
+        { key: "coin.block_coins", value: 0.01, version: expect.any(Number) },
+      ]),
+    );
+  });
+
+  it("won't save more than 1 Coin per point", () => {
+    render(<AdminSettingsForm />);
+    fireEvent.change(field("Points"), { target: { value: "1" } });
+    fireEvent.change(field("Coins"), { target: { value: "1.5" } });
+    expect(saveButton().disabled).toBe(true);
+    expect(screen.getByText("At most 1 Coin per point.")).toBeTruthy();
   });
 
   it("shows the PO team the real wallet state from GET /me/points once admins turn it on", () => {

@@ -41,7 +41,7 @@ describe("calendarCsv", () => {
         "Title,Author,Content type,Format,Target persona,Publish Date,BU,Abstract,Status,State,GitHub Issue",
       event:
         "Event Name,Event Start Date,Event End Date,Event Type,Salesforce Campaign,BU,Region,Status,State,GitHub Issue",
-      social: "Title,Post Date,Platform,Handle,BU,Status,State,GitHub Issue",
+      social: "Title,Post Date,Platform,Handle,BU,Social caption,Status,State,GitHub Issue",
       email: "Title,Send Date,BU,Region,Subject line,Sender,Email body copy,Status,State,GitHub Issue",
       release:
         "Title,Product name,Version,BU,Release type,Tier,Website Availability Date,Marketing Launch Date," +
@@ -62,6 +62,15 @@ describe("calendarCsv", () => {
         "Planned,Open,https://github.com/Plan2-Go/marketing-team/issues/81",
     );
     expect(rest).toEqual([]);
+  });
+
+  it("keeps a social post's caption, line breaks and all, in one quoted cell", () => {
+    const [, post] = lines(calendarCsv([sampleItem("40:social")]));
+    expect(post).toBe(
+      "[Social] LinkedIn: Community call 5 - Brownfield Adoption,2026-10-27,LinkedIn,OpenChoreo,Choreo," +
+        '"Community call 5 is live.\n\nWe cover brownfield adoption: moving existing services onto OpenChoreo.",' +
+        "Completed,Closed,https://github.com/Plan2-Go/marketing-team/issues/40",
+    );
   });
 
   it("uses an event's name as its first cell", () => {

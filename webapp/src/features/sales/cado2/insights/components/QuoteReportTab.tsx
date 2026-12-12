@@ -97,6 +97,8 @@ const SORTABLE: Partial<Record<string, ReportSort>> = {
   submitted: "SUBMITTED",
   approved: "APPROVED",
   days: "DAYS_IN_APPROVAL",
+  start: "START_DATE",
+  end: "END_DATE",
 };
 
 function ReportTable({
@@ -153,6 +155,8 @@ function ReportTable({
               <TableCell>Status</TableCell>
               <TableCell>Deal</TableCell>
               <TableCell align="right">Years</TableCell>
+              {header("start", "Start")}
+              {header("end", "End")}
               {header("value", `TCV (${cur})`, "right")}
               {header(dateKey, dateHeading)}
               {header("days", "Days in approval", "right")}
@@ -161,7 +165,7 @@ function ReportTable({
           <TableBody>
             {report.rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8}>
+                <TableCell colSpan={10}>
                   <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: "center" }}>
                     No quotes match these filters.
                   </Typography>
@@ -259,6 +263,9 @@ function Row({
       <TableCell align="right" sx={num}>
         {r.years ?? "—"}
       </TableCell>
+      {/* D200: the subscription dates. */}
+      <TableCell sx={num}>{r.startDate ? formatDate(r.startDate) : "—"}</TableCell>
+      <TableCell sx={num}>{r.endDate ? formatDate(r.endDate) : "—"}</TableCell>
       <TableCell align="right" sx={{ ...num, fontWeight: 600 }}>
         <span title={`${r.currency ?? ""} ${formatMoney(r.tcv)}`}>{formatMoney(r.tcvConverted)}</span>
       </TableCell>

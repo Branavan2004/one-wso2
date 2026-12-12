@@ -19,7 +19,7 @@ import { Link as RouterLink } from "react-router";
 import { Box, LinearProgress, Link, Skeleton, Typography } from "@wso2/oxygen-ui";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useMyPoints } from "../api/useAmplifyData";
-import { WALLETS_OFF_NOTE, coinsText, progressFraction } from "../util/coins";
+import { WALLETS_OFF_NOTE, coinNum, coinsText, progressFraction } from "../util/coins";
 import { num } from "../util/dashboardFormat";
 import { CoinMark, warmSurfaceSx } from "./AmplifyTone";
 import { SectionLabel } from "./DashboardParts";
@@ -146,7 +146,7 @@ export default function PointsTiles({ historyTo }: { historyTo?: string }) {
       <Tile
         label="Coins received"
         warm
-        value={<BigNumber value={num(coins.coinsReceived)} icon={<CoinMark size={24} />} />}
+        value={<BigNumber value={coinNum(coins.coinsReceived)} icon={<CoinMark size={24} />} />}
         detail={coins.walletsEnabled ? "In your WSO2 Coins wallet" : WALLETS_OFF_NOTE}
       />
       <Tile

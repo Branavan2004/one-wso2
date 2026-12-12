@@ -14,13 +14,8 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { isEdgeToEdgeLocation, isFullPageLocation, isRaillessLocation } from "./fullPageRoutes";
-
-vi.mock("@config/previewFeatures", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@config/previewFeatures")>()),
-  isPreviewEnabled: (feature: string) => feature === "novera",
-}));
 
 describe("isFullPageLocation", () => {
   it("drops the shell for an entry read as an article", () => {
@@ -68,7 +63,6 @@ describe("isRaillessLocation", () => {
 });
 
 describe("isEdgeToEdgeLocation", () => {
-  // With Novera's flag on; the flag-off case is in features/novera/noveraApp.test.ts.
   it("gives Novera the content area edge to edge, with or without an open chat", () => {
     expect(isEdgeToEdgeLocation({ pathname: "/novera" })).toBe(true);
   });

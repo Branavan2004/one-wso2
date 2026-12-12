@@ -30,6 +30,8 @@ interface Column {
   readonly value: (r: ReportRow) => Cell;
   /** An Excel number format; numbers stay numbers, so the sheet can add them up. */
   readonly numFmt?: string;
+  /** A calendar date with no time: written to CSV as YYYY-MM-DD. */
+  readonly dateOnly?: boolean;
 }
 
 const num = (v: string | null): number | null => (v == null ? null : Number(v));
@@ -52,6 +54,9 @@ export function exportColumns(currency: string): readonly Column[] {
     { header: "Channel", width: 10, value: (r) => (r.channel === "PARTNER" ? "Partner" : r.channel === "DIRECT" ? "Direct" : null) },
     { header: "Deal", width: 12, value: (r) => dealLabel(r) },
     { header: "Years", width: 7, value: (r) => r.years, numFmt: "0" },
+    // D200: the subscription dates, read as UTC midnight so Excel shows the same day.
+    { header: "Subscription start", width: 12, value: (r) => date(r.startDate), numFmt: "d mmm yyyy", dateOnly: true },
+    { header: "Subscription end", width: 12, value: (r) => date(r.endDate), numFmt: "d mmm yyyy", dateOnly: true },
     { header: "Currency", width: 9, value: (r) => r.currency },
     { header: "TCV", width: 14, value: (r) => num(r.tcv), numFmt: money },
     { header: `TCV (${currency})`, width: 14, value: (r) => num(r.tcvConverted), numFmt: money },
@@ -72,7 +77,8 @@ export function reportCsv(rows: readonly ReportRow[], currency: string): string 
     fields: cols.map((c) => c.header),
     data: rows.map((r) => cols.map((c) => {
       const v = c.value(r);
-      return v instanceof Date ? v.toISOString() : v ?? "";
+      if (v instanceof Date) return c.dateOnly ? v.toISOString().slice(0, 10) : v.toISOString();
+      return v ?? "";
     })),
   });
 }

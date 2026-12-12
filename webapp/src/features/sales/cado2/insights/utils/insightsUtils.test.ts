@@ -133,8 +133,8 @@ describe("export", () => {
   const row: ReportRow = {
     quoteId: 7, quoteNumber: "Q-26-00007", versionNumber: 2, status: "SUBMITTED", accountName: "Northwind, Inc.",
     opportunityName: "Renewal 2027", region: "NA", partnerName: null, channel: "DIRECT", dealKind: "RENEWAL", recordTypeName: "Renewal", currency: "EUR",
-    years: 3, isPrimary: false, tcv: "80000.00", tcvConverted: "100000.00", arrConverted: "33333.33", maxDiscretionaryPercent: "12.50",
-    ownerEmail: "rep@wso2.com", createdAt: "2026-10-01T09:00:00Z", submittedAt: "2026-10-02T09:00:00Z", approvedAt: null,
+    years: 3, startDate: "2027-01-01", endDate: "2029-12-31", isPrimary: false, tcv: "80000.00", tcvConverted: "100000.00", arrConverted: "33333.33", maxDiscretionaryPercent: "12.50",
+    ownerEmail: "rep@example.com", createdAt: "2026-10-01T09:00:00Z", submittedAt: "2026-10-02T09:00:00Z", approvedAt: null,
     daysInApproval: 1.5, waitingOn: ["Deal Desk", "Legal"],
   };
 
@@ -145,11 +145,16 @@ describe("export", () => {
     expect(csv[1]).toContain("In approval");
     expect(csv[1]).toContain("Deal Desk, Legal");
     expect(csv[1]).toContain(",100000,");
-    expect(csv[0]).toContain("Deal,Years,Currency"); // D191
+    expect(csv[0]).toContain("Deal,Years,Subscription start,Subscription end,Currency"); // D191, D200
     expect(csv[0]).toMatch(/^Quote,Primary,Version/); // D192
     expect(csv[1]).toMatch(/^Q-26-00007,No,2/);
-    expect(csv[1]).toContain("Renewal,3,EUR");
+    expect(csv[1]).toContain("Renewal,3,2027-01-01,2029-12-31,EUR"); // dates without a time
     expect(csv[1]).toContain("2026-10-02T09:00:00.000Z");
+  });
+
+  it("leaves the subscription dates empty when the quote has none (D200)", () => {
+    const csv = reportCsv([{ ...row, years: null, startDate: null, endDate: null }], "USD").split("\r\n");
+    expect(csv[1]).toContain("Renewal,,,,EUR");
   });
 
   it("names the file by date", () => {
