@@ -273,7 +273,8 @@ describe("writing a section with the AI", () => {
   it("shows a time in the reader's own time, and anything that is not a time as it came", () => {
     show(section({ status: "draft", draft: draftCopy({ generatedAt: "2026-12-11 08:10:05" }) }));
     expect(screen.getByText(`on ${local("2026-12-11 08:10:05")}.`, { exact: false })).toBeInTheDocument();
-    expect(local("2026-12-11 08:10:05")).toMatch(/^11 Dec 2026, \d\d:\d\d$/);
+    // The shape only: the day and the hour depend on the time zone the tests run in (08:10 UTC is still 10 December in Honolulu).
+    expect(local("2026-12-11 08:10:05")).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d$/);
   });
 
   describe("a contents-only section", () => {
