@@ -14,9 +14,14 @@
 // specific language governing permissions and limitations
 // under the License.
 
-/** For tests: switch the AI Sales Journey preview flag on or off, and put the page's own config back afterwards. */
+// The page's own config, as it was when this file was loaded.
 const original = window.config;
 
+/**
+ * For tests: sets the `aiSalesJourney` preview flag on or off, keeping every other setting of the page's config.
+ *
+ * @param on - Whether the flag is on.
+ */
 export function setAiJourney(on: boolean): void {
   window.config = {
     ...(original ?? {}),
@@ -24,8 +29,10 @@ export function setAiJourney(on: boolean): void {
   } as Window["config"];
 }
 
+/** For tests: switches the `aiSalesJourney` preview flag on. */
 export const aiJourneyOn = (): void => setAiJourney(true);
 
+/** For tests: puts the page's own config back as it was when this file was loaded, which undoes `setAiJourney`. */
 export const restoreFlags = (): void => {
   window.config = original;
 };
