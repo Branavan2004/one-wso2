@@ -18,6 +18,7 @@ import { useRef, useState } from "react";
 import { Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@wso2/oxygen-ui";
 import { FORMATS, isMediaFormat, MEDIA_FORMAT, PROMPT_MAX, SECTION_TITLE_MAX, type SectionFormat } from "../journeyTypes";
 
+/** What an admin sets for a section: its title, format, instruction and whether the sources show. */
 export interface SectionSettings {
   title: string;
   format: SectionFormat;

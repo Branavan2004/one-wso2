@@ -21,9 +21,11 @@ interface Sourced {
   sources: number[];
 }
 
+/** A paragraph or a bullet, with the numbers of the sources it was written from. */
 export interface Part extends Sourced {
   text: string;
 }
+/** One card. */
 export interface CardItem extends Sourced {
   title: string;
   body: string;
@@ -31,22 +33,27 @@ export interface CardItem extends Sourced {
   bigNumber?: string;
   back?: string;
 }
+/** One tab: its name and its text. */
 export interface TabItem extends Sourced {
   label: string;
   paragraphs: string[];
   bullets: string[];
 }
+/** One step of a stepper, or one slide of a deck. */
 export interface StepItem extends Sourced {
   title: string;
   body: string;
 }
+/** One item of an accordion: a label that opens its detail. */
 export interface AccordionItem extends Sourced {
   label: string;
   detail: string;
 }
+/** One row of a table: one cell for every column. */
 export interface TableRow extends Sourced {
   cells: string[];
 }
+/** One quiz question: its options, the index of the right one (from 0) and why it is right. */
 export interface QuizQuestion extends Sourced {
   q: string;
   options: string[];
@@ -68,6 +75,7 @@ export interface MediaItem {
   available: boolean;
 }
 
+/** A block of a section as it is drawn: one of the fixed formats the AI or an admin writes. Never HTML. */
 export type JourneyBlock =
   | ({ type: "text"; heading?: string; paragraphs: Part[]; bullets: Part[] } & Sourced)
   | ({ type: "cards"; mode: "static" | "flip" | "filter"; items: CardItem[] } & Sourced)
@@ -82,10 +90,13 @@ export type JourneyBlock =
 const MAX_TEXT = 2000;
 const MAX_ITEMS = 30;
 
+/** A text the server sent: trimmed and cut to the longest text allowed. Anything that is not a text is an empty text. */
 export const asText = (value: unknown): string => (typeof value === "string" ? value.trim().slice(0, MAX_TEXT) : "");
 const asOptional = (value: unknown): string | undefined => asText(value) || undefined;
+/** A list the server sent, cut to the most items allowed. Anything that is not an array is an empty list. */
 export const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value.slice(0, MAX_ITEMS) : []);
 const asTexts = (value: unknown): string[] => asList(value).map(asText).filter(Boolean);
+/** Whether a value is a plain object: not null and not an array. */
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 function readSources(value: unknown, sourceCount: number): number[] {

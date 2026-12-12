@@ -118,6 +118,7 @@ function sectionOf(raw: unknown): AdminSection {
   return section;
 }
 
+/** Adds a section to a stage of a product's journey. */
 export function useAddJourneySection() {
   return useJourneyChange<{ routeId: number; stage: StageKey; title: string; format: SectionFormat; prompt: string; showSources: boolean }, AdminSection>(async ({ routeId, stage, title, format, prompt, showSources }, token) =>
     sectionOf(await authedPost<unknown>(flightDeckServiceUrls.adminJourneySections(routeId), token, { stage, title, format, prompt: prompt.trim() || null, showSources })));
@@ -129,16 +130,19 @@ export function useUpdateJourneySection() {
     sectionOf(await authedPut<unknown>(flightDeckServiceUrls.adminJourneySection(sectionId), token, changes)));
 }
 
+/** Deletes a section, with what was written for it. */
 export function useDeleteJourneySection() {
   return useJourneyChange<{ sectionId: number }, void>(({ sectionId }, token) => authedDelete(flightDeckServiceUrls.adminJourneySection(sectionId), token));
 }
 
+/** Puts the sections of a stage in a new order. */
 export function useReorderJourneySections() {
   return useJourneyChange<{ routeId: number; stage: StageKey; sectionIds: number[] }, void>(async ({ routeId, stage, sectionIds }, token) => {
     await authedPut(flightDeckServiceUrls.adminJourneyOrder(routeId), token, { stage, sectionIds });
   });
 }
 
+/** Replaces the contents linked to a section. */
 export function useSetJourneyContents() {
   return useJourneyChange<{ sectionId: number; contentIds: number[] }, AdminSection>(async ({ sectionId, contentIds }, token) => sectionOf(await authedPut<unknown>(flightDeckServiceUrls.adminJourneyContents(sectionId), token, { contentIds })));
 }
@@ -202,6 +206,7 @@ export function usePublishJourneySection() {
   return useJourneyChange<{ sectionId: number; generatedAt: string }, AdminSection>(async ({ sectionId, generatedAt }, token) => sectionOf(await authedPost<unknown>(flightDeckServiceUrls.adminJourneyPublish(sectionId), token, { generatedAt })));
 }
 
+/** Takes a section's published text away from sellers. The draft stays. */
 export function useUnpublishJourneySection() {
   return useJourneyChange<{ sectionId: number }, AdminSection>(async ({ sectionId }, token) => sectionOf(await authedPost<unknown>(flightDeckServiceUrls.adminJourneyUnpublish(sectionId), token, {})));
 }

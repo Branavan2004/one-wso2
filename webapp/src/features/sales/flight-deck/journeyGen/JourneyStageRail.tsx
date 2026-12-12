@@ -18,6 +18,7 @@ import { Box, ButtonBase, Typography, useMediaQuery, useTheme } from "@wso2/oxyg
 import { WARM_INK } from "../flight/bold";
 import { STAGES, type StageKey } from "./journeyTypes";
 
+/** The id of the panel that the stage tabs control. */
 export const STAGE_PANEL_ID = "journey-stage-panel";
 
 /** The ten stages, one under the other on a wide screen and in a row to scroll on a narrow one. A filled ring says the stage has sections. */

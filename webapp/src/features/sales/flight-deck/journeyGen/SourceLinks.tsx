@@ -26,6 +26,7 @@ export interface SourcesValue {
   show: boolean;
 }
 
+/** The sources of the section being drawn, and whether to show them, for the parts that cite them. */
 export const SourcesContext = createContext<SourcesValue>({ sources: [], show: false });
 
 /** Where a source's content is: its page, with the content picked out, or nothing when its place is not known (or the reader can't open it). */

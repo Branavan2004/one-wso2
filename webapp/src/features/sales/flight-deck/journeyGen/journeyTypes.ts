@@ -16,12 +16,18 @@
 
 import { asText, isRecord, readBlocks, type JourneyBlock } from "./blockShapes";
 
+/** The key of a stage, as the backend stores it. */
 export type StageKey = "product" | "problems" | "icp" | "positioning" | "discovery" | "stories" | "plays" | "battlecards" | "pricing" | "certify";
 
+/** One of the fixed stages of a journey. */
 export interface StageDef {
+  /** What the backend stores for the stage. */
   key: StageKey;
+  /** The stage's place in the journey, from "1", as the text shown beside it. */
   number: string;
+  /** The stage's name. */
   title: string;
+  /** A short line under the name saying what the stage is for. */
   subtitle: string;
 }
 
@@ -39,18 +45,24 @@ export const STAGES: readonly StageDef[] = [
   { key: "certify", number: "10", title: "Get certified", subtitle: "Prove it" },
 ];
 
+/** The most characters a section title may have. The server holds the same limit. */
 export const SECTION_TITLE_MAX = 120;
+/** The most sections one stage may have. */
 export const SECTIONS_PER_STAGE_MAX = 20;
+/** The most contents that may be linked to one section. */
 export const SECTION_CONTENTS_MAX = 12;
 
 // A "contents only" section: how many contents, and how long the title and address of a link may be. The server holds the same limits.
 export const MEDIA_ITEMS_MAX = 12;
+/** The most characters the title of a link may have in a contents-only section. */
 export const MEDIA_TITLE_MAX = 200;
+/** The most characters the address of a link may have in a contents-only section. */
 export const MEDIA_LINK_MAX = 2000;
 
 const STAGE_KEYS = new Set<string>(STAGES.map((s) => s.key));
 const isStage = (value: unknown): value is StageKey => typeof value === "string" && STAGE_KEYS.has(value);
 
+/** A content a section was written from. Sources are numbered from 1 in the order they are listed, and the blocks cite those numbers. */
 export interface JourneySource {
   contentId: string;
   title: string;
@@ -63,6 +75,7 @@ export interface JourneySource {
   summarized?: boolean;
 }
 
+/** How a section is shown: one of the formats the AI writes, or "media" for the contents an admin chose, which has no AI text. */
 export type SectionFormat = "text" | "cards-static" | "cards-flip" | "cards-filter" | "tabs" | "steps-deck" | "steps-stepper" | "accordion" | "table" | "callout" | "quiz" | "media";
 
 /** The ways a section can be shown, as an admin picks them. The model only ever fills in the one chosen. */
@@ -81,13 +94,16 @@ export const FORMATS: readonly { value: SectionFormat; label: string; hint: stri
 ];
 /** A section that has no AI text: it shows the contents the admin chose (Library contents and links), large, one after another. */
 export const MEDIA_FORMAT = { value: "media", label: "Contents only (no AI)", hint: "Videos, documents and links you choose, shown large one after another. The AI is not used." } as const satisfies { value: SectionFormat; label: string; hint: string };
+/** Whether a format is the contents-only one. */
 export const isMediaFormat = (format: SectionFormat): boolean => format === MEDIA_FORMAT.value;
 
 const FORMAT_VALUES = new Set<string>([...FORMATS.map((f) => f.value), MEDIA_FORMAT.value]);
 const isFormat = (value: unknown): value is SectionFormat => typeof value === "string" && FORMAT_VALUES.has(value);
 
+/** The most characters an author's instruction may have. */
 export const PROMPT_MAX = 1000;
 
+/** Whether the AI is writing a section's draft, and why the last writing failed. `startedAt` and `message` are null when there is none. */
 export interface Generation {
   status: "idle" | "generating" | "failed";
   message: string | null;
@@ -95,6 +111,7 @@ export interface Generation {
   startedAt: string | null;
 }
 
+/** A Library content linked to a section. */
 export interface LinkedContent {
   contentId: number;
   title: string;
@@ -135,8 +152,10 @@ export interface SizePlan {
   contents: SizeContent[];
 }
 
+/** Whether a section has no draft yet, a draft that sellers cannot see yet, or a draft that is published. */
 export type SectionStatus = "empty" | "draft" | "published";
 
+/** A section as an admin sees it: its settings, the contents linked to it, its draft and its published copy (each null when there is none). */
 export interface AdminSection {
   sectionId: number;
   stage: StageKey;
@@ -158,12 +177,14 @@ export interface AdminSection {
   published: { blocks: JourneyBlock[]; sources: JourneySource[]; publishedBy: string; publishedAt: string; showSources: boolean } | null;
 }
 
+/** A product's journey as an admin reads it: every section, in every stage. */
 export interface AdminJourney {
   routeId: number;
   productName: string;
   sections: AdminSection[];
 }
 
+/** A published section as a seller reads it. */
 export interface SellerSection {
   sectionId: number;
   title: string;
@@ -172,12 +193,14 @@ export interface SellerSection {
   showSources: boolean;
 }
 
+/** A product's journey as a seller reads it: only published sections, by stage. */
 export interface SellerJourney {
   routeId: number;
   name: string;
   stages: { stage: StageKey; sections: SellerSection[] }[];
 }
 
+/** A product that has a journey, with how many published sections the reader may read. */
 export interface JourneyProduct {
   routeId: number;
   name: string;
@@ -185,6 +208,7 @@ export interface JourneyProduct {
   publishedSections: number;
 }
 
+/** A linked content the AI could not use, and why. */
 export interface ProblemContent {
   contentId: number;
   title: string;
@@ -275,6 +299,7 @@ function readContents(value: unknown): LinkedContent[] {
     });
 }
 
+/** An admin's section read from what the server sent, or null when it is not one. */
 export function readAdminSection(raw: unknown): AdminSection | null {
   if (!isRecord(raw)) return null;
   const sectionId = whole(raw.sectionId);
@@ -308,6 +333,7 @@ export function readAdminSection(raw: unknown): AdminSection | null {
   };
 }
 
+/** An admin's journey read from what the server sent, or null when it is not one. */
 export function readAdminJourney(raw: unknown): AdminJourney | null {
   if (!isRecord(raw)) return null;
   const routeId = whole(raw.routeId);
@@ -315,6 +341,7 @@ export function readAdminJourney(raw: unknown): AdminJourney | null {
   return { routeId, productName: asText(raw.productName), sections: entries(raw.sections).map(readAdminSection).filter((s): s is AdminSection => s !== null) };
 }
 
+/** A seller's journey read from what the server sent, or null when it is not one. */
 export function readSellerJourney(raw: unknown): SellerJourney | null {
   if (!isRecord(raw)) return null;
   const routeId = whole(raw.routeId);
@@ -336,6 +363,7 @@ export function readSellerJourney(raw: unknown): SellerJourney | null {
   return { routeId, name: asText(raw.name), stages };
 }
 
+/** The products read from what the server sent. One that cannot be read is left out, so the result may be empty. */
 export function readJourneyProducts(raw: unknown): JourneyProduct[] {
   return entries(raw)
     .filter(isRecord)

@@ -22,6 +22,7 @@ export const CHARS_PER_PAGE = 3000;
 /** The same figure the server uses to turn a number of characters into a number of words. */
 export const CHARS_PER_WORD = 6;
 
+/** A number with its digits grouped, for the admin to read ("400,000"). */
 export const formatChars = (n: number): string => n.toLocaleString("en-US");
 
 /** How much of each content to keep so that all fit in `total`: a short one keeps all of its text, and the room it does not use goes to the longer ones. The same sharing as the server's. */
@@ -36,6 +37,7 @@ export function fairShares(lengths: readonly number[], total: number): number[] 
   return shares;
 }
 
+/** What choosing contents to summarise would do: whether it can work, why not, and the size each content is shortened to. */
 export interface SummaryChoice {
   feasible: boolean;
   /** Why not, in words for the admin. */

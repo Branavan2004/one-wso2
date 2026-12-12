@@ -29,6 +29,7 @@ const hasHiddenCharacter = (text: string): boolean =>
     return code <= 0x1f || code === 0x7f || (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
   });
 
+/** Whether an address may be kept: https, a plain host, a usable port, and no spaces or markup. The same rule as the server's. */
 export const isValidMediaLink = (link: string): boolean => {
   const text = link.trim();
   if (text.length === 0 || text.length > MEDIA_LINK_MAX || !MEDIA_LINK.test(text) || hasHiddenCharacter(text)) return false;
