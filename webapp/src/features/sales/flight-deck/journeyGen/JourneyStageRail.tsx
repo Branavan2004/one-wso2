@@ -25,9 +25,17 @@ export default function JourneyStageRail({ counts, active, onChange }: { counts:
   // The same breakpoint as the layout below: a column from "md" up, a row under it.
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up("md"), { noSsr: true });
+  // The arrows of the layout move focus (Home and End go to the ends) and wrap around; Enter and Space then choose, as on any button.
+  const moveFocus = (event: React.KeyboardEvent, index: number) => {
+    const step = (wide ? { ArrowDown: 1, ArrowUp: -1 } : { ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[event.key];
+    const target = step !== undefined ? (index + step + STAGES.length) % STAGES.length : event.key === "Home" ? 0 : event.key === "End" ? STAGES.length - 1 : -1;
+    if (target < 0) return;
+    event.preventDefault();
+    document.getElementById(`journey-tab-${STAGES[target].key}`)?.focus();
+  };
   return (
     <Box role="tablist" aria-label="Journey stages" aria-orientation={wide ? "vertical" : "horizontal"} sx={{ display: "flex", flexDirection: { xs: "row", md: "column" }, gap: { xs: 1, md: 0.5 }, overflowX: { xs: "auto", md: "visible" }, pb: { xs: 1, md: 0 } }}>
-      {STAGES.map((stage) => {
+      {STAGES.map((stage, index) => {
         const selected = stage.key === active;
         const count = counts[stage.key] ?? 0;
         return (
@@ -37,6 +45,9 @@ export default function JourneyStageRail({ counts, active, onChange }: { counts:
             id={`journey-tab-${stage.key}`}
             aria-selected={selected}
             aria-controls={STAGE_PANEL_ID}
+            // Only the chosen stage is a Tab stop: Tab enters the list there and then leaves it, and the arrows move between the stages.
+            tabIndex={selected ? 0 : -1}
+            onKeyDown={(event: React.KeyboardEvent) => moveFocus(event, index)}
             onClick={() => onChange(stage.key)}
             sx={{ display: "flex", alignItems: "center", gap: 1.5, flexShrink: 0, width: { xs: "auto", md: "100%" }, minWidth: { xs: 190, md: 0 }, textAlign: "left", justifyContent: "flex-start", p: 1.25, borderRadius: "18px", border: "1px solid", borderColor: selected ? "var(--fd-line)" : "transparent", color: "var(--fd-ink)", bgcolor: selected ? "var(--fd-panel)" : "transparent", boxShadow: selected ? "var(--fd-shadow)" : "none", "&:hover": { bgcolor: "var(--fd-panel-hover)" }, "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main" } }}
           >
