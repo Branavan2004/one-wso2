@@ -19,7 +19,7 @@ import { isPreviewEnabled } from "@config/previewFeatures";
 import { libraryPath } from "../../smartSearch/smartSearchPaths";
 import { SALES_FLIGHT_DECK_SEARCH_PATH } from "../flightDeckPaths";
 
-// My Board and Sales journeys are always quick links; an admin adds up to four more pages.
+// My Board is always a quick link, and so is Sales journeys while the AI Sales Journey is switched on; an admin adds up to four more pages.
 
 import { flightDeckPagePath, SALES_FLIGHT_DECK_BOARD_PATH, SALES_FLIGHT_DECK_JOURNEYS_PATH } from "../flightDeckPaths";
 import type { FlightDeckRoute } from "../api/flightDeckTypes";
