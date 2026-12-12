@@ -48,13 +48,12 @@ beforeEach(() => {
 });
 
 describe("the list of products with a journey", () => {
-  it("shows each product that has something published, with how many sections, and a link to its journey", () => {
+  it("shows each product that has something published, with a link to its journey and no count", () => {
     open();
     const items = within(screen.getByRole("list", { name: "Products" })).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Choreo" })).toHaveAttribute("href", "/sales/flight-deck/journeys/choreo");
-    expect(screen.getByText("5 sections published")).toBeInTheDocument();
-    expect(screen.getByText("1 section published")).toBeInTheDocument();
+    expect(screen.queryByText(/sections? published/)).not.toBeInTheDocument();
   });
 
   it("leaves out a product with nothing published, for everyone but an admin", () => {

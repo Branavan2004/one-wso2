@@ -85,7 +85,7 @@ function GeneratedJourneysPage() {
                   </Box>
                   <Box sx={{ p: "16px 18px" }}>
                     <Typography sx={{ fontWeight: 600, fontSize: 16, lineHeight: 1.3, overflowWrap: "anywhere" }}>{p.name}</Typography>
-                    <Typography sx={{ mt: 0.5, fontSize: 13, color: "var(--fd-muted)" }}>{p.publishedSections === 0 ? "Nothing published yet" : `${p.publishedSections} ${p.publishedSections === 1 ? "section" : "sections"} published`}</Typography>
+                    {p.publishedSections === 0 && <Typography sx={{ mt: 0.5, fontSize: 13, color: "var(--fd-muted)" }}>Nothing published yet</Typography>}
                   </Box>
                 </CardActionArea>
               </Card>
