@@ -84,17 +84,22 @@ describe("reading journeys", () => {
     await waitFor(() => expect(admin.result.current.isError).toBe(true), { timeout: 5000 });
   });
 
-  it("asks for nothing without a product, or when not signed in", () => {
-    renderHook(() => useJourney(null), { wrapper });
+  it("asks for nothing without a product, or when not signed in", async () => {
+    const noProduct = renderHook(() => useJourney(null), { wrapper });
     mocks.ready = false;
-    renderHook(() => useJourneyProducts(), { wrapper });
-    renderHook(() => useAdminJourney(3, true), { wrapper });
+    const products = renderHook(() => useJourneyProducts(), { wrapper });
+    const admin = renderHook(() => useAdminJourney(3, true), { wrapper });
+    // The query function waits for the access token before it asks, so let that pass before checking: without the guards these would be fetching.
+    await act(async () => {});
+    for (const hook of [noProduct, products, admin]) expect(hook.result.current.fetchStatus).toBe("idle");
     expect(mocks.get).not.toHaveBeenCalled();
   });
 
   it("reads the admin journey only when asked to, and always fresh", async () => {
     mocks.get.mockResolvedValue({ routeId: 3, productName: "Choreo", sections: [section(), { nope: 1 }] });
-    renderHook(() => useAdminJourney(3, false), { wrapper });
+    const off = renderHook(() => useAdminJourney(3, false), { wrapper });
+    await act(async () => {});
+    expect(off.result.current.fetchStatus).toBe("idle");
     expect(mocks.get).not.toHaveBeenCalled();
     const { result } = renderHook(() => useAdminJourney(3, true), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
