@@ -22,7 +22,7 @@ import { MemoryRouter } from "react-router";
 vi.setConfig({ testTimeout: 30_000 });
 
 const mocks = vi.hoisted(() => ({
-  gate: { isAdmin: false, isResolving: false } as { isAdmin: boolean; isResolving: boolean },
+  gate: { isAdmin: false, isResolving: false } as { isAdmin: boolean; isResolving: boolean; isError?: boolean; retry?: () => void },
   basis: { configured: true, subState: { status: "ready" } as { status: string } },
   retryIdentity: vi.fn(),
   products: {} as Record<string, unknown>,
@@ -98,6 +98,17 @@ describe("the list of products with a journey", () => {
     mocks.gate = { isAdmin: false, isResolving: true };
     open();
     expect(screen.getByLabelText("Loading the journeys")).toBeInTheDocument();
+  });
+
+  it("says so, with a retry, when the access check fails, instead of showing a list for a seller", async () => {
+    const retry = vi.fn();
+    mocks.products = ok([product(1, "Choreo", 2), product(2, "Ballerina", 0)]);
+    mocks.gate = { isAdmin: false, isResolving: false, isError: true, retry };
+    open();
+    expect(screen.getByText("Couldn't check your access, so the journeys can't load yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Choreo" })).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalled();
   });
 
   it("offers a retry when it can't load", async () => {

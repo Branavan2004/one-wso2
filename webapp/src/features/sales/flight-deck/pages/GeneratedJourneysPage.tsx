@@ -53,6 +53,9 @@ function GeneratedJourneysPage() {
     body = <Alert severity="info">Flight Deck isn&apos;t connected yet. Set <code>ONE_WSO2_SMART_SEARCH_BACKEND_URL</code> in <code>public/config.js</code> and reload.</Alert>;
   } else if (subState.status === "error") {
     body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={retryIdentity}>Retry</Button>}>Couldn&apos;t confirm who you are, so the journeys can&apos;t load yet.</Alert>;
+  } else if (gate.isError) {
+    // Without a successful check nobody is known to be a seller: an admin would lose the unpublished products from the list.
+    body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={gate.retry}>Retry</Button>}>Couldn&apos;t check your access, so the journeys can&apos;t load yet.</Alert>;
   } else if (products.isError && !products.data) {
     body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void products.refetch()}>Retry</Button>}>Couldn&apos;t load the journeys.</Alert>;
   } else if (products.isPending || gate.isResolving) {
