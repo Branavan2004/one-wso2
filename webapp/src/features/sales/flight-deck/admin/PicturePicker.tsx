@@ -23,7 +23,7 @@ type PictureMode = "auto" | "scene" | "link";
 
 const modeOf = (value: string): PictureMode => (value.trim() === "" ? "auto" : sceneOfValue(value) ? "scene" : "link");
 
-export default function PicturePicker({ value, error, onChange, autoText = "Shows the material itself when it can be shown (Slides, Sheets, Docs, Drive files, YouTube). Anything else gets a picture from the image library." }: { value: string; error?: string; onChange: (value: string) => void; autoText?: string }) {
+export default function PicturePicker({ value, error, onChange, label = "Thumbnail", autoText = "Shows the material itself when it can be shown (Slides, Sheets, Docs, Drive files, YouTube). Anything else gets a picture from the image library." }: { value: string; error?: string; onChange: (value: string) => void; label?: string; autoText?: string }) {
   const [mode, setMode] = useState<PictureMode>(() => modeOf(value));
   const chosen = sceneOfValue(value);
   const choose = (next: PictureMode | null) => {
@@ -33,8 +33,8 @@ export default function PicturePicker({ value, error, onChange, autoText = "Show
   };
   return (
     <Box>
-      <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.75 }}>Thumbnail</Typography>
-      <ToggleButtonGroup exclusive size="small" value={mode} onChange={(_, next: PictureMode | null) => choose(next)} aria-label="Where the picture comes from">
+      <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.75 }}>{label}</Typography>
+      <ToggleButtonGroup exclusive size="small" value={mode} onChange={(_, next: PictureMode | null) => choose(next)} aria-label={label === "Thumbnail" ? "Where the picture comes from" : `Where the picture comes from: ${label}`}>
         <ToggleButton value="auto">Default</ToggleButton>
         <ToggleButton value="scene">Image library</ToggleButton>
         <ToggleButton value="link">Picture address</ToggleButton>

@@ -3126,6 +3126,22 @@ export const flightDeckServiceUrls = {
   publishHomeLayout: (basedOn: string): string => `${smartSearchBackendUrl}/admin/home-layout?basedOn=${encodeURIComponent(basedOn)}`,
   // The Home quick links and cards that go when that page, section or content is deleted.
   homeUsage: (kind: "routeId" | "sectionId" | "contentId", id: number): string => `${smartSearchBackendUrl}/admin/home-usage?${kind}=${id}`,
+  // Sales journeys: the products and one product's published journey (anyone), and the admin side of the same.
+  generatedJourneyProducts: (): string => `${smartSearchBackendUrl}/journey/products`,
+  generatedJourneyProduct: (routeId: number): string => `${smartSearchBackendUrl}/journey/products/${routeId}`,
+  adminJourney: (routeId: number): string => `${smartSearchBackendUrl}/admin/journey/products/${routeId}`,
+  adminJourneySections: (routeId: number): string => `${smartSearchBackendUrl}/admin/journey/products/${routeId}/sections`,
+  adminJourneyOrder: (routeId: number): string => `${smartSearchBackendUrl}/admin/journey/products/${routeId}/order`,
+  adminJourneySection: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}`,
+  adminJourneyContents: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/contents`,
+  adminJourneyGenerate: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/generate`,
+  adminJourneyPublish: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/publish`,
+  adminJourneyUnpublish: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/unpublish`,
+  adminJourneySize: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/size`,
+  adminJourneySummarize: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/summarize`,
+  adminJourneyMedia: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/media`,
+  adminJourneyDraft: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/draft`,
+  adminJourneyUndo: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/undo`,
   pin: (): string => `${smartSearchBackendUrl}/users/me/pinned-contents`,
   unpin: (contentId: number): string => `${smartSearchBackendUrl}/users/me/pinned-contents/${contentId}`,
   // The backend flips the caller's like each time this is called.

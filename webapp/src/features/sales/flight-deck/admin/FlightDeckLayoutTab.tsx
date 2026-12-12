@@ -14,6 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { isPreviewEnabled } from "@config/previewFeatures";
 import { useState } from "react";
 import { Alert, Autocomplete, Box, Button, Card, Chip, IconButton, Menu, MenuItem, Skeleton, Stack, Switch, TextField, Tooltip, Typography } from "@wso2/oxygen-ui";
 import { ChevronDownIcon, ChevronUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "@wso2/oxygen-ui-icons-react";
@@ -189,7 +190,7 @@ function LayoutEditor({ published, onMessage, reload }: { published: PublishedHo
                 <MenuItem key={type} disabled={!canAddCard(draft, type)} onClick={() => addCard(type)}>
                   <Box>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>{CARD_LABEL[type].label}</Typography>
-                    <Typography variant="caption" color="text.secondary">{CARD_LABEL[type].once && draft.today.some((c) => c.type === type) ? "Already on the briefing" : CARD_LABEL[type].hint}</Typography>
+                    <Typography variant="caption" color="text.secondary">{CARD_LABEL[type].once && draft.today.some((c) => c.type === type) ? "Already on the briefing" : type === "journey" && isPreviewEnabled("aiSalesJourney") ? "A path for each product" : CARD_LABEL[type].hint}</Typography>
                   </Box>
                 </MenuItem>
               ))}
@@ -227,7 +228,7 @@ function LayoutEditor({ published, onMessage, reload }: { published: PublishedHo
               <Box sx={{ flex: 1 }}><Typography sx={{ fontWeight: 600 }}>My Board</Typography><Typography variant="caption" color="text.secondary">Always shown, first</Typography></Box>
             </Box>
             <Box sx={rowSx}>
-              <Box sx={{ flex: 1 }}><Typography sx={{ fontWeight: 600 }}>Sales journeys</Typography><Typography variant="caption" color="text.secondary">Always shown, last. Coming soon.</Typography></Box>
+              <Box sx={{ flex: 1 }}><Typography sx={{ fontWeight: 600 }}>Sales journeys</Typography><Typography variant="caption" color="text.secondary">{isPreviewEnabled("aiSalesJourney") ? "Always shown, last. Opens the Sales journeys." : "Always shown, last. Coming soon."}</Typography></Box>
             </Box>
             <Box sx={{ ...rowSx, display: "block", pt: 2 }}>
               {routes.isError ? (

@@ -57,6 +57,10 @@ vi.mock("./useAdminContent", () => ({
 }));
 
 import FlightDeckLayoutTab from "./FlightDeckLayoutTab";
+import { aiJourneyOn, restoreFlags, setAiJourney } from "../testFlags";
+
+beforeEach(aiJourneyOn);
+afterEach(restoreFlags);
 
 const route = (routeId: number, path: string, menuItem: string, over: Partial<FlightDeckRoute> = {}): FlightDeckRoute => ({ routeId, path, menuItem, routeOrder: routeId, children: [], isRouteVisible: true, ...over });
 const row = (contentId: number, over: Partial<AdminContentRow> = {}): AdminContentRow => ({
@@ -150,6 +154,26 @@ describe("the layout tab", () => {
     expect(screen.getByText(/Always shown, first/)).toBeInTheDocument();
     expect(screen.getByText(/Always shown, last/)).toBeInTheDocument();
     expect(screen.getAllByText("Products").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the Sales journey card and the Sales journeys quick link in the editor while the AI Sales Journey is switched off, as coming soon", async () => {
+    setAiJourney(false);
+    const user = userEvent.setup();
+    renderTab();
+    expect(screen.getByText("Always shown, last. Coming soon.")).toBeInTheDocument();
+    expect(screen.getByText("The tiles under the Ask bar. My Board and Sales journeys are always there.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Sales journey" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Add card/ }));
+    expect(screen.getByRole("menuitem", { name: /Sales journey/ })).toHaveTextContent("Already on the briefing");
+  });
+
+  it("says what the Sales journey card and tile do while the AI Sales Journey is switched on", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    expect(screen.getByText("Always shown, last. Opens the Sales journeys.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete Sales journey" }));
+    await user.click(screen.getByRole("button", { name: /Add card/ }));
+    expect(screen.getByRole("menuitem", { name: /Sales journey/ })).toHaveTextContent("A path for each product");
   });
 });
 

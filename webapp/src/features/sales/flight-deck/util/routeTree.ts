@@ -16,6 +16,7 @@
 
 
 import type { FlightDeckRoute } from "../api/flightDeckTypes";
+import { productSlugOf } from "../flightDeckPaths";
 
 export const PRODUCTS_PATH = "/products";
 
@@ -54,6 +55,20 @@ export function findRouteOrNamed(tree: readonly FlightDeckRoute[] | undefined, p
 /** The pages under a page that people may open, in navigation order. Flight Deck treats a page not marked visible as hidden. */
 export function visibleChildren(route: FlightDeckRoute | undefined): FlightDeckRoute[] {
   return (route?.children ?? []).filter((c) => c && c.isRouteVisible === true && typeof c.path === "string" && c.path.startsWith("/")).sort((a, b) => a.routeOrder - b.routeOrder);
+}
+
+/** Whether a page is a product: one directly under the Products page. Only products have a Sales Journey. */
+export function isProductPage(tree: readonly FlightDeckRoute[] | undefined, routeId: number): boolean {
+  const products = findRouteOrNamed(tree, PRODUCTS_PATH, "Products");
+  return Boolean(products && nodesOf(products.children).some((c) => c.routeId === routeId));
+}
+
+/** The product whose page is named `slug` ("api-manager" finds "/products/api-manager"): one directly under the Products page. */
+export function findProductBySlug(tree: readonly FlightDeckRoute[] | undefined, slug: string): FlightDeckRoute | undefined {
+  const products = findRouteOrNamed(tree, PRODUCTS_PATH, "Products");
+  const want = slug.trim().toLowerCase();
+  if (!want) return undefined;
+  return nodesOf(products?.children).find((c) => typeof c.path === "string" && productSlugOf(c.path)?.toLowerCase() === want);
 }
 
 /** The main parts of the navigation bar people may open, apart from Products. */

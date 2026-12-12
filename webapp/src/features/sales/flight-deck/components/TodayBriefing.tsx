@@ -13,6 +13,7 @@
 // KIND, either express or implied.  See the License for the
 // specific language governing permissions and limitations
 
+import { isPreviewEnabled } from "@config/previewFeatures";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Box, Button, CardActionArea, Skeleton, Stack, Typography } from "@wso2/oxygen-ui";
@@ -26,7 +27,7 @@ import { useRoutes } from "../api/useFlightDeckPages";
 import type { FlightDeckContent } from "../api/flightDeckTypes";
 import { CARD_LABEL, cardLive, type CardSize, type HomeCard } from "../layout/homeLayout";
 import { useLocalToday } from "../util/useLocalToday";
-import { pagePathFrom, flightDeckPagePath, SALES_FLIGHT_DECK_MUST_READS_PATH } from "../flightDeckPaths";
+import { pagePathFrom, flightDeckPagePath, SALES_FLIGHT_DECK_JOURNEYS_PATH, SALES_FLIGHT_DECK_MUST_READS_PATH } from "../flightDeckPaths";
 import { isVideo } from "../util/contentLook";
 import { sceneOfValue } from "../util/contentPicture";
 import { findRoute } from "../util/routeTree";
@@ -129,6 +130,19 @@ function MustReadsCard({ onOpen }: { onOpen: (item: FlightDeckContent) => void }
   );
 }
 
+function JourneyCard() {
+  return (
+    <Frame>
+      <Eyebrow>Learn the pitch</Eyebrow>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>One path for each product, from what it is to getting certified.</Typography>
+      <Box sx={{ mt: "auto", minWidth: 0 }}>
+        <Typography component="h3" sx={TITLE_SX}>Sales journey</Typography>
+        <Button component={Link} to={SALES_FLIGHT_DECK_JOURNEYS_PATH} size="small" endIcon={<ArrowRightIcon size={14} />} sx={{ color: HUD_LINK, px: 0 }}>Open the journeys</Button>
+      </Box>
+    </Frame>
+  );
+}
+
 interface Chosen {
   eyebrow: string;
   title: string;
@@ -210,8 +224,9 @@ function CardView({ card, onOpen }: { card: HomeCard; onOpen: (item: FlightDeckC
       return <RecentCard onOpen={onOpen} />;
     case "mustReads":
       return <MustReadsCard onOpen={onOpen} />;
-    default:
-      return <Placeholder label={CARD_LABEL[card.type].label} />;
+    case "journey":
+      // While the AI Sales Journey is off, the card is the "coming soon" one it has always been.
+      return isPreviewEnabled("aiSalesJourney") ? <JourneyCard /> : <Placeholder label={CARD_LABEL[card.type].label} />;
   }
 }
 

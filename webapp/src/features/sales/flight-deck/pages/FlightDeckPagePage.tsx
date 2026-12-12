@@ -13,6 +13,7 @@
 // KIND, either express or implied.  See the License for the
 // specific language governing permissions and limitations
 
+import { isPreviewEnabled } from "@config/previewFeatures";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Alert, Box, Button, Divider, Snackbar, Typography } from "@wso2/oxygen-ui";
@@ -37,11 +38,12 @@ import FallbackImage from "../components/FallbackImage";
 import PictureTile from "../components/PictureTile";
 import { useBalancedRow } from "../util/useBalancedRow";
 import { HeroFrame } from "../components/WingmanHero";
-import { pagePathFrom, flightDeckPagePath, SALES_FLIGHT_DECK_LIBRARY_PATH } from "../flightDeckPaths";
+import ProductViewToggle from "../components/ProductViewToggle";
+import { pagePathFrom, flightDeckPagePath, journeyPath, SALES_FLIGHT_DECK_LIBRARY_PATH } from "../flightDeckPaths";
 import { openTargetOf } from "../util/contentLook";
 import { deepLinkFrom } from "../util/deepLink";
 import { cssOf, hasStyle } from "../util/pageStyle";
-import { findRoute, flattenRoutes, normalPath, visibleChildren } from "../util/routeTree";
+import { findRoute, flattenRoutes, isProductPage, normalPath, visibleChildren } from "../util/routeTree";
 import { withFlightScope } from "../flight/FlightScope";
 
 function Unavailable({ text }: { text: string }) {
@@ -229,6 +231,7 @@ function PageScreen() {
             )
           }
         >
+          {isPreviewEnabled("aiSalesJourney") && route && isProductPage(routes.data, route.routeId) && <ProductViewToggle active="content" journeyTo={journeyPath(route.path)} contentTo={flightDeckPagePath(route.path)} />}
           {details.data?.description?.trim() && <Typography sx={{ maxWidth: 560, color: "rgba(226,232,240,.82)", overflowWrap: "anywhere" }} style={cssOf(details.data.customPageTheme?.description)}>{details.data.description.trim()}</Typography>}
         </HeroFrame>
       )}
