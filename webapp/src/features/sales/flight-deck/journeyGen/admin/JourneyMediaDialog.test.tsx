@@ -101,10 +101,10 @@ describe("choosing the contents of a contents-only section", () => {
   it("saves a link that is typed in without a click on Add this link, after the others", async () => {
     show([contentItem(5, "Webinar")]);
     await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "Drive video");
-    await userEvent.type(screen.getByRole("textbox", { name: "Address (https://…)" }), "https://drive.google.com/file/d/1hdUMOQdmArlCzVARtouUkTL1RhaESR4o/view?usp=sharing");
+    await userEvent.type(screen.getByRole("textbox", { name: "Address (https://…)" }), "https://drive.google.com/file/d/test-file-id/view?usp=sharing");
     expect(screen.getByText(/It is saved with the others when you click Save/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save as the new draft" }));
-    await waitFor(() => expect(mocks.onSubmit).toHaveBeenCalledWith([{ kind: "content", contentId: 5 }, { kind: "link", title: "Drive video", link: "https://drive.google.com/file/d/1hdUMOQdmArlCzVARtouUkTL1RhaESR4o/view?usp=sharing" }]));
+    await waitFor(() => expect(mocks.onSubmit).toHaveBeenCalledWith([{ kind: "content", contentId: 5 }, { kind: "link", title: "Drive video", link: "https://drive.google.com/file/d/test-file-id/view?usp=sharing" }]));
   });
 
   it("saves a first link on its own, with nothing from the Library", async () => {

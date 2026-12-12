@@ -137,9 +137,9 @@ describe("mediaPlanOf", () => {
   });
 
   it("frames a Google Drive video by its preview, whatever the share address ends with", () => {
-    const drive = "https://drive.google.com/file/d/1hdUMOQdmArlCzVARtouUkTL1RhaESR4o/view?usp=sharing";
-    expect(mediaPlanOf(link(drive), [])).toEqual({ kind: "frame", src: "https://drive.google.com/file/d/1hdUMOQdmArlCzVARtouUkTL1RhaESR4o/preview" });
-    expect(mediaPlanOf(link("https://drive.google.com/open?id=1hdUMOQdmArlCzVARtouUkTL1RhaESR4o"), [])).toEqual({ kind: "frame", src: "https://drive.google.com/file/d/1hdUMOQdmArlCzVARtouUkTL1RhaESR4o/preview" });
+    const drive = "https://drive.google.com/file/d/test-file-id/view?usp=sharing";
+    expect(mediaPlanOf(link(drive), [])).toEqual({ kind: "frame", src: "https://drive.google.com/file/d/test-file-id/preview" });
+    expect(mediaPlanOf(link("https://drive.google.com/open?id=test-file-id"), [])).toEqual({ kind: "frame", src: "https://drive.google.com/file/d/test-file-id/preview" });
   });
 
   it("checks any other page before framing it, and opens a blocked one in a new window", () => {
