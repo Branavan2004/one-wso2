@@ -23,11 +23,13 @@ vi.setConfig({ testTimeout: 30_000 });
 const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
   loaded: true,
+  failed: false,
+  fetchNextPage: vi.fn(),
   onSubmit: vi.fn(),
   onClose: vi.fn(),
 }));
 vi.mock("../../admin/useAdminContent", () => ({
-  useAdminContentPicker: () => ({ data: mocks.loaded ? { pages: [{ items: mocks.rows, total: mocks.rows.length }] } : undefined, isError: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() }),
+  useAdminContentPicker: () => ({ data: mocks.loaded ? { pages: [{ items: mocks.rows, total: mocks.rows.length }] } : undefined, isError: mocks.failed, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: mocks.fetchNextPage, refetch: vi.fn() }),
 }));
 vi.mock("../../api/useLinkCheck", () => ({ useBlockedFrames: () => ({ data: [] }) }));
 
@@ -47,6 +49,8 @@ beforeEach(() => {
   mocks.onSubmit.mockResolvedValue(null);
   mocks.rows = [row(1, "Product tour"), row(2, "Security webinar"), row(3, "Pricing deck", "slides")];
   mocks.loaded = true;
+  mocks.failed = false;
+  mocks.fetchNextPage.mockReset();
 });
 
 describe("choosing the contents of a contents-only section", () => {
@@ -278,6 +282,17 @@ describe("choosing the contents of a contents-only section", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save as the new draft" }));
     expect(await screen.findByText("The contents changed since you opened them. Close this and open the new ones.")).toBeInTheDocument();
     expect(mocks.onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps the contents that loaded, says so, and offers a retry, when more cannot be loaded", async () => {
+    mocks.failed = true;
+    show();
+    expect(screen.getByRole("button", { name: "Add Product tour" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Pricing deck" })).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(within(alert).getByText("Couldn't load more.")).toBeInTheDocument();
+    await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(mocks.fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
   it("waits while the Library loads, and says when nothing is found", () => {
