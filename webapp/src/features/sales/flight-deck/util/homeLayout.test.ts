@@ -14,9 +14,13 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FlightDeckRoute } from "../api/flightDeckTypes";
 import { askPath, quickTilesFor } from "./homeLayout";
+import { aiJourneyOn, restoreFlags, setAiJourney } from "../testFlags";
+
+beforeEach(aiJourneyOn);
+afterEach(restoreFlags);
 
 const route = (routeId: number, path: string, menuItem: string, over: Partial<FlightDeckRoute> = {}): FlightDeckRoute => ({ routeId, path, menuItem, routeOrder: routeId, children: [], isRouteVisible: true, ...over });
 const tree: FlightDeckRoute[] = [route(2, "/essential", "Essential"), route(3, "/products", "Products", { children: [route(31, "/products/api", "API Platform")] }), route(4, "/secret", "Secret", { isRouteVisible: false })];
@@ -28,7 +32,14 @@ describe("quickTilesFor", () => {
     expect(waiting).toBe(0);
     expect(tiles[1].to).toBe("/sales/flight-deck/library/page?path=%2Fproducts");
     expect(tiles[0].to).toBe("/sales/flight-deck/board");
-    expect(tiles[3].to).toBe("/sales/flight-deck/soon?page=Sales%20journeys");
+    expect(tiles[3].to).toBe("/sales/flight-deck/journeys");
+  });
+
+  it("has no Sales journeys tile while the AI Sales Journey is switched off", () => {
+    setAiJourney(false);
+    expect(quickTilesFor(["/products", "/essential"], tree).tiles.map((t) => t.label)).toEqual(["My Board", "Products", "Essential"]);
+    expect(quickTilesFor([], tree).tiles.map((t) => t.label)).toEqual(["My Board"]);
+    expect(quickTilesFor(["/products"], undefined).tiles.map((t) => t.label)).toEqual(["My Board"]);
   });
 
   it("can reach a page inside a page", () => {

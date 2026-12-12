@@ -57,6 +57,10 @@ vi.mock("./useAdminContent", () => ({
 }));
 
 import FlightDeckLayoutTab from "./FlightDeckLayoutTab";
+import { aiJourneyOn, restoreFlags, setAiJourney } from "../testFlags";
+
+beforeEach(aiJourneyOn);
+afterEach(restoreFlags);
 
 const route = (routeId: number, path: string, menuItem: string, over: Partial<FlightDeckRoute> = {}): FlightDeckRoute => ({ routeId, path, menuItem, routeOrder: routeId, children: [], isRouteVisible: true, ...over });
 const row = (contentId: number, over: Partial<AdminContentRow> = {}): AdminContentRow => ({
@@ -150,6 +154,17 @@ describe("the layout tab", () => {
     expect(screen.getByText(/Always shown, first/)).toBeInTheDocument();
     expect(screen.getByText(/Always shown, last/)).toBeInTheDocument();
     expect(screen.getAllByText("Products").length).toBeGreaterThan(0);
+  });
+
+  it("does not offer the Sales journey card or the Sales journeys quick link while the AI Sales Journey is switched off", async () => {
+    setAiJourney(false);
+    const user = userEvent.setup();
+    renderTab();
+    expect(screen.queryByText(/Always shown, last/)).not.toBeInTheDocument();
+    expect(screen.getByText("The tiles under the Ask bar. My Board is always there.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Add card/ }));
+    expect(screen.getByRole("menuitem", { name: /Page card/ })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Sales journey/ })).not.toBeInTheDocument();
   });
 });
 

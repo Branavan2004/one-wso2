@@ -69,6 +69,10 @@ vi.mock("../api/useFlightDeckHome", () => ({
 }));
 
 import FlightDeckHomePage from "./FlightDeckHomePage";
+import { aiJourneyOn, restoreFlags, setAiJourney } from "../testFlags";
+
+beforeEach(aiJourneyOn);
+afterEach(restoreFlags);
 
 const content = (id: number, over: Partial<FlightDeckContent> = {}): FlightDeckContent => ({
   contentId: id,
@@ -146,7 +150,7 @@ describe("Flight Deck Home", () => {
   it("shows Today's briefing with six cards, in order, and placeholders for the ones not set up or built yet", () => {
     renderPage();
     expect(screen.getByText("Today's briefing")).toBeInTheDocument();
-    expect(screen.getAllByText("Coming soon")).toHaveLength(4);
+    expect(screen.getAllByText("Coming soon")).toHaveLength(3);
     for (const label of ["Launch", "Event hub", "Must-reads", "Deal win", "Sales journey"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
@@ -192,9 +196,23 @@ describe("Flight Deck Home", () => {
     expect(screen.getByRole("link", { name: "My Board" })).toHaveAttribute("href", "/sales/flight-deck/board");
   });
 
-  it("points a page that hasn't moved yet at its coming-soon page", () => {
+  it("opens the Sales journeys list from the Sales journeys tile", () => {
     renderPage();
-    expect(screen.getByRole("link", { name: "Sales journeys" })).toHaveAttribute("href", "/sales/flight-deck/soon?page=Sales%20journeys");
+    expect(screen.getByRole("link", { name: "Sales journeys" })).toHaveAttribute("href", "/sales/flight-deck/journeys");
+  });
+
+  it("shows nothing of the AI Sales Journey while it is switched off: no tile, no card", () => {
+    setAiJourney(false);
+    renderPage();
+    expect(screen.queryByRole("link", { name: "Sales journeys" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open the journeys" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Learn the pitch")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My Board" })).toBeInTheDocument();
+  });
+
+  it("opens the Sales journeys list from the Sales journey card on the briefing", () => {
+    renderPage();
+    expect(screen.getByRole("link", { name: "Open the journeys" })).toHaveAttribute("href", "/sales/flight-deck/journeys");
   });
 
   it("shows an item's details when its card is clicked, and opens the link from there", async () => {

@@ -77,6 +77,10 @@ vi.mock("../api/useFlightDeckPages", () => ({
 vi.mock("../flight/art", async (original) => ({ ...(await original<typeof import("../flight/art")>()), FlightScene: ({ scene }: { scene: string }) => <i data-testid="scene" data-scene={scene} /> }));
 
 import FlightDeckPagePage from "./FlightDeckPagePage";
+import { aiJourneyOn, restoreFlags, setAiJourney } from "../testFlags";
+
+beforeEach(aiJourneyOn);
+afterEach(restoreFlags);
 
 const content = (id: number, over: Partial<FlightDeckContent> = {}): FlightDeckContent => ({
   contentId: id,
@@ -114,6 +118,41 @@ beforeEach(() => {
   [mocks.trackView, mocks.refetch, mocks.fetchNextPage, mocks.retryIdentity].forEach((m) => m.mockReset());
 });
 afterEach(() => vi.restoreAllMocks());
+
+describe("the Sales journey switch of a product page", () => {
+  it("opens that product's journey, on a page directly under Products", () => {
+    renderPage("/products/api");
+    expect(screen.getByRole("link", { name: "Sales journey" })).toHaveAttribute("href", "/sales/flight-deck/journeys/31");
+  });
+
+  it("is on a product that is hidden too, which only an admin can open", () => {
+    mocks.admin = true;
+    renderPage("/products/old");
+    expect(screen.getByRole("link", { name: "Sales journey" })).toHaveAttribute("href", "/sales/flight-deck/journeys/32");
+  });
+
+  it("is not there while the AI Sales Journey is switched off, on a product page or any other", () => {
+    setAiJourney(false);
+    mocks.admin = true;
+    renderPage("/products/api");
+    expect(screen.queryByRole("link", { name: "Sales journey" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "All content" })).not.toBeInTheDocument();
+  });
+
+  it("is not on the Products page itself", () => {
+    renderPage("/products");
+    expect(screen.queryByRole("link", { name: "Sales journey" })).not.toBeInTheDocument();
+  });
+
+  it("is not on a page under a product, or on a page that is not a product", () => {
+    mocks.routes = ready([route(3, "/products", { children: [route(31, "/products/api", { children: [route(311, "/products/api/deep")] })] }), route(4, "/essentials")]);
+    renderPage("/products/api/deep");
+    expect(screen.queryByRole("link", { name: "Sales journey" })).not.toBeInTheDocument();
+    cleanup();
+    renderPage("/essentials");
+    expect(screen.queryByRole("link", { name: "Sales journey" })).not.toBeInTheDocument();
+  });
+});
 
 describe("a page before the page tree is known", () => {
   it("shows nothing of the page while the tree loads, even when the page's own details have arrived", () => {
