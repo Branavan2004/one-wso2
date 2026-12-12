@@ -27,12 +27,21 @@ export default function StepsBlockView({ mode, items, id }: { mode: "deck" | "st
   const current = Math.min(active, items.length - 1);
   const item = items[current];
   const last = items.length - 1;
+  // The arrows move focus between the steps (wrapping; Home and End go to the ends); Enter and Space then open the step, as on any button.
+  const moveFocus = (event: React.KeyboardEvent, index: number) => {
+    const step = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[event.key];
+    const target = step !== undefined ? (index + step + items.length) % items.length : event.key === "Home" ? 0 : event.key === "End" ? last : -1;
+    if (target < 0) return;
+    event.preventDefault();
+    document.getElementById(`${id}-tab-${target}`)?.focus();
+  };
   return (
     <Box>
       {mode === "stepper" && (
         <Stack direction="row" role="tablist" aria-label="Steps" useFlexGap spacing={1} sx={{ mb: 2, flexWrap: "wrap" }}>
           {items.map((s, i) => (
-            <Button key={i} role="tab" id={`${id}-tab-${i}`} aria-controls={`${id}-panel-${i}`} aria-selected={i === current} size="small" variant={i === current ? "contained" : "outlined"} onClick={() => setActive(i)} aria-label={`Step ${i + 1}: ${s.title}`}>{i + 1}</Button>
+            // Only the open step is a Tab stop: Tab enters the list there and then leaves it.
+            <Button key={i} role="tab" id={`${id}-tab-${i}`} aria-controls={`${id}-panel-${i}`} aria-selected={i === current} tabIndex={i === current ? 0 : -1} onKeyDown={(event: React.KeyboardEvent) => moveFocus(event, i)} size="small" variant={i === current ? "contained" : "outlined"} onClick={() => setActive(i)} aria-label={`Step ${i + 1}: ${s.title}`}>{i + 1}</Button>
           ))}
         </Stack>
       )}

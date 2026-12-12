@@ -84,6 +84,23 @@ describe("every format is drawn", () => {
     expect(screen.queryByText("Third")).not.toBeInTheDocument();
   });
 
+  it("steps: the stepper is one Tab stop, the arrows move focus without opening a step, and Enter opens it", async () => {
+    show([block({ type: "steps", mode: "stepper", items: [{ title: "First", sources: [1] }, { title: "Second", sources: [1] }, { title: "Third", sources: [1] }] })]);
+    const step = (n: number, title: string) => screen.getByRole("tab", { name: `Step ${n}: ${title}` });
+    expect(screen.getAllByRole("tab").filter((t) => t.getAttribute("tabindex") === "0")).toEqual([step(1, "First")]);
+    step(1, "First").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(step(2, "Second")).toHaveFocus();
+    expect(screen.getByText("First")).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(step(1, "First")).toHaveFocus();
+    await userEvent.keyboard("{End}");
+    expect(step(3, "Third")).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByText("Third")).toBeInTheDocument();
+    expect(step(3, "Third")).toHaveAttribute("tabindex", "0");
+  });
+
   it("accordion, table and callout", async () => {
     show([
       block({ type: "accordion", items: [{ label: "Heard", detail: "Means this", sources: [1] }] }),
