@@ -212,6 +212,13 @@ describe("AskNoveraPalette", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/me/leave");
   });
 
+  it("finds Procurement from a word people use for it, with no flag, and opens its Me screen", async () => {
+    renderPalette("laptop");
+    expect(relatedTitles()).toContain("Procurement");
+    await userEvent.setup().click(within(screen.getByRole("list", { name: "Related apps" })).getByRole("button", { name: /^Procurement/ }));
+    expect(mockNavigate).toHaveBeenCalledWith("/me/procurement");
+  });
+
   it("finds Flight Deck by name and opens its Home", async () => {
     renderPalette("flight deck");
     await userEvent.setup().click(screen.getByRole("button", { name: /^Flight Deck The sales content hub/ }));
