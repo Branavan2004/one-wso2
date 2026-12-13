@@ -38,6 +38,23 @@ export const PUBLISH_GAP_MINUTES = "sharing.publish_gap_minutes";
 export const COIN_MAX_PER_PERSON = "coin.max_coins_per_person";
 /** Most Coins one period's conversion sends in all (`/admin/settings` only). */
 export const COIN_MAX_PER_RUN = "coin.max_coins_per_run";
+/** The deletion check (admins): whether it runs. */
+export const RECHECK_ENABLED = "engagement.recheck_enabled";
+/** When the deletion check runs, e.g. `@every 15m`. */
+export const RECHECK_SCHEDULE = "engagement.recheck_schedule";
+/** Least minutes between two checks of one post. */
+export const RECHECK_INTERVAL = "engagement.recheck_interval_minutes";
+/** How many days back the deletion check looks. */
+export const RECHECK_WINDOW_DAYS = "engagement.recheck_window_days";
+/** Most posts one deletion check run looks at. */
+export const RECHECK_MAX_PER_RUN = "engagement.recheck_max_per_run";
+/** LinkedIn calls the deletion check may use a UTC day (never above each API's own budget). */
+export const RECHECK_DAILY_BUDGET = "engagement.recheck_daily_call_budget";
+/** The deletion check's number settings, in the order Amplify Admin shows them. */
+export const RECHECK_NUMBERS = [RECHECK_INTERVAL, RECHECK_WINDOW_DAYS, RECHECK_MAX_PER_RUN, RECHECK_DAILY_BUDGET] as const;
+/** The "Check every" field, in minutes; it is saved as `@every <n>m`. */
+export const RECHECK_EVERY_MINUTES = "engagement.recheck_schedule#minutes";
+
 /** Own posts one person may submit per UTC day; 0 = no limit. */
 export const OWN_POST_DAILY_LIMIT = "external_share.daily_limit";
 
@@ -55,6 +72,12 @@ export const SETTING_RANGES = {
   [COIN_MAX_PER_PERSON]: { min: 1, max: 1_000_000 },
   [COIN_MAX_PER_RUN]: { min: 1, max: 100_000_000 },
   [OWN_POST_DAILY_LIMIT]: { min: 0, max: 50 },
+  [RECHECK_INTERVAL]: { min: 1, max: 10_080 },
+  [RECHECK_WINDOW_DAYS]: { min: 1, max: 90 },
+  [RECHECK_MAX_PER_RUN]: { min: 1, max: 1000 },
+  [RECHECK_DAILY_BUDGET]: { min: 0, max: 100_000 },
+  /** amplify-api refuses a schedule under a minute; a day is the most the field offers. */
+  [RECHECK_EVERY_MINUTES]: { min: 1, max: 1440 },
   [MAX_POSTS_PER_DAY]: { min: 0, max: 10_000 },
   [MAX_POSTS_PER_HOUR]: { min: 0, max: 10_000 },
   [PUBLISH_GAP_MINUTES]: { min: 0, max: 1440 },
@@ -137,4 +160,20 @@ export function settingsFormKey(settings: readonly AmplifySetting[]): string {
 export function spreadHoursText(minutes: number | null): string {
   if (minutes === null) return "";
   return String(Math.round((minutes / 60) * 100) / 100);
+}
+
+/**
+ * The minutes of an `@every` schedule such as `@every 15m`, `@every 1h` or `@every 1h30m`; null for anything else
+ * (a cron expression, seconds), which Amplify Admin then shows as it is and leaves alone.
+ */
+export function everyMinutes(schedule: string | null): number | null {
+  const m = /^@every\s+(?:(\d{1,3})h)?(?:(\d{1,4})m)?$/.exec(schedule?.trim() ?? "");
+  if (!m || (m[1] === undefined && m[2] === undefined)) return null;
+  const minutes = Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);
+  return minutes > 0 ? minutes : null;
+}
+
+/** The schedule that runs every `minutes` minutes. */
+export function everySchedule(minutes: number): string {
+  return `@every ${minutes}m`;
 }

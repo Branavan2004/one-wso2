@@ -696,3 +696,70 @@ describe("posting limits", () => {
     expect(screen.queryByLabelText("Posts a day, all employees")).toBeNull();
   });
 });
+
+describe("Amplify Admin: deletion check", () => {
+  const withRecheck = (schedule = "@every 15m"): AmplifySetting[] => [
+    ...adminSettings(),
+    setting("engagement.recheck_enabled", true, 11),
+    setting("engagement.recheck_schedule", schedule, 12),
+    setting("engagement.recheck_interval_minutes", 30, 13),
+    setting("engagement.recheck_window_days", 7, 14),
+    setting("engagement.recheck_max_per_run", 40, 15),
+    setting("engagement.recheck_daily_call_budget", 300, 16),
+  ];
+
+  it("shows an admin the switch, how often it runs and its limits", () => {
+    h.grants = ["CAN_ADMIN"];
+    load(withRecheck());
+    render(<AdminSettingsForm />);
+    const card = screen.getByRole("region", { name: "Deletion check" });
+    expect(within(card).getByRole("switch", { name: "Deletion check" })).toHaveProperty("checked", true);
+    expect(field("Check every").value).toBe("15");
+    expect(field("Check one post at most every").value).toBe("30");
+    expect(field("Look back").value).toBe("7");
+    expect(field("Posts checked a run").value).toBe("40");
+    expect(field("LinkedIn calls a day").value).toBe("300");
+  });
+
+  it("is left out for the PO team", () => {
+    load([...poSettings(), setting("engagement.recheck_enabled", true, 11)]);
+    render(<AdminSettingsForm />);
+    expect(screen.queryByRole("region", { name: "Deletion check" })).toBeNull();
+  });
+
+  it("saves the switch, every N minutes as @every Nm, and changed limits", async () => {
+    h.grants = ["CAN_ADMIN"];
+    load(withRecheck());
+    render(<AdminSettingsForm />);
+    fireEvent.click(screen.getByRole("switch", { name: "Deletion check" }));
+    fireEvent.change(field("Check every"), { target: { value: "1" } });
+    fireEvent.change(field("Check one post at most every"), { target: { value: "1" } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(h.saveSettings).toHaveBeenCalled());
+    expect(h.saveSettings.mock.calls[0][0]).toEqual({
+      scope: "admin",
+      changes: [
+        { key: "engagement.recheck_enabled", value: false, version: 11 },
+        { key: "engagement.recheck_schedule", value: "@every 1m", version: 12 },
+        { key: "engagement.recheck_interval_minutes", value: 1, version: 13 },
+      ],
+    });
+  });
+
+  it("won't save out-of-range values", () => {
+    h.grants = ["CAN_ADMIN"];
+    load(withRecheck());
+    render(<AdminSettingsForm />);
+    fireEvent.change(field("Look back"), { target: { value: "91" } });
+    expect(saveButton().disabled).toBe(true);
+    expect(screen.getByText(/Use whole numbers: every 1 to 1,440 minutes/)).toBeTruthy();
+  });
+
+  it("shows a custom schedule as it is and leaves it alone", () => {
+    h.grants = ["CAN_ADMIN"];
+    load(withRecheck("0 */2 * * *"));
+    render(<AdminSettingsForm />);
+    expect(screen.queryByRole("spinbutton", { name: "Check every" })).toBeNull();
+    expect(screen.getByText("0 */2 * * *")).toBeTruthy();
+  });
+});
