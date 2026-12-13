@@ -87,6 +87,8 @@ const MESSAGES: Record<string, string> = {
   ALREADY_PAID: "These points have already become Coins. Reload to see where they are now.",
   PAID_NOT_ALLOWED: "Points become Coins only through the conversion.",
   OAUTH_REDIRECT_MISMATCH: "This LinkedIn sign-in didn't come back to Amplify's page. Start again.",
+  NO_WALLET: "You don't have a WSO2 Coins wallet yet. Set one up to receive your Coins.",
+  COINS_UNAVAILABLE: "The WSO2 Coins service isn't reachable right now. Your points keep counting.",
   INVALID_MONTH: "Pick a month that has ended, from October 2026 on.",
   TOO_MANY_MENTIONS: "Tag at most 5 people or pages in one post.",
   MENTION_NOT_ALLOWED: "Someone you tagged can't be tagged any more. Remove that tag and try again.",
