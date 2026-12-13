@@ -17,6 +17,8 @@
 import { describe, expect, it } from "vitest";
 import type { AmplifySetting } from "../api/amplifyTypes";
 import {
+  everyMinutes,
+  everySchedule,
   COIN_BLOCK_COINS,
   COIN_BLOCK_POINTS,
   COIN_SCHEDULE,
@@ -124,5 +126,26 @@ describe("Coin amounts", () => {
     expect(coinSetting(s(10), COIN_BLOCK_COINS)).toBe(10);
     expect(coinSetting(s(0.005), COIN_BLOCK_COINS)).toBeNull();
     expect(coinSetting(s("0.01"), COIN_BLOCK_COINS)).toBeNull();
+  });
+});
+
+describe("everyMinutes", () => {
+  it("reads @every schedules in minutes and hours", () => {
+    expect(everyMinutes("@every 15m")).toBe(15);
+    expect(everyMinutes("@every 1h")).toBe(60);
+    expect(everyMinutes(" @every 1h30m ")).toBe(90);
+  });
+
+  it("is null for cron, seconds, zero or nothing", () => {
+    expect(everyMinutes("0 */2 * * *")).toBeNull();
+    expect(everyMinutes("@every 30s")).toBeNull();
+    expect(everyMinutes("@every 0m")).toBeNull();
+    expect(everyMinutes("@every ")).toBeNull();
+    expect(everyMinutes(null)).toBeNull();
+  });
+
+  it("writes minutes back as @every Nm", () => {
+    expect(everySchedule(1)).toBe("@every 1m");
+    expect(everyMinutes(everySchedule(45))).toBe(45);
   });
 });

@@ -45,11 +45,21 @@ import {
   MAX_POSTS_PER_DAY,
   MAX_POSTS_PER_HOUR,
   PUBLISH_GAP_MINUTES,
+  RECHECK_DAILY_BUDGET,
+  RECHECK_ENABLED,
+  RECHECK_EVERY_MINUTES,
+  RECHECK_INTERVAL,
+  RECHECK_MAX_PER_RUN,
+  RECHECK_NUMBERS,
+  RECHECK_SCHEDULE,
+  RECHECK_WINDOW_DAYS,
   SETTING_RANGES,
   SHARING_ENABLED,
   SPREAD_MINUTES,
   booleanSetting,
   coinSetting,
+  everyMinutes,
+  everySchedule,
   numberSetting,
   parseCoinAmount,
   parseWholeNumber,
@@ -92,6 +102,22 @@ export const POSTING_HELP = "Turn off to stop all posting at once. Repost on Lin
 /** The posting limits Amplify Admin edits as plain numbers, in the order design 07 draws them. */
 const POSTING_LIMITS = [MAX_POSTS_PER_DAY, MAX_POSTS_PER_HOUR, PUBLISH_GAP_MINUTES] as const;
 type PostingLimit = (typeof POSTING_LIMITS)[number];
+
+/** The help under the deletion check's switch. */
+export const RECHECK_HELP =
+  "Checks recent posts, reposts, reactions and comments that earned points; one deleted on LinkedIn has its points taken back.";
+
+/** The deletion check's number fields: label, help and unit. */
+const RECHECK_FIELDS: Record<(typeof RECHECK_NUMBERS)[number], { label: string; help: string; unit: string }> = {
+  [RECHECK_INTERVAL]: { label: "Check one post at most every", help: "Lower finds a deletion sooner and uses more calls.", unit: "min" },
+  [RECHECK_WINDOW_DAYS]: { label: "Look back", help: "Older posts are checked before each Coins conversion.", unit: "days" },
+  [RECHECK_MAX_PER_RUN]: { label: "Posts checked a run", help: "Newest first.", unit: "posts" },
+  [RECHECK_DAILY_BUDGET]: {
+    label: "LinkedIn calls a day",
+    help: "Kept below the daily limits so the check before Coins always has calls left. 0 stops it.",
+    unit: "calls",
+  },
+};
 
 /** The help under Posts a day. */
 export const POSTS_PER_DAY_HELP = "LinkedIn allows 500 for the app; keep a margin.";
@@ -412,11 +438,41 @@ function AdminForm({
   );
   const savedSpread = scope === "admin" ? numberSetting(settings, SPREAD_MINUTES) : null;
   const [spreadText, setSpreadText] = useState(spreadHoursText(savedSpread));
+  // Deletion check (admins only): on or off, how often it runs, and its limits.
+  const savedRecheck = scope === "admin" ? booleanSetting(settings, RECHECK_ENABLED) : null;
+  const savedRecheckSchedule = scope === "admin" ? stringSetting(settings, RECHECK_SCHEDULE) : null;
+  const savedEvery = everyMinutes(savedRecheckSchedule);
+  const savedRecheckNumbers = Object.fromEntries(
+    RECHECK_NUMBERS.map((k) => [k, scope === "admin" ? numberSetting(settings, k) : null]),
+  ) as Record<(typeof RECHECK_NUMBERS)[number], number | null>;
+  const [recheck, setRecheck] = useState(savedRecheck ?? true);
+  const [everyText, setEveryText] = useState(savedEvery === null ? "" : String(savedEvery));
+  const [recheckTexts, setRecheckTexts] = useState<Record<(typeof RECHECK_NUMBERS)[number], string>>(
+    () =>
+      Object.fromEntries(
+        RECHECK_NUMBERS.map((k) => [k, savedRecheckNumbers[k] === null ? "" : String(savedRecheckNumbers[k])]),
+      ) as Record<(typeof RECHECK_NUMBERS)[number], string>,
+  );
   const [perPersonText, setPerPersonText] = useState(savedPerPerson === null ? "" : String(savedPerPerson));
   const [perRunText, setPerRunText] = useState(savedPerRun === null ? "" : String(savedPerRun));
   const [valueTexts, setValueTexts] = useState<ValueTexts>(() => savedValueTexts(savedValues));
   // What the fields held when the form opened: only fields edited since then are saved or count as a draft.
-  const [start] = useState(() => ({ pointsText, coinsText, schedule, wallets, limitText, posting, limitTexts, spreadText, perPersonText, perRunText, valueTexts }));
+  const [start] = useState(() => ({
+    pointsText,
+    coinsText,
+    schedule,
+    wallets,
+    limitText,
+    posting,
+    limitTexts,
+    spreadText,
+    perPersonText,
+    perRunText,
+    valueTexts,
+    recheck,
+    everyText,
+    recheckTexts,
+  }));
 
   const coinsAvailable = savedPoints !== null && savedCoins !== null && isCoinSchedule(savedSchedule);
   const blockPoints = parseWholeNumber(pointsText, SETTING_RANGES[COIN_BLOCK_POINTS]);
@@ -459,8 +515,20 @@ function AdminForm({
   const perPersonEdited = perPersonText.trim() !== start.perPersonText.trim();
   const perRunEdited = perRunText.trim() !== start.perRunText.trim();
 
+  const recheckEdited = recheck !== start.recheck;
+  const everyEdited = everyText.trim() !== start.everyText.trim();
+  const every = savedEvery === null ? null : parseWholeNumber(everyText, SETTING_RANGES[RECHECK_EVERY_MINUTES]);
+  const parsedRecheck = Object.fromEntries(
+    RECHECK_NUMBERS.map((k) => [k, savedRecheckNumbers[k] === null ? null : parseWholeNumber(recheckTexts[k], SETTING_RANGES[k])]),
+  ) as Record<(typeof RECHECK_NUMBERS)[number], number | null>;
+  const recheckNumbersEdited = RECHECK_NUMBERS.some((k) => recheckTexts[k].trim() !== start.recheckTexts[k].trim());
+  const recheckValid =
+    (savedEvery === null || every !== null) && RECHECK_NUMBERS.every((k) => savedRecheckNumbers[k] === null || parsedRecheck[k] !== null);
+  const recheckCard =
+    savedRecheck !== null || savedRecheckSchedule !== null || RECHECK_NUMBERS.some((k) => savedRecheckNumbers[k] !== null);
+
   const settingsChanges =
-    rateValid && limitValid && limitsValid && spreadValid && capsValid
+    rateValid && limitValid && limitsValid && spreadValid && capsValid && recheckValid
       ? settingChanges(settings, {
           // Only what was edited is sent, so a value someone else changed since isn't put back with its new version.
           ...(coinsAvailable && rateEdited && blockPoints !== null && blockCoins !== null
@@ -477,10 +545,17 @@ function AdminForm({
             ),
           ),
           ...(savedSpread !== null && spreadEdited && spreadHours !== null ? { [SPREAD_MINUTES]: spreadHours * 60 } : {}),
+          ...(savedRecheck !== null && recheckEdited ? { [RECHECK_ENABLED]: recheck } : {}),
+          ...(every !== null && everyEdited ? { [RECHECK_SCHEDULE]: everySchedule(every) } : {}),
+          ...Object.fromEntries(
+            RECHECK_NUMBERS.flatMap((k) =>
+              parsedRecheck[k] === null || recheckTexts[k].trim() === start.recheckTexts[k].trim() ? [] : [[k, parsedRecheck[k]]],
+            ),
+          ),
         })
       : [];
   const ruleChanges = canEditValues ? pointValueChanges(savedValues, valueTexts, start.valueTexts) : [];
-  const valid = rateValid && limitValid && limitsValid && spreadValid && capsValid && ruleChanges !== null;
+  const valid = rateValid && limitValid && limitsValid && spreadValid && capsValid && recheckValid && ruleChanges !== null;
   const dirty = settingsChanges.length > 0 || (ruleChanges?.length ?? 0) > 0;
   // A draft can be invalid (nothing to save) and still be something to discard.
   const drafted =
@@ -492,6 +567,9 @@ function AdminForm({
     spreadEdited ||
     perPersonEdited ||
     perRunEdited ||
+    recheckEdited ||
+    everyEdited ||
+    recheckNumbersEdited ||
     VALUE_FIELDS.some(({ key }) => valueTexts[key].trim() !== start.valueTexts[key].trim());
   const example = blockPoints !== null && blockCoins !== null ? rateExample(blockPoints, blockCoins) : null;
 
@@ -796,6 +874,68 @@ function AdminForm({
           {!spreadValid && (
             <Typography variant="caption" color="error">
               Use whole hours from 0 to 24.
+            </Typography>
+          )}
+        </Card>
+      )}
+
+      {recheckCard && (
+        <Card title="Deletion check">
+          {savedRecheck !== null && (
+            <Row first label="Deletion check" help={RECHECK_HELP}>
+              <Switch
+                checked={recheck}
+                onChange={(e) => setRecheck(e.target.checked)}
+                disabled={busy}
+                slotProps={{ input: { role: "switch", "aria-label": "Deletion check" } }}
+              />
+              <Typography variant="body2" sx={{ fontWeight: 700, minWidth: 28 }}>
+                {recheck ? "On" : "Off"}
+              </Typography>
+            </Row>
+          )}
+          {savedRecheckSchedule !== null && (
+            <Row first={savedRecheck === null} label="Check every" help={savedEvery === null ? "A custom schedule; change it in the database." : undefined}>
+              {savedEvery === null ? (
+                <Typography variant="body2">{savedRecheckSchedule}</Typography>
+              ) : (
+                <>
+                  <NumberBox
+                    label="Check every"
+                    value={everyText}
+                    onChange={setEveryText}
+                    error={every === null}
+                    disabled={busy}
+                    min={SETTING_RANGES[RECHECK_EVERY_MINUTES].min}
+                    max={SETTING_RANGES[RECHECK_EVERY_MINUTES].max}
+                  />
+                  <Typography variant="body2">min</Typography>
+                </>
+              )}
+            </Row>
+          )}
+          {RECHECK_NUMBERS.map((k) => {
+            if (savedRecheckNumbers[k] === null) return null;
+            const { label, help, unit } = RECHECK_FIELDS[k];
+            return (
+              <Row key={k} label={label} help={help}>
+                <NumberBox
+                  label={label}
+                  value={recheckTexts[k]}
+                  onChange={(v) => setRecheckTexts((t) => ({ ...t, [k]: v }))}
+                  error={parsedRecheck[k] === null}
+                  disabled={busy}
+                  min={SETTING_RANGES[k].min}
+                  max={SETTING_RANGES[k].max}
+                />
+                <Typography variant="body2">{unit}</Typography>
+              </Row>
+            );
+          })}
+          {!recheckValid && (
+            <Typography variant="caption" color="error">
+              Use whole numbers: every 1 to 1,440 minutes, a post at most every 1 to 10,080 minutes, 1 to 90 days, 1 to
+              1,000 posts and 0 to 100,000 calls.
             </Typography>
           )}
         </Card>
