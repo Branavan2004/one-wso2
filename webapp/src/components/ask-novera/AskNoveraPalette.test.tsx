@@ -23,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.hoisted(() => {
   window.config = {
     ...(window.config ?? {}),
-    ONE_WSO2_PREVIEW_FEATURES: { amplify: true, nda: true, swagStore: true, procurement: true, quickquote: true, flightDeck: true },
+    ONE_WSO2_PREVIEW_FEATURES: { amplify: true, nda: true, swagStore: true, quickquote: true, flightDeck: true },
   } as Window["config"];
 });
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -108,7 +108,6 @@ beforeEach(() => {
       amplify: true,
       nda: true,
       swagStore: true,
-      procurement: true,
       quickquote: true,
       flightDeck: true,
     },
@@ -211,6 +210,13 @@ describe("AskNoveraPalette", () => {
     mockNavigate.mockClear();
     await user.click(within(screen.getByRole("list", { name: "Related apps" })).getAllByRole("button")[0]);
     expect(mockNavigate).toHaveBeenCalledWith("/me/leave");
+  });
+
+  it("finds Procurement from a word people use for it, with no flag, and opens its Me screen", async () => {
+    renderPalette("laptop");
+    expect(relatedTitles()).toContain("Procurement");
+    await userEvent.setup().click(within(screen.getByRole("list", { name: "Related apps" })).getByRole("button", { name: /^Procurement/ }));
+    expect(mockNavigate).toHaveBeenCalledWith("/me/procurement");
   });
 
   it("finds Flight Deck by name and opens its Home", async () => {
