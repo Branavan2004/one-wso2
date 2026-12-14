@@ -21,7 +21,6 @@ import {
   AMPLIFY_DASHBOARD_ITEM_IDS,
   AMPLIFY_EDITOR_ITEM_IDS,
   AMPLIFY_POINTS_ITEM_ID,
-  AMPLIFY_REVIEW_ITEM_ID,
 } from "@constants/perspectives";
 import type { VisibilityAnswer } from "@components/side-rail/visibilityFold";
 import type { AmplifyGrant, AmplifyMe } from "./amplifyTypes";
@@ -83,11 +82,6 @@ export function useAmplifyDashboardAccess(enabled = true): AmplifyDashboardAcces
   return useAmplifyGrant("CAN_DASHBOARD", enabled);
 }
 
-/** Review own posts: `CAN_REVIEW_SHARES`, the grant on GET /po/external-shares and every decision. */
-export function useAmplifyReviewAccess(enabled = true): AmplifyAccess {
-  return useAmplifyGrant("CAN_REVIEW_SHARES", enabled);
-}
-
 /** Points & corrections: `CAN_ADJUST_POINTS`, the grant on GET /po/people and POST /po/points/*. */
 export function useAmplifyPointsAccess(enabled = true): AmplifyAccess {
   return useAmplifyGrant("CAN_ADJUST_POINTS", enabled);
@@ -106,7 +100,6 @@ export function useAmplifyAdminAccess(enabled = true): AmplifyAccess {
 
 /** The PO team's screens, one gate each. */
 export interface AmplifyPoGates {
-  review: AmplifyAccess;
   points: AmplifyAccess;
   admin: AmplifyAccess;
 }
@@ -145,12 +138,11 @@ export function amplifyVisibility(
   po: AmplifyPoGates,
   canAdmin: AmplifyAccess = NO_ACCESS,
 ): VisibilityAnswer {
-  const gates = [editor, dashboards, po.review, po.points, po.admin, canAdmin];
+  const gates = [editor, dashboards, po.points, po.admin, canAdmin];
   return {
     canSee: (id) =>
       (AMPLIFY_EDITOR_ITEM_IDS.has(id) && allowed(editor)) ||
       (AMPLIFY_DASHBOARD_ITEM_IDS.has(id) && allowed(dashboards)) ||
-      (id === AMPLIFY_REVIEW_ITEM_ID && allowed(po.review)) ||
       (id === AMPLIFY_POINTS_ITEM_ID && allowed(po.points)) ||
       (id === AMPLIFY_ADMIN_ITEM_ID && allowed(po.admin)) ||
       (AMPLIFY_CAN_ADMIN_ITEM_IDS.has(id) && allowed(canAdmin)),

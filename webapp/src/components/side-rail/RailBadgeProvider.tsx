@@ -18,8 +18,6 @@
 
 import { useActivePerspective } from "@context/perspective/PerspectiveContext";
 import { useCcRailBadges } from "@features/finance/cc/useCcRailBadges";
-import { useAmplifyRailBadges } from "@features/amplify/api/useAmplifyRailBadges";
-import { isAmplifyPhase3Enabled } from "@features/amplify/util/phase3";
 import type { ReactNode } from "react";
 import type { RailBadgeMap } from "./railBadge";
 import { RailBadgeContext, type RailBadges } from "./useRailBadges";
@@ -34,8 +32,6 @@ export function RailBadgeProvider({ children }: { children: ReactNode }) {
   // Each feature's badge hook, enabled only in its own perspective.
   const sources: RailBadgeMap[] = [
     useCcRailBadges(perspective === "finance"),
-    // Review own posts' count, a phase 3 row (the `amplifyPhase3` preview flag).
-    useAmplifyRailBadges(perspective === "amplify" && isAmplifyPhase3Enabled()),
   ];
   const badges: RailBadgeMap = Object.assign({}, ...sources);
   const value: RailBadges = { resolveBadge: (id) => badges[id] };

@@ -681,14 +681,11 @@ const AMPLIFY_DASHBOARD_SECTIONS: PerspectiveSection[] = [
 export const AMPLIFY_DASHBOARD_ITEM_IDS: ReadonlySet<string> = new Set(AMPLIFY_DASHBOARD_SECTIONS.map((s) => s.id));
 
 // The PO team's screens, each behind its own amplify-api grant (GET /me) — see
-// useAmplifyReviewAccess, useAmplifyPointsAccess, useAmplifyAdminAccess and
-// AmplifyGrantRoute. Review own posts needs CAN_REVIEW_SHARES, Points &
-// corrections CAN_ADJUST_POINTS, and Amplify Admin CAN_POINT_RULES or
+// useAmplifyPointsAccess, useAmplifyAdminAccess and AmplifyGrantRoute. Points &
+// corrections needs CAN_ADJUST_POINTS, and Amplify Admin CAN_POINT_RULES or
 // CAN_ADMIN (each of its sections checks its own).
-export const AMPLIFY_REVIEW_PATH = "/amplify/review";
 export const AMPLIFY_POINTS_PATH = "/amplify/points";
 export const AMPLIFY_ADMIN_PATH = "/amplify/admin";
-export const AMPLIFY_REVIEW_ITEM_ID = "amplify-review";
 export const AMPLIFY_POINTS_ITEM_ID = "amplify-points";
 export const AMPLIFY_ADMIN_ITEM_ID = "amplify-admin";
 
@@ -709,7 +706,6 @@ const AMPLIFY_SECTIONS: PerspectiveSection[] = [
   { id: AMPLIFY_NEW_POST_ITEM_ID, label: "New Post", icon: CirclePlusIcon, path: AMPLIFY_NEW_POST_PATH },
   { id: AMPLIFY_CURRENT_POSTS_ITEM_ID, label: "Current Posts", icon: Volume2Icon, path: AMPLIFY_CURRENT_POSTS_PATH },
   ...amplifyPhase3Rows([
-    { id: AMPLIFY_REVIEW_ITEM_ID, label: "Review own posts", icon: ClipboardCheckIcon, path: AMPLIFY_REVIEW_PATH },
     { id: AMPLIFY_POINTS_ITEM_ID, label: "Points & corrections", icon: CoinsIcon, path: AMPLIFY_POINTS_PATH },
   ]),
   {

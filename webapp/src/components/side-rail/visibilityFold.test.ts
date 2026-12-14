@@ -24,7 +24,6 @@ import {
   AMPLIFY_MY_POINTS_ITEM_ID,
   AMPLIFY_NEW_POST_ITEM_ID,
   AMPLIFY_POINTS_ITEM_ID,
-  AMPLIFY_REVIEW_ITEM_ID,
   PERSPECTIVES,
   PROMOTION_LEAD_PORTAL_ITEM_ID,
   SRI_LANKA_ONLY_ITEM_IDS,
@@ -218,7 +217,7 @@ describe("foldVisibility", () => {
 
   // The PO screens declare no `requires`; without the Amplify claim they would fall to the open default.
   it("claims the PO team's rows, so they stay hidden unless the Amplify gate allows them", () => {
-    const poIds = [AMPLIFY_REVIEW_ITEM_ID, AMPLIFY_POINTS_ITEM_ID, AMPLIFY_ADMIN_ITEM_ID];
+    const poIds = [AMPLIFY_POINTS_ITEM_ID, AMPLIFY_ADMIN_ITEM_ID];
     const claim = claimOf("amplify");
     for (const id of poIds) expect(claim.kind === "sections" && claim.ids.has(id)).toBe(true);
 
@@ -227,7 +226,6 @@ describe("foldVisibility", () => {
       shell({ perspectiveKey: "amplify", sectionIds: new Set(poIds), capabilities: new Set(["admin"]) }),
     );
     expect(folded.canSee({ id: AMPLIFY_POINTS_ITEM_ID })).toBe(true);
-    expect(folded.canSee({ id: AMPLIFY_REVIEW_ITEM_ID })).toBe(false);
     expect(folded.canSee({ id: AMPLIFY_ADMIN_ITEM_ID })).toBe(false);
 
     // Asked from another perspective, where the Amplify adapter is not in play: still hidden.

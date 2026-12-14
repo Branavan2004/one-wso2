@@ -32,7 +32,6 @@ vi.mock("@config/apiConfig", () => ({
     leaderboard: "/leaderboard",
     leaderboardTop: "/leaderboard/top",
     myExternalShares: "/me/external-shares",
-    poExternalShares: "/po/external-shares",
     pointsHistory: (id: string) => `/team/${id}/history`,
   },
   isAmplifyBackendConfigured: () => true,
@@ -46,11 +45,9 @@ import {
   sharePublishedSince,
   useAmplifyLeaderboard,
   useAmplifyTopBoard,
-  useExternalSharesForReview,
   useMyActivity,
   useMyExternalShares,
   useMyShares,
-  useWaitingReviewCount,
 } from "./useAmplifyData";
 
 const share = (id: string, status: Share["status"]): Share => ({ id, campaignId: "c-" + id, status });
@@ -215,11 +212,9 @@ describe("the Celebrate boards", () => {
   });
 });
 
-// The own-post lists, the waiting count and My points activity reload like the boards, so a reviewer going back to
-// Waiting sees new claims and an employee sees a decision without reloading the page.
+// My own posts and My points activity reload like the boards, so an employee sees a change without reloading the page.
 describe("the own-post and activity lists", () => {
   const TEN_MINUTES_AGO = () => Date.now() - 10 * 60 * 1000;
-  const page = { items: [], total: 0, page: 0, size: 10 };
   const lists = [
     {
       name: "My own posts",
@@ -227,20 +222,6 @@ describe("the own-post and activity lists", () => {
       cached: [],
       response: { items: [] },
       useList: () => useMyExternalShares(),
-    },
-    {
-      name: "a Review own posts list",
-      key: ["amplify", "external-shares-review", "sub-1", "PENDING", 0],
-      cached: page,
-      response: page,
-      useList: () => useExternalSharesForReview("PENDING", 0),
-    },
-    {
-      name: "the waiting count",
-      key: ["amplify", "external-shares-review", "sub-1", "PENDING", "count"],
-      cached: 0,
-      response: page,
-      useList: () => useWaitingReviewCount(true),
     },
     {
       name: "My points activity",
@@ -292,28 +273,4 @@ describe("the own-post and activity lists", () => {
     }
   });
 
-  it("asks for the waiting count again every 5 minutes, and not at all when disabled", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.mocked(authedGet).mockResolvedValue(page);
-    try {
-      const { wrapper } = setup();
-      const { unmount } = renderHook(() => useWaitingReviewCount(true), { wrapper });
-      await waitFor(() => expect(authedGet).toHaveBeenCalledTimes(1));
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
-      });
-      await waitFor(() => expect(authedGet).toHaveBeenCalledTimes(2));
-      unmount();
-
-      vi.mocked(authedGet).mockClear();
-      const off = renderHook(() => useWaitingReviewCount(false), { wrapper: setup().wrapper });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-      });
-      expect(authedGet).not.toHaveBeenCalled();
-      off.unmount();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
 });

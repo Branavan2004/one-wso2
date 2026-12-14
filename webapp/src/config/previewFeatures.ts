@@ -95,7 +95,7 @@ export type PreviewFeature =
   | "amplify"
   /**
    * Amplify phases 2-4, held back until their go-live on 17 Dec 2026: My
-   * points & Coins, Review own posts, Points & corrections and Amplify Admin
+   * points & Coins, Points & corrections and Amplify Admin
    * (rail rows, routes and badges), Celebrate's points tiles, post grid, own
    * posts and Repost on LinkedIn, the Reach row in My Connections, and the
    * dashboards' reach, reactions, comments and location. Off, Amplify is phase

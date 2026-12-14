@@ -16,13 +16,9 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  DECLINE_REASONS,
-  declineMessageMaxLength,
-  declineReasonText,
   DEFAULT_OWN_POST_RULES,
   OWN_POST_FEATURE_TOP_UP,
   OWN_POST_STATUS_LABELS,
-  REVIEW_TABS,
   ownPostAwards,
   ownPostProblem,
   ownPostRuleHints,
@@ -37,25 +33,6 @@ import {
   postLength,
   postsLeftThisWeek,
 } from "./ownPosts";
-import { REASON_MAX_LENGTH } from "./points";
-
-describe("declineReasonText", () => {
-  it("is the chosen reason alone when there is no message", () => {
-    expect(declineReasonText("Not about Choreo Labs", "")).toBe("Not about Choreo Labs");
-    expect(declineReasonText("Other", "   ")).toBe("Other");
-  });
-
-  it("adds the trimmed message after a dash", () => {
-    expect(declineReasonText("Already rewarded", "  Paid in October. ")).toBe("Already rewarded — Paid in October.");
-  });
-
-  it("leaves room for the message within the API's 1000 characters", () => {
-    for (const reason of DECLINE_REASONS) {
-      const longest = declineReasonText(reason, "x".repeat(declineMessageMaxLength(reason)));
-      expect(longest.length).toBe(REASON_MAX_LENGTH);
-    }
-  });
-});
 
 describe("own post wording", () => {
   it("names each status the way people see it", () => {
@@ -71,14 +48,7 @@ describe("own post wording", () => {
     expect(OWN_POST_FEATURE_TOP_UP).toBe(15);
   });
 
-  it("has one tab per status, Waiting first", () => {
-    expect(REVIEW_TABS.map((t) => [t.segment, t.status])).toEqual([
-      ["waiting", "PENDING"],
-      ["approved", "APPROVED"],
-      ["featured", "AMPLIFIED"],
-      ["declined", "REJECTED"],
-    ]);
-  });
+
 });
 
 describe("ownPostAwards", () => {
