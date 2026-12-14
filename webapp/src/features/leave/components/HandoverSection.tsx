@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   Alert,
   Autocomplete,
@@ -27,6 +27,7 @@ import {
   Typography,
 } from "@wso2/oxygen-ui";
 import { PlusIcon, Trash2Icon } from "@wso2/oxygen-ui-icons-react";
+import { HttpError } from "@api/http";
 import VirtualizedListbox from "@components/virtualized-listbox/VirtualizedListbox";
 import { withLoadingAdornment } from "@components/picker-loading/pickerLoading";
 import { EmployeeOption } from "./EmployeeOption";
@@ -119,6 +120,16 @@ export default function HandoverSection({
   // A failed check must not read as "nobody is on leave", so it says so. It
   // only warns, so the leave can still be submitted.
   const availabilityFailed = availability.isError && rangeValid && chosen.length > 0;
+  // Record the failure, once per failure. Only the kind of error and the HTTP
+  // status: never the emails, the URL (which holds them) or the response body.
+  const availabilityError = availability.error;
+  useEffect(() => {
+    if (!availabilityError) return;
+    console.warn("Leave: the handover availability check failed", {
+      error: availabilityError.name,
+      status: availabilityError instanceof HttpError ? availabilityError.status : undefined,
+    });
+  }, [availabilityError]);
 
   const problem = showErrors ? handoverProblem(handovers, applicantEmail) : "";
   const contactProblem = emergencyContactProblem(emergencyContact);

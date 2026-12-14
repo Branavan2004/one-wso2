@@ -29,11 +29,21 @@ import {
 export interface HandoverForm {
   /** Spread onto <HandoverSection>. */
   sectionProps: {
+    /** The handover rows as entered; a row's person is null until chosen. */
     handovers: HandoverDraft[];
+    /** Replaces the rows, e.g. when a row is added, edited or removed. */
     onHandoversChange: (next: HandoverDraft[]) => void;
+    /** The emergency contact number as typed; empty when none is given. */
     emergencyContact: string;
+    /** Replaces the emergency contact number. */
     onEmergencyContactChange: (next: string) => void;
+    /**
+     * The applicant's work email, so they can't pick themselves. Null or
+     * undefined while their profile is still loading: nobody is left out of the
+     * picker yet, and the backend still refuses a handover to the applicant.
+     */
     applicantEmail: string | null | undefined;
+    /** Whether to show what's missing: true once Submit found a problem. */
     showErrors: boolean;
   };
   /** What stops the handover being sent, or "" when it can be. A problem also shows on the form. */

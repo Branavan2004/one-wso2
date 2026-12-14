@@ -58,6 +58,8 @@ const user = { location: "Sri Lanka" as string | null, privileges: [987] as numb
 // Who the availability check says is on leave; undefined means it has not answered.
 const handoverAvailability: { onLeave?: string[]; failed?: boolean } = {};
 const employeesRefetch = vi.fn();
+// One error object, as React Query keeps the same one until the next attempt.
+const AVAILABILITY_ERROR = new Error("HTTP 503");
 const availabilityRefetch = vi.fn();
 vi.mock("../api/useLeaveData", () => ({
   useLeaveUserInfo: () => ({
@@ -87,6 +89,7 @@ vi.mock("../api/useLeaveData", () => ({
   useHandoverAvailability: () => ({
     data: handoverAvailability.onLeave ? { onLeave: handoverAvailability.onLeave } : undefined,
     isError: Boolean(handoverAvailability.failed),
+    error: handoverAvailability.failed ? AVAILABILITY_ERROR : null,
     refetch: availabilityRefetch,
   }),
 }));
@@ -948,6 +951,7 @@ describe("the responsibility handover", () => {
 
   it("says when it couldn't check who is on leave, offers a retry, and still submits", async () => {
     handoverAvailability.failed = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const u = userEvent.setup();
     show();
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
@@ -959,6 +963,11 @@ describe("the responsibility handover", () => {
         "Couldn't check whether these people are on leave during these dates. You can still submit.",
       ),
     ).toBeInTheDocument();
+    // Logged once, with no email in it.
+    const logged = warn.mock.calls.filter(([message]) => message === "Leave: the handover availability check failed");
+    expect(logged).toHaveLength(1);
+    expect(JSON.stringify(logged)).not.toContain("@");
+    warn.mockRestore();
     await u.click(screen.getByRole("button", { name: "Retry" }));
     expect(availabilityRefetch).toHaveBeenCalledTimes(1);
     await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
