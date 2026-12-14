@@ -26,7 +26,7 @@ import {
   toHandoverPayload,
 } from "./handover";
 
-const ME = "jane@wso2.com";
+const ME = "jane@example.com";
 
 describe("handoverProblem", () => {
   it("requires at least one person", () => {
@@ -37,8 +37,8 @@ describe("handoverProblem", () => {
     expect(
       handoverProblem(
         [
-          { email: "john@wso2.com", note: "Payroll approvals for December" },
-          { email: "amy@wso2.com", note: "Vendor calls" },
+          { email: "john@example.com", note: "Payroll approvals for December" },
+          { email: "amy@example.com", note: "Vendor calls" },
         ],
         ME,
       ),
@@ -47,11 +47,11 @@ describe("handoverProblem", () => {
 
   it("needs a person and a note on every row", () => {
     expect(handoverProblem([{ email: null, note: "Payroll" }], ME)).not.toBe("");
-    expect(handoverProblem([{ email: "john@wso2.com", note: "   " }], ME)).not.toBe("");
+    expect(handoverProblem([{ email: "john@example.com", note: "   " }], ME)).not.toBe("");
   });
 
   it("refuses the applicant, ignoring case and spaces", () => {
-    expect(handoverProblem([{ email: " Jane@WSO2.com ", note: "Everything" }], ME)).toBe(
+    expect(handoverProblem([{ email: " Jane@EXAMPLE.com ", note: "Everything" }], ME)).toBe(
       "You can't hand over your work to yourself.",
     );
   });
@@ -60,8 +60,8 @@ describe("handoverProblem", () => {
     expect(
       handoverProblem(
         [
-          { email: "john@wso2.com", note: "Payroll" },
-          { email: "JOHN@wso2.com", note: "Vendor calls" },
+          { email: "john@example.com", note: "Payroll" },
+          { email: "JOHN@example.com", note: "Vendor calls" },
         ],
         ME,
       ),
@@ -70,11 +70,11 @@ describe("handoverProblem", () => {
 
   it("limits the note length and the number of people", () => {
     const longest = "a".repeat(HANDOVER_NOTE_MAX);
-    expect(handoverProblem([{ email: "john@wso2.com", note: longest }], ME)).toBe("");
-    expect(handoverProblem([{ email: "john@wso2.com", note: `${longest}a` }], ME)).not.toBe("");
+    expect(handoverProblem([{ email: "john@example.com", note: longest }], ME)).toBe("");
+    expect(handoverProblem([{ email: "john@example.com", note: `${longest}a` }], ME)).not.toBe("");
 
     const rows = Array.from({ length: MAX_HANDOVERS + 1 }, (_, i) => ({
-      email: `person${i}@wso2.com`,
+      email: `person${i}@example.com`,
       note: "Work",
     }));
     expect(handoverProblem(rows.slice(0, MAX_HANDOVERS), ME)).toBe("");
@@ -89,15 +89,15 @@ describe("emergencyContactProblem", () => {
   });
 
   it("accepts common phone formats", () => {
-    expect(emergencyContactProblem("+94 77 123 4567")).toBe("");
+    expect(emergencyContactProblem("+44 20 7946 0958")).toBe("");
     expect(emergencyContactProblem("(020) 7946-0958")).toBe("");
-    expect(emergencyContactProblem("0771234567")).toBe("");
+    expect(emergencyContactProblem("02079460958")).toBe("");
   });
 
   it("refuses text that is not a phone number", () => {
     expect(emergencyContactProblem("call my mum")).not.toBe("");
-    expect(emergencyContactProblem("077 123 4567 ext 2")).not.toBe("");
-    expect(emergencyContactProblem("94+771234567")).not.toBe("");
+    expect(emergencyContactProblem("000 000 0000 ext 2")).not.toBe("");
+    expect(emergencyContactProblem("00+000000000")).not.toBe("");
     expect(emergencyContactProblem("12345")).not.toBe("");
     expect(emergencyContactProblem("1234567890123456")).not.toBe("");
   });
@@ -105,16 +105,16 @@ describe("emergencyContactProblem", () => {
 
 describe("payload helpers", () => {
   it("trims the rows and the number", () => {
-    expect(toHandoverPayload([{ email: " john@wso2.com ", note: " Payroll " }])).toEqual([
-      { email: "john@wso2.com", note: "Payroll" },
+    expect(toHandoverPayload([{ email: " john@example.com ", note: " Payroll " }])).toEqual([
+      { email: "john@example.com", note: "Payroll" },
     ]);
-    expect(toEmergencyContactPayload("  +94 77 123 4567 ")).toBe("+94 77 123 4567");
+    expect(toEmergencyContactPayload("  +44 20 7946 0958 ")).toBe("+44 20 7946 0958");
     expect(toEmergencyContactPayload("  ")).toBeNull();
   });
 
   it("lists only the chosen people", () => {
-    expect(chosenHandoverEmails([{ email: "john@wso2.com", note: "" }, { email: null, note: "x" }])).toEqual([
-      "john@wso2.com",
+    expect(chosenHandoverEmails([{ email: "john@example.com", note: "" }, { email: null, note: "x" }])).toEqual([
+      "john@example.com",
     ]);
   });
 });

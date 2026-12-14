@@ -60,7 +60,7 @@ export default function HandoverSection({
   startDate,
   endDate,
   rangeValid,
-  leadApproval = false,
+  sharedWith = "team",
   showErrors = false,
   disabled = false,
 }: {
@@ -73,8 +73,12 @@ export default function HandoverSection({
   readonly endDate: string;
   /** Only a valid range is checked for people on leave. */
   readonly rangeValid: boolean;
-  /** The lead decides this leave, so the details go only to the lead. */
-  readonly leadApproval?: boolean;
+  /**
+   * Who the details reach, for the note under the section: the team ("team"),
+   * only the lead deciding Other Authorized leave ("lead"), or the sabbatical
+   * application email ("sabbatical").
+   */
+  readonly sharedWith?: "team" | "lead" | "sabbatical";
   /** Show what is missing, once the user has tried to submit. */
   readonly showErrors?: boolean;
   readonly disabled?: boolean;
@@ -92,18 +96,29 @@ export default function HandoverSection({
     [employees.data, applicant],
   );
   const byEmail = useMemo(() => new Map(offerable.map((e) => [e.workEmail, e])), [offerable]);
+  // The same people keyed in lowercase, to match the emails the backend returns
+  // whatever their case.
+  const byEmailLower = useMemo(
+    () => new Map(offerable.map((e) => [e.workEmail.toLowerCase(), e])),
+    [offerable],
+  );
   const allOptions = useMemo(() => offerable.map((e) => e.workEmail), [offerable]);
 
   const chosen = chosenHandoverEmails(handovers);
   const availability = useHandoverAvailability(chosen, startDate, endDate, rangeValid);
   // Who is away, to mark on their own row as well as in the warning below.
+  // Compared in lowercase, so the row marker and the warning always agree.
   const onLeaveSet = new Set((availability.data?.onLeave ?? []).map((email) => email.toLowerCase()));
+  const chosenLower = new Set(chosen.map((email) => email.toLowerCase()));
   const onLeaveNames = (availability.data?.onLeave ?? [])
-    .filter((email) => chosen.includes(email))
+    .filter((email) => chosenLower.has(email.toLowerCase()))
     .map((email) => {
-      const employee = byEmail.get(email);
+      const employee = byEmailLower.get(email.toLowerCase());
       return employee ? employeeDisplayName(employee) : email;
     });
+  // A failed check must not read as "nobody is on leave", so it says so. It
+  // only warns, so the leave can still be submitted.
+  const availabilityFailed = availability.isError && rangeValid && chosen.length > 0;
 
   const problem = showErrors ? handoverProblem(handovers, applicantEmail) : "";
   const contactProblem = emergencyContactProblem(emergencyContact);
@@ -235,6 +250,19 @@ export default function HandoverSection({
         {HANDOVER_COPY.add}
       </Button>
 
+      {employees.isError && (
+        <Alert
+          severity="error"
+          sx={{ mt: 1.25 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => void employees.refetch()}>
+              {HANDOVER_COPY.retry}
+            </Button>
+          }
+        >
+          {HANDOVER_COPY.employeesFailed}
+        </Alert>
+      )}
       {problem && (
         <Typography role="alert" sx={{ fontSize: 12, color: "error.main", mt: 0.75 }}>
           {problem}
@@ -243,6 +271,19 @@ export default function HandoverSection({
       {onLeaveNames.length > 0 && (
         <Alert severity="warning" sx={{ mt: 1.25 }}>
           {HANDOVER_COPY.onLeaveWarning(joinNames(onLeaveNames), onLeaveNames.length)}
+        </Alert>
+      )}
+      {availabilityFailed && (
+        <Alert
+          severity="info"
+          sx={{ mt: 1.25 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => void availability.refetch()}>
+              {HANDOVER_COPY.retry}
+            </Button>
+          }
+        >
+          {HANDOVER_COPY.availabilityFailed}
         </Alert>
       )}
 
@@ -263,7 +304,11 @@ export default function HandoverSection({
       </Box>
 
       <Typography sx={{ fontSize: 11, color: "text.disabled", mt: 0.25 }}>
-        {leadApproval ? HANDOVER_COPY.whereLeadApproval : HANDOVER_COPY.where}
+        {sharedWith === "sabbatical"
+          ? HANDOVER_COPY.whereSabbatical
+          : sharedWith === "lead"
+            ? HANDOVER_COPY.whereLeadApproval
+            : HANDOVER_COPY.where}
       </Typography>
     </Box>
   );

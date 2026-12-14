@@ -38,14 +38,7 @@ import {
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import LeaveDateField from "../components/LeaveDateField";
 import HandoverSection from "../components/HandoverSection";
-import {
-  EMPTY_HANDOVER,
-  emergencyContactProblem,
-  handoverProblem,
-  toEmergencyContactPayload,
-  toHandoverPayload,
-  type HandoverDraft,
-} from "../util/handover";
+import { useHandoverForm } from "../components/useHandoverForm";
 import { useLeaveAppConfig, useLeaveUserInfo, useLeaves } from "../api/useLeaveData";
 import { useSubmitLeave } from "../api/useLeaveMutations";
 import { describeError } from "../util/leaveError";
@@ -126,11 +119,9 @@ function SabbaticalApply() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [comment, setComment] = useState("");
-  // Who takes over the applicant's work: required, and sent only to the lead
-  // and People Operations in the application email.
-  const [handovers, setHandovers] = useState<HandoverDraft[]>([{ ...EMPTY_HANDOVER }]);
-  const [emergencyContact, setEmergencyContact] = useState("");
-  const [showHandoverErrors, setShowHandoverErrors] = useState(false);
+  // Who takes over the applicant's work: required, and sent only in the
+  // application email (People Operations, the applicant and the leads).
+  const handover = useHandoverForm(workEmail);
 
   const [ackLead, setAckLead] = useState(false);
   const [ackPolicy, setAckPolicy] = useState(false);
@@ -228,9 +219,8 @@ function SabbaticalApply() {
       return;
     }
 
-    const handoverIssue = handoverProblem(handovers, workEmail) || emergencyContactProblem(emergencyContact);
+    const handoverIssue = handover.validate();
     if (handoverIssue) {
-      setShowHandoverErrors(true);
       showError(handoverIssue);
       return;
     }
@@ -254,8 +244,7 @@ function SabbaticalApply() {
         startDate,
         endDate,
         comment: commentWithDate,
-        handovers: toHandoverPayload(handovers),
-        emergencyContact: toEmergencyContactPayload(emergencyContact),
+        ...handover.payload(),
       },
       {
         onSuccess: () => {
@@ -274,9 +263,7 @@ function SabbaticalApply() {
           setStartDate("");
           setEndDate("");
           setComment("");
-          setHandovers([{ ...EMPTY_HANDOVER }]);
-          setEmergencyContact("");
-          setShowHandoverErrors(false);
+          handover.reset();
           setAckLead(false);
           setAckPolicy(false);
           setAckResignation(false);
@@ -432,16 +419,11 @@ function SabbaticalApply() {
             </Box>
 
             <HandoverSection
-              handovers={handovers}
-              onHandoversChange={setHandovers}
-              emergencyContact={emergencyContact}
-              onEmergencyContactChange={setEmergencyContact}
-              applicantEmail={workEmail}
+              {...handover.sectionProps}
               startDate={startDate}
               endDate={endDate}
               rangeValid={Boolean(startDate && endDate && startDate <= endDate)}
-              leadApproval
-              showErrors={showHandoverErrors}
+              sharedWith="sabbatical"
               disabled={submit.isPending}
             />
 

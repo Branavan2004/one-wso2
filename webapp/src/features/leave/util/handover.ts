@@ -57,7 +57,14 @@ export function handoverProblem(drafts: HandoverDraft[], applicantEmail: string 
   return "";
 }
 
-/** Returns a message when the emergency contact number is invalid, or "" when it is acceptable (including empty). */
+/**
+ * Returns a message when the emergency contact number is invalid, or "" when it is acceptable (including empty).
+ *
+ * Deliberately stricter than `isPhoneNumber` in features/my/util/phoneNumber.ts:
+ * it mirrors the leave backend's normaliseEmergencyContact (at most one leading
+ * +, 6 to 15 digits, at most 30 characters), so the form refuses exactly what the
+ * backend would.
+ */
 export function emergencyContactProblem(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) return "";

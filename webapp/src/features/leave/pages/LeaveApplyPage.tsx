@@ -44,14 +44,7 @@ import LeaveBalanceSummary from "../components/LeaveBalanceSummary";
 import LeaveDateField from "../components/LeaveDateField";
 import SickNoteField from "../components/SickNoteField";
 import HandoverSection from "../components/HandoverSection";
-import {
-  EMPTY_HANDOVER,
-  emergencyContactProblem,
-  handoverProblem,
-  toEmergencyContactPayload,
-  toHandoverPayload,
-  type HandoverDraft,
-} from "../util/handover";
+import { useHandoverForm } from "../components/useHandoverForm";
 import { needsLeadApproval, needsReason, needsSickNote, sickNoteProblem } from "../util/franceLeave";
 import {
   LEAVE_TYPE_ICON,
@@ -121,12 +114,8 @@ function ApplyForm() {
   const [comment, setComment] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [sickNote, setSickNote] = useState<File | null>(null);
-  // Who takes over the applicant's work: required, one row to start with.
-  const [handovers, setHandovers] = useState<HandoverDraft[]>([{ ...EMPTY_HANDOVER }]);
-  const [emergencyContact, setEmergencyContact] = useState("");
-  // What's missing in the handover only shows once Submit has been pressed, so
-  // an untouched form doesn't open with an error.
-  const [showHandoverErrors, setShowHandoverErrors] = useState(false);
+  // Who takes over the applicant's work, and an emergency contact number.
+  const handover = useHandoverForm(userInfo.data?.workEmail);
 
   // Seed the default leave type from the employee's location once known.
   const location = userInfo.data?.location ?? null;
@@ -337,9 +326,6 @@ function ApplyForm() {
   // Say why, rather than leaving a dead button. The running app blocks with a
   // message for each case (GeneralLeave.tsx:165-189); the port disabled the
   // button silently, which tells the reader nothing about what to change.
-  const handoverIssue =
-    handoverProblem(handovers, userInfo.data?.workEmail) || emergencyContactProblem(emergencyContact);
-
   const handleSubmit = () => {
     if (!rangeValid) {
       showError(VALIDATION_MESSAGE.datesRequired);
@@ -349,8 +335,8 @@ function ApplyForm() {
       showError(VALIDATION_MESSAGE.workingDaysRequired);
       return;
     }
+    const handoverIssue = handover.validate();
     if (handoverIssue) {
-      setShowHandoverErrors(true);
       showError(handoverIssue);
       return;
     }
@@ -393,8 +379,7 @@ function ApplyForm() {
       emailRecipients,
       comment,
       isPublicComment: reasonRequired ? false : isPublic,
-      handovers: toHandoverPayload(handovers),
-      emergencyContact: toEmergencyContactPayload(emergencyContact),
+      ...handover.payload(),
     };
     const options = {
       onSuccess: () => {
@@ -411,9 +396,7 @@ function ApplyForm() {
         setComment("");
         setSickNote(null);
         // The handover belongs to this leave only.
-        setHandovers([{ ...EMPTY_HANDOVER }]);
-        setEmergencyContact("");
-        setShowHandoverErrors(false);
+        handover.reset();
         setPortion("full");
         setStartDate(today);
         setEndDate(today);
@@ -595,16 +578,11 @@ function ApplyForm() {
       {/* Who takes over the applicant's work, and an emergency contact */}
       <Card variant="outlined" sx={FIELDS_CARD_SX}>
         <HandoverSection
-          handovers={handovers}
-          onHandoversChange={setHandovers}
-          emergencyContact={emergencyContact}
-          onEmergencyContactChange={setEmergencyContact}
-          applicantEmail={userInfo.data?.workEmail}
+          {...handover.sectionProps}
           startDate={startDate}
           endDate={endDate}
           rangeValid={rangeValid}
-          leadApproval={needsLeadApproval(leaveType)}
-          showErrors={showHandoverErrors}
+          sharedWith={needsLeadApproval(leaveType) ? "lead" : "team"}
           disabled={submitting}
         />
       </Card>

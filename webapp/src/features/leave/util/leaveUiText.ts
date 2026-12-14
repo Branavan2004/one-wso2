@@ -100,15 +100,27 @@ export const HANDOVER_COPY = {
   remove: "Remove person",
   /** Where the details go, for the general form. */
   where: "Shared in the leave email and your calendar event. The people you add get the leave email.",
-  /** Where the details go when the lead decides (sabbatical, Other Authorized). */
+  /** Where the details go when the lead decides Other Authorized leave: the request email goes to the lead only. */
   whereLeadApproval: "Shared only in the application email to your lead. The people you add aren't notified.",
+  /**
+   * Where the details go for a sabbatical: the application email goes to People
+   * Operations, you, your lead and your functional lead (the backend's
+   * getRecipientsForSabbaticalNotifications).
+   */
+  whereSabbatical:
+    "Shared only in the application email to People Operations, your lead and your functional lead. The people you add aren't notified.",
+  /** When the employee list for the picker couldn't be loaded. */
+  employeesFailed: "Couldn't load the employee list, so you can't choose anyone yet.",
+  /** When the check for people on leave couldn't be made. The leave can still be submitted. */
+  availabilityFailed: "Couldn't check whether these people are on leave during these dates. You can still submit.",
+  retry: "Retry",
   /** `names` is already joined, e.g. "Amy and John". */
   onLeaveWarning: (names: string, count: number): string =>
     `${names} ${count === 1 ? "is" : "are"} on leave during these dates. You can still submit.`,
   /** Under a person who is away during the chosen dates. */
   onLeaveRow: "On leave during these dates",
   emergencyContactLabel: "Emergency contact number (optional)",
-  emergencyContactPlaceholder: "e.g. +94 77 123 4567",
+  emergencyContactPlaceholder: "e.g. +94 7X XXX XXXX",
 } as const;
 
 /** The sick-note field on Apply (France sick leave only). */
