@@ -2296,12 +2296,6 @@ export const amplifyServiceUrls = {
   myOwnPosts: `${amplifyBackendUrl}/me/own-posts`,
   // GET the caller's own posts sent for review before writing in Amplify replaced pasting a link.
   myExternalShares: `${amplifyBackendUrl}/me/external-shares`,
-  // GET a page of claims by status (status, page, size), and decide one (CAN_REVIEW_SHARES only).
-  poExternalShares: `${amplifyBackendUrl}/po/external-shares`,
-  poExternalShareApprove: (id: string) => `${amplifyBackendUrl}/po/external-shares/${encodeURIComponent(id)}/approve`,
-  poExternalShareReject: (id: string) => `${amplifyBackendUrl}/po/external-shares/${encodeURIComponent(id)}/reject`,
-  poExternalShareAmplified: (id: string) =>
-    `${amplifyBackendUrl}/po/external-shares/${encodeURIComponent(id)}/amplified`,
   // GET every rule version, POST a new value from now on (CAN_POINT_RULES only).
   poPointRules: `${amplifyBackendUrl}/po/point-rules`,
   // POST a signed correction, or cancel one ledger row by reference (CAN_ADJUST_POINTS only).

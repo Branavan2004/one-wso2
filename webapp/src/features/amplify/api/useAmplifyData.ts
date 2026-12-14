@@ -43,9 +43,7 @@ import type {
   CampaignPage,
   Category,
   ExternalShare,
-  ExternalSharePage,
   OwnPostList,
-  ExternalShareStatus,
   Leaderboard,
   LinkedInPage,
   MyPoints,
@@ -298,56 +296,6 @@ export function useMyOwnPosts() {
     refetchOnMount: true,
     refetchOnWindowFocus: true,
     refetchInterval: (q) => pollWhileQueued(q.state.data?.items),
-    retry: amplifyRetry,
-  });
-  return foldIdentityError(query, subState, retryIdentity);
-}
-
-/** Claims per page on Review own posts. */
-export const REVIEW_PAGE_SIZE = 10;
-
-/**
- * One page (0-based) of claims in `status`, oldest first (GET /po/external-shares, CAN_REVIEW_SHARES). The page
- * on screen stays while the next one loads.
- */
-export function useExternalSharesForReview(status: ExternalShareStatus, page: number) {
-  const { getAccessToken, subState, retryIdentity, userSub, ready } = useAmplifyQueryBasis();
-  const query = useQuery<ExternalSharePage>({
-    queryKey: amplifyKey("external-shares-review", userSub, status, page),
-    enabled: ready,
-    queryFn: async () => {
-      const params = new URLSearchParams({ status, page: String(page), size: String(REVIEW_PAGE_SIZE) });
-      return authedGet<ExternalSharePage>(`${amplifyServiceUrls.poExternalShares}?${params}`, await getAccessToken());
-    },
-    staleTime: 30 * 1000,
-    refetchOnMount: true,
-    refetchOnWindowFocus: true,
-    placeholderData: keepPreviousData,
-    retry: amplifyRetry,
-  });
-  return foldIdentityError(query, subState, retryIdentity);
-}
-
-/**
- * How many claims are waiting for review: the `total` of a one-row PENDING page. Shares its key prefix with the
- * review lists, so a decision refreshes it too.
- *
- * @param enabled - false asks nothing (a caller without `CAN_REVIEW_SHARES`, or off the Amplify perspective)
- */
-export function useWaitingReviewCount(enabled: boolean) {
-  const { getAccessToken, subState, retryIdentity, userSub, ready } = useAmplifyQueryBasis();
-  const query = useQuery<number>({
-    queryKey: amplifyKey("external-shares-review", userSub, "PENDING", "count"),
-    enabled: ready && enabled,
-    queryFn: async () => {
-      const params = new URLSearchParams({ status: "PENDING", page: "0", size: "1" });
-      const url = `${amplifyServiceUrls.poExternalShares}?${params}`;
-      return (await authedGet<ExternalSharePage>(url, await getAccessToken())).total;
-    },
-    staleTime: 60 * 1000,
-    refetchOnMount: true,
-    refetchOnWindowFocus: true,
-    refetchInterval: 5 * 60 * 1000,
     retry: amplifyRetry,
   });
   return foldIdentityError(query, subState, retryIdentity);

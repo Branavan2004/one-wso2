@@ -23,7 +23,6 @@ import {
   useAmplifyDashboardAccess,
   useAmplifyEditorAccess,
   useAmplifyPointsAccess,
-  useAmplifyReviewAccess,
 } from "./useAmplifyEditorAccess";
 
 const meState = vi.hoisted(() => ({
@@ -107,7 +106,6 @@ describe("useAmplifyEditorAccess", () => {
 
 describe("the PO screens' access", () => {
   it.each([
-    ["Review own posts", "CAN_REVIEW_SHARES", useAmplifyReviewAccess],
     ["Points & corrections", "CAN_ADJUST_POINTS", useAmplifyPointsAccess],
     ["Amplify Admin", "CAN_POINT_RULES", useAmplifyAdminAccess],
   ] as const)("%s follows %s alone", (_screen, grant, useAccess) => {
@@ -126,7 +124,7 @@ describe("the PO screens' access", () => {
 
   it("answers no access, not resolving, off the Amplify perspective", () => {
     setGrants(["EMPLOYEE", "CAN_REVIEW_SHARES", "CAN_ADJUST_POINTS", "CAN_POINT_RULES"]);
-    for (const useAccess of [useAmplifyReviewAccess, useAmplifyPointsAccess, useAmplifyAdminAccess]) {
+    for (const useAccess of [useAmplifyPointsAccess, useAmplifyAdminAccess]) {
       expect(renderHook(() => useAccess(false)).result.current).toMatchObject({ hasAccess: false, isResolving: false });
     }
   });

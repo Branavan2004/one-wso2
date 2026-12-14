@@ -74,14 +74,13 @@ describe("Amplify PO team rows", () => {
       "My points & Coins",
       "New Post",
       "Current Posts",
-      "Review own posts",
       "Points & corrections",
       "Past Leaderboards",
       "Dashboarding",
       "Amplify Admin",
     ]);
     const byId = new Map((amplify?.sections ?? []).map((s) => [s.id, s.path]));
-    expect(byId.get(m.AMPLIFY_REVIEW_ITEM_ID)).toBe("/amplify/review");
+    expect(byId.has("amplify-review")).toBe(false);
     expect(byId.get(m.AMPLIFY_POINTS_ITEM_ID)).toBe("/amplify/points");
     expect(byId.get(m.AMPLIFY_ADMIN_ITEM_ID)).toBe("/amplify/admin");
   });

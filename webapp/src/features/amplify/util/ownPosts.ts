@@ -14,7 +14,6 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { RoutedTabDef } from "@components/routed-tabs/RoutedTabs";
 import type {
   ExternalShareStatus,
   OwnPostFailureReason,
@@ -22,7 +21,6 @@ import type {
   OwnPostStatus,
   PointValues,
 } from "../api/amplifyTypes";
-import { REASON_MAX_LENGTH } from "./points";
 
 /** LinkedIn's post text limit, used until GET /me/own-posts says otherwise. */
 export const OWN_POST_MAX_LENGTH = 3000;
@@ -134,36 +132,6 @@ export const OWN_POST_STATUS_LABELS: Readonly<Record<ExternalShareStatus, string
   AMPLIFIED: "Featured",
   REJECTED: "Declined",
 };
-
-/** The reasons a reviewer picks from when declining an own post. */
-export const DECLINE_REASONS = ["Not about Choreo Labs", "Not their own post", "Already rewarded", "Other"] as const;
-export type DeclineReason = (typeof DECLINE_REASONS)[number];
-
-const DECLINE_SEPARATOR = " — ";
-
-/** The most characters the optional message may have after `reason`, so the whole stays within the API's limit. */
-export function declineMessageMaxLength(reason: DeclineReason): number {
-  return REASON_MAX_LENGTH - reason.length - DECLINE_SEPARATOR.length;
-}
-
-/** The `reason` sent with a decline: the chosen reason, plus " — " and the message when there is one. */
-export function declineReasonText(reason: DeclineReason, message: string): string {
-  const text = message.trim();
-  return text ? `${reason}${DECLINE_SEPARATOR}${text}` : reason;
-}
-
-/** One tab of Review own posts: its URL segment, label and the claims it lists. */
-export interface ReviewTabDef extends RoutedTabDef {
-  status: ExternalShareStatus;
-}
-
-/** Review own posts' tabs, in order. Each is a route under `/amplify/review`. */
-export const REVIEW_TABS: readonly ReviewTabDef[] = [
-  { segment: "waiting", label: "Waiting", status: "PENDING" },
-  { segment: "approved", label: "Approved", status: "APPROVED" },
-  { segment: "featured", label: "Featured", status: "AMPLIFIED" },
-  { segment: "declined", label: "Declined", status: "REJECTED" },
-];
 
 /** Largest photo an own post takes, bytes (amplify-api: 5 MB). */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;

@@ -62,7 +62,6 @@ import {
   useAmplifyDashboardAccess,
   useAmplifyEditorAccess,
   useAmplifyPointsAccess,
-  useAmplifyReviewAccess,
 } from "@features/amplify/api/useAmplifyEditorAccess";
 import { isSriLankaWorkLocation } from "@utils/locationGate";
 import { otherAppsVisibility, useOtherAppsGate } from "@hooks/useOtherAppsGate";
@@ -309,10 +308,9 @@ export function usePerspectiveVisibility(): PerspectiveVisibility {
   const amplifyEditorGate = useAmplifyEditorAccess(active.key === "amplify");
   // Dashboarding → the five boards need the CAN_DASHBOARD grant.
   const amplifyDashboardGate = useAmplifyDashboardAccess(active.key === "amplify");
-  // The PO team's screens: Review own posts, Points & corrections and Amplify
-  // Admin, each on its own grant. The same /me answer, so no extra request.
+  // The PO team's screens: Points & corrections and Amplify Admin, each on its
+  // own grant. The same /me answer, so no extra request.
   const amplifyPoGates = {
-    review: useAmplifyReviewAccess(active.key === "amplify"),
     points: useAmplifyPointsAccess(active.key === "amplify"),
     admin: useAmplifyAdminAccess(active.key === "amplify"),
   };

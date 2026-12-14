@@ -38,7 +38,6 @@ import type {
   CoinWallet,
   DashboardOperations,
   ConnectAuthorization,
-  ExternalShare,
   LedgerEntry,
   LinkedInConnection,
   LinkedInPage,
@@ -244,56 +243,6 @@ export function useCompleteLinkedInConnect() {
       ),
     onSuccess: async () => {
       await refreshNow(qc, amplifyKey("me", sub));
-    },
-  });
-}
-
-/** What a review decision needs: the claim, and whose points it changes. */
-interface ClaimRef {
-  id: string;
-  employeeId: string;
-}
-
-// After a review decision: every review list and the waiting count, then the person's points.
-async function refreshAfterDecision(qc: QueryClient, sub: string | undefined, employeeId: string): Promise<void> {
-  await refreshNow(qc, amplifyKey("external-shares-review", sub));
-  await refreshPointsOf(qc, sub, employeeId);
-}
-
-/** POST /po/external-shares/{id}/approve (CAN_REVIEW_SHARES): approves a waiting claim and awards its points. */
-export function useApproveExternalShare() {
-  const getAccessToken = useAccessToken();
-  const qc = useQueryClient();
-  const sub = useAmplifySub();
-  return useMutation<ExternalShare | null, Error, ClaimRef>({
-    mutationFn: async ({ id }) =>
-      authedPost<ExternalShare>(amplifyServiceUrls.poExternalShareApprove(id), await getAccessToken(), {}),
-    onSuccess: async (_data, vars) => refreshAfterDecision(qc, sub, vars.employeeId),
-  });
-}
-
-/** POST /po/external-shares/{id}/amplified (CAN_REVIEW_SHARES): features an approved claim and adds the top-up. */
-export function useFeatureExternalShare() {
-  const getAccessToken = useAccessToken();
-  const qc = useQueryClient();
-  const sub = useAmplifySub();
-  return useMutation<ExternalShare | null, Error, ClaimRef>({
-    mutationFn: async ({ id }) =>
-      authedPost<ExternalShare>(amplifyServiceUrls.poExternalShareAmplified(id), await getAccessToken(), {}),
-    onSuccess: async (_data, vars) => refreshAfterDecision(qc, sub, vars.employeeId),
-  });
-}
-
-/** POST /po/external-shares/{id}/reject (CAN_REVIEW_SHARES): declines a waiting claim with a reason. */
-export function useDeclineExternalShare() {
-  const getAccessToken = useAccessToken();
-  const qc = useQueryClient();
-  const sub = useAmplifySub();
-  return useMutation<ExternalShare | null, Error, { id: string; reason: string }>({
-    mutationFn: async ({ id, reason }) =>
-      authedPost<ExternalShare>(amplifyServiceUrls.poExternalShareReject(id), await getAccessToken(), { reason }),
-    onSuccess: async () => {
-      await refreshNow(qc, amplifyKey("external-shares-review", sub));
     },
   });
 }

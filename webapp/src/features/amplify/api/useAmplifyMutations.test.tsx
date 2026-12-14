@@ -35,11 +35,8 @@ vi.mock("@hooks/useAsgardeoSub", () => ({ useAsgardeoSub: () => ({ state: { stat
 import { HttpError, authedDelete, authedPost, authedPut } from "@api/http";
 import {
   useAdjustPoints,
-  useApproveExternalShare,
   useArchiveCampaign,
   useCaptureCoinsWallet,
-  useDeclineExternalShare,
-  useFeatureExternalShare,
   useRegisterCampaign,
   useRemoveLinkedInConnection,
   useRetryAnnouncement,
@@ -182,50 +179,6 @@ async function setupWithCached(...keys: unknown[][]) {
   for (const [i, queryKey] of keys.entries()) await qc.fetchQuery({ queryKey, queryFn: loads[i] });
   return { wrapper, loads };
 }
-
-describe("review decisions", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  const lists = [
-    ["amplify", "external-shares-review", "sub-1", "PENDING", 0],
-    ["amplify", "external-shares-review", "sub-1", "PENDING", "count"],
-    ["amplify", "points-history", "sub-1", "e-9"],
-  ];
-
-  it("approves by id, then refetches the review lists, the waiting count and the person's points", async () => {
-    const { wrapper, loads } = await setupWithCached(...lists);
-    const { result } = renderHook(() => useApproveExternalShare(), { wrapper });
-    await act(async () => {
-      await result.current.mutateAsync({ id: "x 1", employeeId: "e-9" });
-    });
-    expect(vi.mocked(authedPost).mock.calls[0][0]).toBe("/po/external-shares/x%201/approve");
-    for (const load of loads) expect(load).toHaveBeenCalledTimes(2);
-  });
-
-  it("features by id, then refetches the same", async () => {
-    const { wrapper, loads } = await setupWithCached(...lists);
-    const { result } = renderHook(() => useFeatureExternalShare(), { wrapper });
-    await act(async () => {
-      await result.current.mutateAsync({ id: "x-1", employeeId: "e-9" });
-    });
-    expect(vi.mocked(authedPost).mock.calls[0][0]).toBe("/po/external-shares/x-1/amplified");
-    for (const load of loads) expect(load).toHaveBeenCalledTimes(2);
-  });
-
-  it("declines with the reason in the body", async () => {
-    const { wrapper, loads } = await setupWithCached(lists[0]);
-    const { result } = renderHook(() => useDeclineExternalShare(), { wrapper });
-    await act(async () => {
-      await result.current.mutateAsync({ id: "x-1", reason: "Other — not a post" });
-    });
-    expect(vi.mocked(authedPost).mock.calls[0]).toEqual([
-      "/po/external-shares/x-1/reject",
-      "token",
-      { reason: "Other — not a post" },
-    ]);
-    expect(loads[0]).toHaveBeenCalledTimes(2);
-  });
-});
 
 describe("points corrections", () => {
   beforeEach(() => vi.clearAllMocks());

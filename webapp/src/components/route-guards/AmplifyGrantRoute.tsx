@@ -22,7 +22,6 @@ import {
   useAmplifyAdminAccess,
   useAmplifyCanAdminAccess,
   useAmplifyPointsAccess,
-  useAmplifyReviewAccess,
   type AmplifyAccess,
 } from "@features/amplify/api/useAmplifyEditorAccess";
 import { AMPLIFY_CELEBRATE_PATH } from "@constants/perspectives";
@@ -53,11 +52,6 @@ export function AmplifyGrantGate({
   if (!hasAccess) return <Navigate to={AMPLIFY_CELEBRATE_PATH} replace />;
 
   return <>{children}</>;
-}
-
-/** Closes Review own posts to everyone amplify-api doesn't grant `CAN_REVIEW_SHARES`. */
-export function AmplifyReviewRoute({ children }: { children: ReactNode }): JSX.Element | null {
-  return <AmplifyGrantGate access={useAmplifyReviewAccess()}>{children}</AmplifyGrantGate>;
 }
 
 /** Closes Points & corrections to everyone amplify-api doesn't grant `CAN_ADJUST_POINTS`. */

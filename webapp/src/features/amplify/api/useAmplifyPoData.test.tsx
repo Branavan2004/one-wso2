@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// Reads behind My points & Coins' own posts, Review own posts, Points & corrections and Amplify Admin.
+// Reads behind My points & Coins' own posts, Points & corrections and Amplify Admin.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -31,7 +31,6 @@ vi.mock("@hooks/useAsgardeoSub", () => ({
 vi.mock("@config/apiConfig", () => ({
   amplifyServiceUrls: {
     myExternalShares: "/me/external-shares",
-    poExternalShares: "/po/external-shares",
     poPeople: "/po/people",
     poPointRules: "/po/point-rules",
     pointsHistory: (id: string) => `/team/${encodeURIComponent(id)}/history`,
@@ -42,12 +41,10 @@ vi.mock("@config/apiConfig", () => ({
 import { authedGet } from "@api/http";
 import type { LedgerEntry } from "./amplifyTypes";
 import {
-  useExternalSharesForReview,
   useMyExternalShares,
   usePoPeopleSearch,
   usePointRules,
   usePointsHistoryPage,
-  useWaitingReviewCount,
 } from "./useAmplifyData";
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -74,32 +71,6 @@ describe("useMyExternalShares", () => {
     const { result } = renderHook(() => useMyExternalShares(), { wrapper });
     await waitFor(() => expect(result.current.data).toEqual([{ id: "x-1", status: "PENDING" }]));
     expect(authedGet).toHaveBeenCalledWith("/me/external-shares", "token");
-  });
-});
-
-describe("useExternalSharesForReview", () => {
-  it("asks for one page of a status", async () => {
-    vi.mocked(authedGet).mockResolvedValueOnce({ items: [], page: 2, size: 10, total: 0 });
-    renderHook(() => useExternalSharesForReview("APPROVED", 2), { wrapper });
-    await waitFor(() =>
-      expect(authedGet).toHaveBeenCalledWith("/po/external-shares?status=APPROVED&page=2&size=10", "token"),
-    );
-  });
-});
-
-describe("useWaitingReviewCount", () => {
-  it("reads the total of a one-row PENDING page", async () => {
-    vi.mocked(authedGet).mockResolvedValueOnce({ items: [{}], page: 0, size: 1, total: 7 });
-    const { result } = renderHook(() => useWaitingReviewCount(true), { wrapper });
-    await waitFor(() => expect(result.current.data).toBe(7));
-    expect(authedGet).toHaveBeenCalledWith("/po/external-shares?status=PENDING&page=0&size=1", "token");
-  });
-
-  it("asks nothing when it isn't enabled", async () => {
-    const { result } = renderHook(() => useWaitingReviewCount(false), { wrapper });
-    await act(async () => undefined);
-    expect(authedGet).not.toHaveBeenCalled();
-    expect(result.current.fetchStatus).toBe("idle");
   });
 });
 
