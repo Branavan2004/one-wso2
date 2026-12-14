@@ -89,6 +89,28 @@ export const OTHER_AUTHORIZED_REASON = {
   note: "Your reason goes to your lead for approval and is never made public.",
 } as const;
 
+/** The responsibility handover and emergency contact fields on both apply forms. */
+export const HANDOVER_COPY = {
+  title: "Responsibility handover",
+  help: "Add who will take over your work while you're away, with a short note on what each person covers.",
+  personPlaceholder: "Choose a person",
+  notePlaceholder: "e.g. Payroll approvals for December",
+  noteLabel: "Work they'll take over",
+  add: "Add person",
+  remove: "Remove person",
+  /** Where the details go, for the general form. */
+  where: "Shared in the leave email and your calendar event. The people you add get the leave email.",
+  /** Where the details go when the lead decides (sabbatical, Other Authorized). */
+  whereLeadApproval: "Shared only in the application email to your lead. The people you add aren't notified.",
+  /** `names` is already joined, e.g. "Amy and John". */
+  onLeaveWarning: (names: string, count: number): string =>
+    `${names} ${count === 1 ? "is" : "are"} on leave during these dates. You can still submit.`,
+  /** Under a person who is away during the chosen dates. */
+  onLeaveRow: "On leave during these dates",
+  emergencyContactLabel: "Emergency contact number (optional)",
+  emergencyContactPlaceholder: "e.g. +94 77 123 4567",
+} as const;
+
 /** The sick-note field on Apply (France sick leave only). */
 export const SICK_NOTE_COPY = {
   title: "Sick note",

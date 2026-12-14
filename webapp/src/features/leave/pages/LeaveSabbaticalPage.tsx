@@ -37,6 +37,15 @@ import {
 } from "@wso2/oxygen-ui";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import LeaveDateField from "../components/LeaveDateField";
+import HandoverSection from "../components/HandoverSection";
+import {
+  EMPTY_HANDOVER,
+  emergencyContactProblem,
+  handoverProblem,
+  toEmergencyContactPayload,
+  toHandoverPayload,
+  type HandoverDraft,
+} from "../util/handover";
 import { useLeaveAppConfig, useLeaveUserInfo, useLeaves } from "../api/useLeaveData";
 import { useSubmitLeave } from "../api/useLeaveMutations";
 import { describeError } from "../util/leaveError";
@@ -117,6 +126,11 @@ function SabbaticalApply() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [comment, setComment] = useState("");
+  // Who takes over the applicant's work: required, and sent only to the lead
+  // and People Operations in the application email.
+  const [handovers, setHandovers] = useState<HandoverDraft[]>([{ ...EMPTY_HANDOVER }]);
+  const [emergencyContact, setEmergencyContact] = useState("");
+  const [showHandoverErrors, setShowHandoverErrors] = useState(false);
 
   const [ackLead, setAckLead] = useState(false);
   const [ackPolicy, setAckPolicy] = useState(false);
@@ -204,12 +218,20 @@ function SabbaticalApply() {
       return;
     }
 
+
     if (!ackLead) setAckLeadError(true);
     if (!ackPolicy) setAckPolicyError(true);
     if (!ackResignation) setAckResignationError(true);
     if (!ackHandover) setAckHandoverError(true);
     if (!ackLead || !ackPolicy || !ackResignation || !ackHandover) {
       showError(SABBATICAL.apply.acknowledgeAll);
+      return;
+    }
+
+    const handoverIssue = handoverProblem(handovers, workEmail) || emergencyContactProblem(emergencyContact);
+    if (handoverIssue) {
+      setShowHandoverErrors(true);
+      showError(handoverIssue);
       return;
     }
 
@@ -227,7 +249,14 @@ function SabbaticalApply() {
       : comment;
 
     submit.mutate(
-      { leaveType: "sabbatical", startDate, endDate, comment: commentWithDate },
+      {
+        leaveType: "sabbatical",
+        startDate,
+        endDate,
+        comment: commentWithDate,
+        handovers: toHandoverPayload(handovers),
+        emergencyContact: toEmergencyContactPayload(emergencyContact),
+      },
       {
         onSuccess: () => {
           // leave.ts:150-156 — the sabbatical submit goes through the
@@ -245,6 +274,9 @@ function SabbaticalApply() {
           setStartDate("");
           setEndDate("");
           setComment("");
+          setHandovers([{ ...EMPTY_HANDOVER }]);
+          setEmergencyContact("");
+          setShowHandoverErrors(false);
           setAckLead(false);
           setAckPolicy(false);
           setAckResignation(false);
@@ -398,6 +430,20 @@ function SabbaticalApply() {
                 placeholder={SABBATICAL.apply.commentPlaceholder}
               />
             </Box>
+
+            <HandoverSection
+              handovers={handovers}
+              onHandoversChange={setHandovers}
+              emergencyContact={emergencyContact}
+              onEmergencyContactChange={setEmergencyContact}
+              applicantEmail={workEmail}
+              startDate={startDate}
+              endDate={endDate}
+              rangeValid={Boolean(startDate && endDate && startDate <= endDate)}
+              leadApproval
+              showErrors={showHandoverErrors}
+              disabled={submit.isPending}
+            />
 
             <Stack spacing={0.5}>
               <Acknowledgement

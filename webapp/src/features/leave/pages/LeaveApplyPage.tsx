@@ -43,6 +43,15 @@ import EmployeeAvatar from "@features/my/my-team/components/EmployeeAvatar";
 import LeaveBalanceSummary from "../components/LeaveBalanceSummary";
 import LeaveDateField from "../components/LeaveDateField";
 import SickNoteField from "../components/SickNoteField";
+import HandoverSection from "../components/HandoverSection";
+import {
+  EMPTY_HANDOVER,
+  emergencyContactProblem,
+  handoverProblem,
+  toEmergencyContactPayload,
+  toHandoverPayload,
+  type HandoverDraft,
+} from "../util/handover";
 import { needsLeadApproval, needsReason, needsSickNote, sickNoteProblem } from "../util/franceLeave";
 import {
   LEAVE_TYPE_ICON,
@@ -112,6 +121,12 @@ function ApplyForm() {
   const [comment, setComment] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [sickNote, setSickNote] = useState<File | null>(null);
+  // Who takes over the applicant's work: required, one row to start with.
+  const [handovers, setHandovers] = useState<HandoverDraft[]>([{ ...EMPTY_HANDOVER }]);
+  const [emergencyContact, setEmergencyContact] = useState("");
+  // What's missing in the handover only shows once Submit has been pressed, so
+  // an untouched form doesn't open with an error.
+  const [showHandoverErrors, setShowHandoverErrors] = useState(false);
 
   // Seed the default leave type from the employee's location once known.
   const location = userInfo.data?.location ?? null;
@@ -322,6 +337,9 @@ function ApplyForm() {
   // Say why, rather than leaving a dead button. The running app blocks with a
   // message for each case (GeneralLeave.tsx:165-189); the port disabled the
   // button silently, which tells the reader nothing about what to change.
+  const handoverIssue =
+    handoverProblem(handovers, userInfo.data?.workEmail) || emergencyContactProblem(emergencyContact);
+
   const handleSubmit = () => {
     if (!rangeValid) {
       showError(VALIDATION_MESSAGE.datesRequired);
@@ -329,6 +347,11 @@ function ApplyForm() {
     }
     if (typeof workingDays === "number" && workingDays <= 0) {
       showError(VALIDATION_MESSAGE.workingDaysRequired);
+      return;
+    }
+    if (handoverIssue) {
+      setShowHandoverErrors(true);
+      showError(handoverIssue);
       return;
     }
     if (!canSubmit) return;
@@ -370,6 +393,8 @@ function ApplyForm() {
       emailRecipients,
       comment,
       isPublicComment: reasonRequired ? false : isPublic,
+      handovers: toHandoverPayload(handovers),
+      emergencyContact: toEmergencyContactPayload(emergencyContact),
     };
     const options = {
       onSuccess: () => {
@@ -385,6 +410,10 @@ function ApplyForm() {
         // a second erased them for good.
         setComment("");
         setSickNote(null);
+        // The handover belongs to this leave only.
+        setHandovers([{ ...EMPTY_HANDOVER }]);
+        setEmergencyContact("");
+        setShowHandoverErrors(false);
         setPortion("full");
         setStartDate(today);
         setEndDate(today);
@@ -433,11 +462,13 @@ function ApplyForm() {
   }
 
   return (
-    <Stack spacing={1.75} sx={{ maxWidth: 880 }}>
+    // Full width, like the other tabs. The fields in the first three cards
+    // stop at a readable width; the comment card is unchanged.
+    <Stack spacing={1.75}>
       {/* Dates + working-day validity */}
-      <Card variant="outlined" sx={{ p: 2 }}>
+      <Card variant="outlined" sx={FIELDS_CARD_SX}>
         <FieldLabel>Dates</FieldLabel>
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr auto auto" }, gap: 1.5, alignItems: "end" }}>
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "flex-end", "& > :nth-of-type(-n+2)": { flex: "1 1 170px", minWidth: 0 } }}>
           <LeaveDateField
             label="Start"
             value={startDate}
@@ -475,7 +506,7 @@ function ApplyForm() {
       </Card>
 
       {/* Leave type + portion */}
-      <Card variant="outlined" sx={{ p: 2 }}>
+      <Card variant="outlined" sx={FIELDS_CARD_SX}>
         <FieldLabel>Leave type</FieldLabel>
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2, alignItems: "flex-start" }}>
           {availableLeaveTypes.map((t) => {
@@ -559,6 +590,23 @@ function ApplyForm() {
             Half-day options apply to single-day requests only.
           </Typography>
         )}
+      </Card>
+
+      {/* Who takes over the applicant's work, and an emergency contact */}
+      <Card variant="outlined" sx={FIELDS_CARD_SX}>
+        <HandoverSection
+          handovers={handovers}
+          onHandoversChange={setHandovers}
+          emergencyContact={emergencyContact}
+          onEmergencyContactChange={setEmergencyContact}
+          applicantEmail={userInfo.data?.workEmail}
+          startDate={startDate}
+          endDate={endDate}
+          rangeValid={rangeValid}
+          leadApproval={needsLeadApproval(leaveType)}
+          showErrors={showHandoverErrors}
+          disabled={submitting}
+        />
       </Card>
 
       {/* Notify + comment */}
@@ -726,6 +774,9 @@ function ApplyForm() {
 </Stack>
   );
 }
+
+// A full-width card whose fields stop at a readable width on a wide screen.
+const FIELDS_CARD_SX = { p: 2, "& > *": { maxWidth: 960 } } as const;
 
 const CHIP_SX = { height: 22, fontSize: 11, fontWeight: 600 } as const;
 

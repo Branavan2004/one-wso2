@@ -67,6 +67,8 @@ const state = {
 // actually asked the backend for rather than what it rendered.
 const leaveFilters: Record<string, unknown>[] = [];
 
+// Who the availability check says is on leave; undefined means it has not answered.
+const handoverAvailability: { onLeave?: string[] } = {};
 vi.mock("../api/useLeaveData", () => ({
   useLeaveUserInfo: () => ({
     data: state.userInfoLoading ? undefined : { ...profile, subordinateCount: state.subordinateCount },
@@ -99,6 +101,7 @@ vi.mock("../api/useLeaveData", () => ({
       error: state.leavesFailed ? new Error("boom") : null,
     };
   },
+  useHandoverAvailability: () => ({ data: handoverAvailability.onLeave ? { onLeave: handoverAvailability.onLeave } : undefined }),
 }));
 
 vi.mock("../api/useLeaveGate", () => ({
@@ -133,6 +136,14 @@ const { default: SabbaticalApprovalHistoryTab } = await import(
 const { default: SabbaticalReportTab } = await import("../components/SabbaticalReportTab");
 const { NotificationsProvider } = await import("@context/notifications/NotificationsContext");
 
+const COLLEAGUE = {
+  workEmail: "colleague@wso2.com",
+  firstName: "Cole",
+  lastName: "League",
+  employeeThumbnail: "",
+  employeeStatus: "Active",
+};
+
 beforeEach(() => {
   submitMutate.mockClear();
   approveMutate.mockClear();
@@ -149,7 +160,9 @@ beforeEach(() => {
   profile.leadEmail = "lead@wso2.com";
   profile.jobBand = 5;
   state.leaves = [];
-  state.employees = [];
+  // One colleague to hand the work over to.
+  state.employees = [COLLEAGUE];
+  handoverAvailability.onLeave = undefined;
   state.canSee = true;
   state.featureEnabled = true;
 });
@@ -183,6 +196,17 @@ async function fillValidRequest() {
   setDate(/Leave request start date/, "2027-03-01");
   setDate(/Leave request end date/, "2027-03-10");
   for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+  await fillHandover();
+}
+
+// Who takes over is required, so a valid request names one person.
+async function fillHandover(note = "Team rota") {
+  const person = screen.getByRole("combobox", { name: "Person taking over, row 1" });
+  fireEvent.change(person, { target: { value: "Cole" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Cole League/ }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Work they'll take over, row 1" }), {
+    target: { value: note },
+  });
 }
 
 const HANDOVER_ACK = /I acknowledge that sabbatical leave is subject to appropriate planning and handover/;
@@ -861,3 +885,40 @@ describe("what the screen says after a successful submit", () => {
     state.canSee = true;
   });
 })
+
+// Sabbatical needs the lead's approval, so the handover goes only into the
+// application email to the lead and People Operations.
+describe("the responsibility handover on a sabbatical", () => {
+  it("is required before the confirmation", async () => {
+    show();
+    setDate(/Leave request start date/, "2027-03-01");
+    setDate(/Leave request end date/, "2027-03-10");
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(
+      (await screen.findAllByText("Choose the person taking over each piece of work.")).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says the details go only to the lead", async () => {
+    show();
+    expect(await screen.findByText(/only in the application email to your lead/)).toBeInTheDocument();
+  });
+
+  it("is sent with the request", async () => {
+    show();
+    await fillValidRequest();
+    fireEvent.change(screen.getByLabelText("Emergency contact number (optional)"), {
+      target: { value: "+44 20 7946 0958" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await confirmSubmit();
+    await waitFor(() => expect(submitMutate).toHaveBeenCalled());
+    expect(submitMutate.mock.calls[0][0]).toMatchObject({
+      leaveType: "sabbatical",
+      handovers: [{ email: "colleague@wso2.com", note: "Team rota" }],
+      emergencyContact: "+44 20 7946 0958",
+    });
+  });
+});

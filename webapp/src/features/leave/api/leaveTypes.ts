@@ -190,6 +190,26 @@ export interface LeavePayload extends LeaveValidationPayload {
   comment: string;
   isPublicComment?: boolean;
   emailSubject?: string | null;
+  /**
+   * Who takes over the applicant's work. Required by the backend for every
+   * leave. Sent in the emails and the calendar event only, never saved, so it
+   * never comes back on a fetched leave.
+   */
+  handovers?: Handover[];
+  /** Optional, and like `handovers` only sent on, never saved. */
+  emergencyContact?: string | null;
+}
+
+// One person taking over part of the applicant's work during a leave.
+export interface Handover {
+  email: string;
+  note: string;
+}
+
+// GET /leaves/handover-availability response.
+export interface HandoverAvailability {
+  /** Emails of the people taking over who have approved or pending leave in the range. */
+  onLeave: string[];
 }
 
 // POST /leaves?isValidationOnlyMode=true response.

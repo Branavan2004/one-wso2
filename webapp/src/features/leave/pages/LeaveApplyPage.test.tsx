@@ -55,6 +55,8 @@ const employeeList = [
 // EMPLOYEE (987) can see it; a People-Ops-only account (789) cannot.
 const user = { location: "Sri Lanka" as string | null, privileges: [987] as number[] };
 
+// Who the availability check says is on leave; undefined means it has not answered.
+const handoverAvailability: { onLeave?: string[] } = {};
 vi.mock("../api/useLeaveData", () => ({
   useLeaveUserInfo: () => ({
     data: {
@@ -79,6 +81,7 @@ vi.mock("../api/useLeaveData", () => ({
     isError: false,
   }),
   useLeaveEntitlement: () => ({ data: undefined, isPending: false, isError: false }),
+  useHandoverAvailability: () => ({ data: handoverAvailability.onLeave ? { onLeave: handoverAvailability.onLeave } : undefined }),
 }));
 const submitMutate = vi.fn();
 const sickMutate = vi.fn();
@@ -110,6 +113,7 @@ vi.mock("../components/LeaveShell", () => ({
 vi.mock("../components/LeaveBalanceSummary", () => ({ default: () => null }));
 
 beforeEach(() => {
+  handoverAvailability.onLeave = undefined;
   submitMutate.mockClear();
   sickMutate.mockClear();
   configState.withLimits = true;
@@ -135,6 +139,19 @@ function show() {
       </QueryClientProvider>
     </MemoryRouter>,
   );
+}
+
+// Who takes over is required before anything posts, so every test that gets
+// as far as the confirmation fills in one row first.
+// fireEvent rather than userEvent: typing key by key into a windowed picker is
+// slow enough to push the longer tests past their timeout on a busy machine.
+async function fillHandover(_u?: unknown, person = "Still Here", note = "Payroll approvals", row = 1) {
+  const field = screen.getByRole("combobox", { name: `Person taking over, row ${row}` });
+  fireEvent.change(field, { target: { value: person.split(" ")[0] } });
+  fireEvent.click(await screen.findByRole("option", { name: new RegExp(person) }));
+  fireEvent.change(screen.getByRole("textbox", { name: `Work they'll take over, row ${row}` }), {
+    target: { value: note },
+  });
 }
 
 // L3. The backend returns optionalMails — whoever was copied on this person's
@@ -298,6 +315,7 @@ describe("the confirmation before posting", () => {
     show();
 
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(user);
     await user.click(screen.getByRole("button", { name: /Submit Leave/ }));
 
     expect(await screen.findByText("Do you want to submit this leave?")).toBeInTheDocument();
@@ -311,6 +329,7 @@ describe("the confirmation before posting", () => {
     const user = userEvent.setup();
     show();
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(user);
     await user.click(screen.getByRole("button", { name: /Submit Leave/ }));
     await user.click(await screen.findByRole("button", { name: "Yes" }));
     expect(submitMutate).toHaveBeenCalledTimes(1);
@@ -323,6 +342,7 @@ describe("the confirmation before posting", () => {
     const u = userEvent.setup();
     show();
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(u);
     await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
     await u.click(await screen.findByRole("button", { name: "Yes" }));
     await waitFor(() => expect(submitMutate).toHaveBeenCalled());
@@ -339,6 +359,7 @@ describe("the confirmation before posting", () => {
     const u = userEvent.setup();
     show();
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(u);
     await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
     await u.click(await screen.findByRole("button", { name: "Yes" }));
     await waitFor(() => expect(submitMutate).toHaveBeenCalled());
@@ -366,6 +387,7 @@ describe("the confirmation before posting", () => {
     show();
     await waitFor(() => expect(screen.getByText("buddy@wso2.com")).toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(ue);
     await ue.click(screen.getByRole("button", { name: /Submit Leave/ }));
     await ue.click(await screen.findByRole("button", { name: "Yes" }));
     await waitFor(() => expect(submitMutate).toHaveBeenCalled());
@@ -389,6 +411,7 @@ describe("the confirmation before posting", () => {
     const user = userEvent.setup();
     show();
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(user);
     await user.click(screen.getByRole("button", { name: /Submit Leave/ }));
     await user.click(await screen.findByRole("button", { name: "Yes" }));
     await waitFor(() => expect(submitMutate).toHaveBeenCalled());
@@ -403,6 +426,7 @@ describe("the confirmation before posting", () => {
     const user = userEvent.setup();
     show();
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(user);
     await user.click(screen.getByRole("button", { name: /Submit Leave/ }));
     await user.click(await screen.findByRole("button", { name: "No" }));
     expect(submitMutate).not.toHaveBeenCalled();
@@ -588,7 +612,8 @@ describe("while the people list is still loading", () => {
     // Named: the field it sits in is disabled, and a disabled input is not in
     // the tab order, so the spinner is the only cue left for anyone not
     // looking at the screen.
-    expect(screen.getByRole("progressbar", { name: "Loading options" })).toBeInTheDocument();
+    // Both pickers (notify and handover) wait on the same list.
+    expect(screen.getAllByRole("progressbar", { name: "Loading options" }).length).toBeGreaterThan(0);
     state.employeesLoading = false;
   });
 
@@ -656,6 +681,7 @@ describe("France leave on Apply", () => {
 
     pick(pdf());
     await waitFor(() => expect(submit).toBeEnabled(), { timeout: 3000 });
+    await fillHandover(u);
     await u.click(submit);
     await u.click(await screen.findByRole("button", { name: "Yes" }));
     expect(submitMutate).not.toHaveBeenCalled();
@@ -746,6 +772,7 @@ describe("France leave on Apply", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled(), {
       timeout: 3000,
     });
+    await fillHandover(u);
     await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
     expect(await screen.findByText(/This request goes to your lead for approval/)).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Yes" }));
@@ -780,6 +807,7 @@ describe("France leave on Apply", () => {
     await u.clear(reason);
     await u.type(reason, "Jury service");
     expect(submit()).toBeEnabled();
+    await fillHandover(u);
     await u.click(submit());
     await u.click(await screen.findByRole("button", { name: "Yes" }));
     await waitFor(() => expect(submitMutate).toHaveBeenCalled());
@@ -800,5 +828,118 @@ describe("France leave on Apply", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled(), {
       timeout: 3000,
     });
+  });
+});
+
+// Who takes over the applicant's work: required for every leave, sent with the
+// request, and only a warning when the person is on leave themselves.
+describe("the responsibility handover", () => {
+  it("says what is missing instead of asking to confirm", async () => {
+    const u = userEvent.setup();
+    show();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
+    expect(
+      (await screen.findAllByText("Choose the person taking over each piece of work.")).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText("Do you want to submit this leave?")).toBeNull();
+    expect(submitMutate).not.toHaveBeenCalled();
+  });
+
+  it("sends the people, their notes and the emergency contact number", async () => {
+    const u = userEvent.setup();
+    show();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(u, "Still Here", "  Payroll approvals for December ");
+    await u.click(screen.getByRole("button", { name: "Add person" }));
+    await fillHandover(u, "Marked Leaver", "Vendor calls", 2);
+    fireEvent.change(screen.getByLabelText("Emergency contact number (optional)"), {
+      target: { value: " +94 77 123 4567 " },
+    });
+
+    await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
+    await u.click(await screen.findByRole("button", { name: "Yes" }));
+    await waitFor(() => expect(submitMutate).toHaveBeenCalled());
+    expect(submitMutate.mock.calls[0][0]).toMatchObject({
+      handovers: [
+        { email: "here@wso2.com", note: "Payroll approvals for December" },
+        { email: "going@wso2.com", note: "Vendor calls" },
+      ],
+      emergencyContact: "+94 77 123 4567",
+    });
+  });
+
+  it("leaves the emergency contact number out when it is empty", async () => {
+    const u = userEvent.setup();
+    show();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(u);
+    await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
+    await u.click(await screen.findByRole("button", { name: "Yes" }));
+    await waitFor(() => expect(submitMutate).toHaveBeenCalled());
+    expect(submitMutate.mock.calls[0][0].emergencyContact).toBeNull();
+  });
+
+  it("refuses an emergency contact that is not a phone number", async () => {
+    const u = userEvent.setup();
+    show();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(u);
+    fireEvent.change(screen.getByLabelText("Emergency contact number (optional)"), {
+      target: { value: "call my mum" },
+    });
+    await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
+    expect(screen.queryByText("Do you want to submit this leave?")).toBeNull();
+    expect(submitMutate).not.toHaveBeenCalled();
+  });
+
+  it("offers neither leavers nor the person already on another row", async () => {
+    const u = userEvent.setup();
+    show();
+    await fillHandover(u, "Still Here");
+    await u.click(screen.getByRole("button", { name: "Add person" }));
+    await u.click(screen.getByRole("combobox", { name: "Person taking over, row 2" }));
+    expect(await screen.findByRole("option", { name: /Marked Leaver/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Still Here/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /Long Gone/ })).toBeNull();
+  });
+
+  it("warns, without blocking, when someone taking over is on leave", async () => {
+    handoverAvailability.onLeave = ["here@wso2.com"];
+    const u = userEvent.setup();
+    show();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(u, "Still Here");
+    expect(
+      await screen.findByText("Still Here is on leave during these dates. You can still submit."),
+    ).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
+    await u.click(await screen.findByRole("button", { name: "Yes" }));
+    await waitFor(() => expect(submitMutate).toHaveBeenCalled());
+  });
+
+  it("says the details go only to the lead for Other Authorized", async () => {
+    const u = userEvent.setup();
+    user.location = "France";
+    show();
+    expect(screen.getByText(/The people you add get the leave email/)).toBeInTheDocument();
+    await u.click(screen.getByText("Other Authorized"));
+    expect(screen.getByText(/only in the application email to your lead/)).toBeInTheDocument();
+  });
+
+  it("clears the handover after a submit", async () => {
+    user.privileges = [789];
+    const u = userEvent.setup();
+    show();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Submit Leave/ })).toBeEnabled());
+    await fillHandover(u);
+    await u.click(screen.getByRole("button", { name: /Submit Leave/ }));
+    await u.click(await screen.findByRole("button", { name: "Yes" }));
+    await waitFor(() => expect(submitMutate).toHaveBeenCalled());
+    submitMutate.mock.calls[0][1].onSuccess();
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Work they'll take over, row 1" })).toHaveValue(""),
+    );
+    user.privileges = [987];
   });
 });
