@@ -95,7 +95,7 @@ describe("MyConnectionsSection", () => {
     withStatus("NEEDS_RECONNECT");
     render(<MyConnectionsSection />);
     expect(screen.getByRole("button", { name: "Link again" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove connection" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove connection" }).className).toContain("MuiButton-outlined");
   });
 
   it("says so when the status can't be loaded", () => {

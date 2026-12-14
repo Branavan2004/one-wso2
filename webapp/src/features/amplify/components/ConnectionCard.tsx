@@ -19,15 +19,18 @@ import { Box, Chip, Typography } from "@wso2/oxygen-ui";
 import { AMPLIFY_RADIUS } from "../util/radius";
 import { CONNECTION_ACTION_WIDTH } from "../util/connectionCard";
 
+/** A card's status chip, beside its title. */
 export type ConnectionStatus = {
+  /** What the chip says, for example "Connected" or "Off". */
   label: string;
+  /** The chip's colour: green when on, amber when it needs attention, grey when off. */
   color: "success" | "warning" | "default";
 };
 
 /**
  * One card on Settings > My Connections (LinkedIn, Reach, Tagging): icon, then the title with its status chip and the
- * detail under it, then the action in a fixed-width column on the right. The column wraps under the text on narrow
- * screens.
+ * detail under it, then the action in a fixed-width column on the right. The icon and text stay together; on narrow
+ * screens only the action column moves under them.
  */
 export function ConnectionCard({
   label,
@@ -60,10 +63,11 @@ export function ConnectionCard({
         borderRadius: AMPLIFY_RADIUS,
       }}
     >
-      <Box sx={{ color: "primary.main", display: "flex", flexShrink: 0 }}>
-        {icon}
-      </Box>
-      <Box sx={{ flex: "1 1 220px", minWidth: 0 }}>
+      <Box sx={{ flex: "1 1 220px", minWidth: 0, display: "flex", alignItems: "center", gap: 2 }}>
+        <Box sx={{ color: "primary.main", display: "flex", flexShrink: 0 }}>
+          {icon}
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
         <Box
           sx={{
             display: "flex",
@@ -78,6 +82,7 @@ export function ConnectionCard({
           )}
         </Box>
         {children}
+        </Box>
       </Box>
       <Box
         sx={{

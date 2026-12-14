@@ -58,6 +58,23 @@ describe("TaggingConsentRow", () => {
     expect(screen.getByText(TAGGING_EXPLANATION)).toBeTruthy();
   });
 
+  it("shows Off or On beside the title, and the switch is described by the explanation", () => {
+    const off = render(<TaggingConsentRow linkedInConnected />);
+    expect(screen.getByText("Off")).toBeTruthy();
+    expect(screen.getByRole("switch").getAttribute("aria-describedby")).toBe("tagging-explanation");
+    expect(document.getElementById("tagging-explanation")?.textContent).toBe(TAGGING_EXPLANATION);
+    off.unmount();
+    h.consent = { isPending: false, isError: false, data: { allowed: true, decidedAt: null, version: 1 } };
+    render(<TaggingConsentRow linkedInConnected />);
+    expect(screen.getByText("On")).toBeTruthy();
+  });
+
+  it("describes the switch with why it can't be turned on while LinkedIn isn't connected", () => {
+    render(<TaggingConsentRow linkedInConnected={false} />);
+    expect(screen.getByRole("switch").getAttribute("aria-describedby")).toBe("tagging-explanation");
+    expect(document.getElementById("tagging-explanation")?.textContent).toBe(TAGGING_NEEDS_LINKEDIN);
+  });
+
   it("turns it on with the version it read", () => {
     render(<TaggingConsentRow linkedInConnected />);
     fireEvent.click(screen.getByRole("switch", { name: "Let colleagues tag me in their Amplify posts" }));

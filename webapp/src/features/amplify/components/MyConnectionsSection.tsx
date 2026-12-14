@@ -83,7 +83,7 @@ export default function MyConnectionsSection() {
                 {reconnect ? "Link again" : "Link me"}
               </Button>
               {reconnect && (
-                <Button size="small" color="error" sx={CONNECTION_BUTTON_SX} onClick={() => setRemoving(true)}>
+                <Button size="small" variant="outlined" color="error" sx={CONNECTION_BUTTON_SX} onClick={() => setRemoving(true)}>
                   Remove connection
                 </Button>
               )}
