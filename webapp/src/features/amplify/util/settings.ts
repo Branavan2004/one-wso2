@@ -88,7 +88,9 @@ export const COIN_VERIFY_BUDGET = "coin.verify_member_daily_call_budget";
 
 /** A schedule Amplify Admin offers: what it saves and how it reads. */
 export interface ScheduleChoice {
+  /** The schedule expression saved to the setting, e.g. `0 * * * *`. */
   value: string;
+  /** What the choice reads as on Amplify Admin, e.g. "Every hour". */
   label: string;
 }
 

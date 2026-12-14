@@ -259,6 +259,8 @@ function ExtraRow({
   first: boolean;
 }) {
   const invalid = extraValue(field, text) === null;
+  // The message under an invalid field, tied to its input so a screen reader says why Save is off.
+  const errorId = `setting-error-${field.key.replace(/[^a-z0-9]/gi, "-")}`;
   return (
     <>
       <Row first={first} label={field.label} help={field.help}>
@@ -285,6 +287,7 @@ function ExtraRow({
               disabled={disabled}
               min={SETTING_RANGES[field.key].min}
               max={SETTING_RANGES[field.key].max}
+              errorId={errorId}
             />
             <Typography variant="body2">{field.unit}</Typography>
           </>
@@ -314,12 +317,12 @@ function ExtraRow({
             disabled={disabled}
             error={invalid}
             sx={{ width: 240 }}
-            slotProps={{ htmlInput: { "aria-label": field.label } }}
+            slotProps={{ htmlInput: { "aria-label": field.label, ...(invalid ? { "aria-describedby": errorId } : {}) } }}
           />
         )}
       </Row>
       {invalid && (
-        <Typography variant="caption" color="error" sx={{ display: "block", mb: 1 }}>
+        <Typography id={errorId} variant="caption" color="error" sx={{ display: "block", mb: 1 }}>
           {extraError(field)}
         </Typography>
       )}
@@ -495,6 +498,7 @@ function NumberBox({
   min = 0,
   step = 1,
   width = 120,
+  errorId,
 }: {
   label: string;
   value: string;
@@ -505,6 +509,8 @@ function NumberBox({
   min?: number;
   step?: number;
   width?: number;
+  /** The id of the message that explains `error`, tied to the box while it shows. */
+  errorId?: string;
 }) {
   return (
     <TextField
@@ -515,7 +521,9 @@ function NumberBox({
       disabled={disabled}
       error={error}
       sx={{ width, "& input": { textAlign: "right" } }}
-      slotProps={{ htmlInput: { min, max, step, "aria-label": label } }}
+      slotProps={{
+        htmlInput: { min, max, step, "aria-label": label, ...(error && errorId ? { "aria-describedby": errorId } : {}) },
+      }}
     />
   );
 }
@@ -750,7 +758,10 @@ function AdminForm({
     savedRecheck !== null || savedRecheckSchedule !== null || RECHECK_NUMBERS.some((k) => savedRecheckNumbers[k] !== null);
 
   const extraParsed = extraFields.map((f) => ({ field: f, value: extraValue(f, extraTexts[f.key] ?? "") }));
-  const extraValid = extraParsed.every((p) => p.value !== null);
+  // Only edited fields block Save: a stored value outside today's range stays until someone changes it.
+  const extraValid = extraParsed.every(
+    ({ field, value }) => value !== null || !extraEdited(field, extraTexts[field.key] ?? "", start.extraTexts[field.key]),
+  );
   const extraFieldsEdited = extraFields.some((f) => extraEdited(f, extraTexts[f.key] ?? "", start.extraTexts[f.key]));
 
   const settingsChanges =

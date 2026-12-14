@@ -899,3 +899,28 @@ describe("Amplify Admin: engagement sync, reach and the check before Coins", () 
     expect(field("A post converts if LinkedIn showed it within").value).toBe("48");
   });
 });
+
+describe("Amplify Admin: shared field list errors", () => {
+  it("ties the error to the field it explains", () => {
+    load([...poSettings(), setting("own_post.max_photos", 5, 24), setting("own_post.required_text", "", 23)]);
+    render(<AdminSettingsForm />);
+    fireEvent.change(field("Photos a post can have"), { target: { value: "21" } });
+    const photos = field("Photos a post can have");
+    expect(photos.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(photos.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Use a whole number from 0 to 20.");
+    const text = screen.getByRole("textbox", { name: "Text every post must include" });
+    fireEvent.change(text, { target: { value: "x".repeat(101) } });
+    expect(document.getElementById(text.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Use at most 100 characters.");
+  });
+
+  it("lets other changes save while an untouched stored value is out of today's range", async () => {
+    h.grants = ["CAN_ADMIN"];
+    load([...adminSettings(), setting("reach.window_days", 120, 36), setting("reach.enabled", false, 34)]);
+    render(<AdminSettingsForm />);
+    fireEvent.click(screen.getByRole("switch", { name: "Reach" }));
+    expect(saveButton().disabled).toBe(false);
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(h.saveSettings).toHaveBeenCalled());
+    expect(h.saveSettings.mock.calls[0][0].changes).toEqual([{ key: "reach.enabled", value: true, version: 34 }]);
+  });
+});
