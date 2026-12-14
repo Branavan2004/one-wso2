@@ -40,8 +40,26 @@ import {
   COIN_MAX_PER_PERSON,
   COIN_MAX_PER_RUN,
   COIN_SCHEDULE,
+  COIN_VERIFY_BUDGET,
+  COIN_VERIFY_MAX_AGE,
   COIN_WALLETS_ENABLED,
+  ENGAGEMENT_DAILY_BUDGET,
+  ENGAGEMENT_SCHEDULE,
+  ENGAGEMENT_SYNC_ENABLED,
   OWN_POST_DAILY_LIMIT,
+  OWN_POST_MAX_PHOTOS,
+  OWN_POST_MIN_LENGTH,
+  OWN_POST_REQUIRED_TEXT,
+  OWN_POST_WEEKLY_LIMIT,
+  REACH_ENABLED,
+  REACH_SCHEDULE,
+  REACH_SCHEDULES,
+  REACH_WINDOW_DAYS,
+  REQUIRED_TEXT_MAX,
+  SYNC_SCHEDULES,
+  findSetting,
+  scheduleChoices,
+  type ScheduleChoice,
   MAX_POSTS_PER_DAY,
   MAX_POSTS_PER_HOUR,
   PUBLISH_GAP_MINUTES,
@@ -118,6 +136,196 @@ const RECHECK_FIELDS: Record<(typeof RECHECK_NUMBERS)[number], { label: string; 
     unit: "calls",
   },
 };
+
+/** A setting edited through the shared field list: a switch, a whole number, a schedule choice or a short text. */
+type ExtraField =
+  | { key: string; kind: "switch"; label: string; help: string }
+  | { key: keyof typeof SETTING_RANGES; kind: "number"; label: string; help?: string; unit: string }
+  | { key: string; kind: "schedule"; label: string; help?: string; choices: readonly ScheduleChoice[] }
+  | { key: string; kind: "text"; label: string; help?: string; maxLength: number };
+
+/** A field's value while it is edited: the switch's state, or the text in the box. */
+type ExtraText = string | boolean;
+
+/** The own-post rules for posts written in Amplify (PO team and admins), in the Own posts card. */
+const OWN_POST_FIELDS: readonly ExtraField[] = [
+  {
+    key: OWN_POST_WEEKLY_LIMIT,
+    kind: "number",
+    label: "Posts one person can write a week",
+    help: "Posts written in Amplify. 0 means no limit.",
+    unit: "posts",
+  },
+  { key: OWN_POST_MIN_LENGTH, kind: "number", label: "Shortest post", help: "0 allows any length.", unit: "characters" },
+  {
+    key: OWN_POST_REQUIRED_TEXT,
+    kind: "text",
+    label: "Text every post must include",
+    help: "For example a hashtag. Leave empty for none.",
+    maxLength: REQUIRED_TEXT_MAX,
+  },
+  { key: OWN_POST_MAX_PHOTOS, kind: "number", label: "Photos a post can have", help: "0 turns photos off.", unit: "photos" },
+];
+
+/** The help under the engagement sync switch. */
+export const SYNC_HELP =
+  "Reads reactions, comments and reposts on the page's campaign posts and gives their points. Needs the page connected.";
+
+/** The help under the reach switch. */
+export const REACH_HELP = "Reads the impressions on employees' reposts, for everyone who turned Reach on.";
+
+/** The admin-only cards edited through the shared field list, in the order Amplify Admin shows them. */
+const SYNC_CARDS: readonly { title: string; fields: readonly ExtraField[] }[] = [
+  {
+    title: "Engagement sync",
+    fields: [
+      { key: ENGAGEMENT_SYNC_ENABLED, kind: "switch", label: "Engagement sync", help: SYNC_HELP },
+      { key: ENGAGEMENT_SCHEDULE, kind: "schedule", label: "Run the sync", choices: SYNC_SCHEDULES },
+      {
+        key: ENGAGEMENT_DAILY_BUDGET,
+        kind: "number",
+        label: "LinkedIn calls a day, sync and reach",
+        help: "Shared by the sync and reach; LinkedIn allows the app 500 a day. 0 stops both.",
+        unit: "calls",
+      },
+    ],
+  },
+  {
+    title: "Reach",
+    fields: [
+      { key: REACH_ENABLED, kind: "switch", label: "Reach", help: REACH_HELP },
+      { key: REACH_SCHEDULE, kind: "schedule", label: "Read reach", choices: REACH_SCHEDULES },
+      { key: REACH_WINDOW_DAYS, kind: "number", label: "Reposts from the last", unit: "days" },
+    ],
+  },
+  {
+    title: "Check before Coins",
+    fields: [
+      {
+        key: COIN_VERIFY_MAX_AGE,
+        kind: "number",
+        label: "A post converts if LinkedIn showed it within",
+        help: "Older than this, it waits for the next check or a PO.",
+        unit: "hours",
+      },
+      { key: COIN_VERIFY_BUDGET, kind: "number", label: "LinkedIn calls a day for the check", unit: "calls" },
+    ],
+  },
+];
+
+/** A field's starting value from the saved setting. */
+function extraText(value: unknown): ExtraText {
+  return typeof value === "boolean" ? value : value === null || value === undefined ? "" : String(value);
+}
+
+/** What a field would save, or null while it is invalid. */
+function extraValue(field: ExtraField, text: ExtraText): number | boolean | string | null {
+  if (field.kind === "switch") return text === true;
+  const t = String(text);
+  if (field.kind === "number") return parseWholeNumber(t, SETTING_RANGES[field.key]);
+  if (field.kind === "text") return t.trim().length <= field.maxLength ? t.trim() : null;
+  return t;
+}
+
+/** Whether a field differs from what the form opened with. */
+function extraEdited(field: ExtraField, text: ExtraText, start: ExtraText | undefined): boolean {
+  if (field.kind === "switch" || field.kind === "schedule") return text !== start;
+  return String(text).trim() !== String(start ?? "").trim();
+}
+
+/** The message under an invalid field. */
+function extraError(field: ExtraField): string {
+  if (field.kind === "number") {
+    const { min, max } = SETTING_RANGES[field.key];
+    return `Use a whole number from ${min.toLocaleString("en-US")} to ${max.toLocaleString("en-US")}.`;
+  }
+  return field.kind === "text" ? `Use at most ${field.maxLength} characters.` : "";
+}
+
+/** One field of the shared list, as a row. */
+function ExtraRow({
+  field,
+  text,
+  saved,
+  onChange,
+  disabled,
+  first,
+}: {
+  field: ExtraField;
+  text: ExtraText;
+  saved: unknown;
+  onChange: (v: ExtraText) => void;
+  disabled: boolean;
+  first: boolean;
+}) {
+  const invalid = extraValue(field, text) === null;
+  return (
+    <>
+      <Row first={first} label={field.label} help={field.help}>
+        {field.kind === "switch" && (
+          <>
+            <Switch
+              checked={text === true}
+              onChange={(e) => onChange(e.target.checked)}
+              disabled={disabled}
+              slotProps={{ input: { role: "switch", "aria-label": field.label } }}
+            />
+            <Typography variant="body2" sx={{ fontWeight: 700, minWidth: 28 }}>
+              {text === true ? "On" : "Off"}
+            </Typography>
+          </>
+        )}
+        {field.kind === "number" && (
+          <>
+            <NumberBox
+              label={field.label}
+              value={String(text)}
+              onChange={onChange}
+              error={invalid}
+              disabled={disabled}
+              min={SETTING_RANGES[field.key].min}
+              max={SETTING_RANGES[field.key].max}
+            />
+            <Typography variant="body2">{field.unit}</Typography>
+          </>
+        )}
+        {field.kind === "schedule" && (
+          <TextField
+            select
+            size="small"
+            value={String(text)}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+            sx={{ minWidth: 240 }}
+            slotProps={{ select: { native: true }, htmlInput: { "aria-label": field.label } }}
+          >
+            {scheduleChoices(field.choices, typeof saved === "string" ? saved : null).map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </TextField>
+        )}
+        {field.kind === "text" && (
+          <TextField
+            size="small"
+            value={String(text)}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+            error={invalid}
+            sx={{ width: 240 }}
+            slotProps={{ htmlInput: { "aria-label": field.label } }}
+          />
+        )}
+      </Row>
+      {invalid && (
+        <Typography variant="caption" color="error" sx={{ display: "block", mb: 1 }}>
+          {extraError(field)}
+        </Typography>
+      )}
+    </>
+  );
+}
 
 /** The help under Posts a day. */
 export const POSTS_PER_DAY_HELP = "LinkedIn allows 500 for the app; keep a margin.";
@@ -453,6 +661,19 @@ function AdminForm({
         RECHECK_NUMBERS.map((k) => [k, savedRecheckNumbers[k] === null ? "" : String(savedRecheckNumbers[k])]),
       ) as Record<(typeof RECHECK_NUMBERS)[number], string>,
   );
+  // The shared field list: the own-post rules (PO team and admins) and, for admins, the engagement sync, reach and
+  // pre-coin check cards. A field shows only when the server lists its setting.
+  const ownFields = OWN_POST_FIELDS.filter((f) => findSetting(settings, f.key) !== undefined);
+  const syncCards =
+    scope === "admin"
+      ? SYNC_CARDS.map((c) => ({ ...c, fields: c.fields.filter((f) => findSetting(settings, f.key) !== undefined) })).filter(
+          (c) => c.fields.length > 0,
+        )
+      : [];
+  const extraFields = [...ownFields, ...syncCards.flatMap((c) => c.fields)];
+  const [extraTexts, setExtraTexts] = useState<Record<string, ExtraText>>(() =>
+    Object.fromEntries(extraFields.map((f) => [f.key, extraText(findSetting(settings, f.key)?.value)])),
+  );
   const [perPersonText, setPerPersonText] = useState(savedPerPerson === null ? "" : String(savedPerPerson));
   const [perRunText, setPerRunText] = useState(savedPerRun === null ? "" : String(savedPerRun));
   const [valueTexts, setValueTexts] = useState<ValueTexts>(() => savedValueTexts(savedValues));
@@ -472,6 +693,7 @@ function AdminForm({
     recheck,
     everyText,
     recheckTexts,
+    extraTexts,
   }));
 
   const coinsAvailable = savedPoints !== null && savedCoins !== null && isCoinSchedule(savedSchedule);
@@ -527,8 +749,12 @@ function AdminForm({
   const recheckCard =
     savedRecheck !== null || savedRecheckSchedule !== null || RECHECK_NUMBERS.some((k) => savedRecheckNumbers[k] !== null);
 
+  const extraParsed = extraFields.map((f) => ({ field: f, value: extraValue(f, extraTexts[f.key] ?? "") }));
+  const extraValid = extraParsed.every((p) => p.value !== null);
+  const extraFieldsEdited = extraFields.some((f) => extraEdited(f, extraTexts[f.key] ?? "", start.extraTexts[f.key]));
+
   const settingsChanges =
-    rateValid && limitValid && limitsValid && spreadValid && capsValid && recheckValid
+    rateValid && limitValid && limitsValid && spreadValid && capsValid && recheckValid && extraValid
       ? settingChanges(settings, {
           // Only what was edited is sent, so a value someone else changed since isn't put back with its new version.
           ...(coinsAvailable && rateEdited && blockPoints !== null && blockCoins !== null
@@ -552,10 +778,18 @@ function AdminForm({
               parsedRecheck[k] === null || recheckTexts[k].trim() === start.recheckTexts[k].trim() ? [] : [[k, parsedRecheck[k]]],
             ),
           ),
+          ...Object.fromEntries(
+            extraParsed.flatMap(({ field, value }) =>
+              value === null || !extraEdited(field, extraTexts[field.key] ?? "", start.extraTexts[field.key])
+                ? []
+                : [[field.key, value]],
+            ),
+          ),
         })
       : [];
   const ruleChanges = canEditValues ? pointValueChanges(savedValues, valueTexts, start.valueTexts) : [];
-  const valid = rateValid && limitValid && limitsValid && spreadValid && capsValid && recheckValid && ruleChanges !== null;
+  const valid =
+    rateValid && limitValid && limitsValid && spreadValid && capsValid && recheckValid && extraValid && ruleChanges !== null;
   const dirty = settingsChanges.length > 0 || (ruleChanges?.length ?? 0) > 0;
   // A draft can be invalid (nothing to save) and still be something to discard.
   const drafted =
@@ -570,6 +804,7 @@ function AdminForm({
     recheckEdited ||
     everyEdited ||
     recheckNumbersEdited ||
+    extraFieldsEdited ||
     VALUE_FIELDS.some(({ key }) => valueTexts[key].trim() !== start.valueTexts[key].trim());
   const example = blockPoints !== null && blockCoins !== null ? rateExample(blockPoints, blockCoins) : null;
 
@@ -782,24 +1017,39 @@ function AdminForm({
         </Typography>
       </Card>
 
-      {savedLimit !== null && (
+      {(savedLimit !== null || ownFields.length > 0) && (
         <Card title="Own posts">
-          <Row first label="Own posts one person can submit a day" help="0 means no limit.">
-            <NumberBox
-              label="Own posts one person can submit a day"
-              value={limitText}
-              onChange={setLimitText}
-              error={limit === null}
-              disabled={busy}
-              min={limitRange.min}
-              max={limitRange.max}
-            />
-          </Row>
-          {limit === null && (
-            <Typography variant="caption" color="error">
-              Use a whole number from {limitRange.min} to {limitRange.max}.
-            </Typography>
+          {savedLimit !== null && (
+            <>
+              <Row first label="Own posts one person can submit a day" help="0 means no limit.">
+                <NumberBox
+                  label="Own posts one person can submit a day"
+                  value={limitText}
+                  onChange={setLimitText}
+                  error={limit === null}
+                  disabled={busy}
+                  min={limitRange.min}
+                  max={limitRange.max}
+                />
+              </Row>
+              {limit === null && (
+                <Typography variant="caption" color="error">
+                  Use a whole number from {limitRange.min} to {limitRange.max}.
+                </Typography>
+              )}
+            </>
           )}
+          {ownFields.map((f, i) => (
+            <ExtraRow
+              key={f.key}
+              field={f}
+              text={extraTexts[f.key] ?? ""}
+              saved={findSetting(settings, f.key)?.value}
+              onChange={(v) => setExtraTexts((t) => ({ ...t, [f.key]: v }))}
+              disabled={busy}
+              first={savedLimit === null && i === 0}
+            />
+          ))}
         </Card>
       )}
 
@@ -808,6 +1058,22 @@ function AdminForm({
           <LinkedInPageConnection />
         </Card>
       )}
+
+      {syncCards.map((card) => (
+        <Card key={card.title} title={card.title}>
+          {card.fields.map((f, i) => (
+            <ExtraRow
+              key={f.key}
+              field={f}
+              text={extraTexts[f.key] ?? ""}
+              saved={findSetting(settings, f.key)?.value}
+              onChange={(v) => setExtraTexts((t) => ({ ...t, [f.key]: v }))}
+              disabled={busy}
+              first={i === 0}
+            />
+          ))}
+        </Card>
+      ))}
 
       {postingCard && (
         <Card title={'"Post it for me" posting'}>
