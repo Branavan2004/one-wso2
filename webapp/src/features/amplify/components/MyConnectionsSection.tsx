@@ -15,7 +15,7 @@
 // under the License.
 
 import { useState } from "react";
-import { Alert, Box, Button, Chip, Skeleton, Typography } from "@wso2/oxygen-ui";
+import { Alert, Box, Button, Skeleton } from "@wso2/oxygen-ui";
 import { LinkIcon } from "@wso2/oxygen-ui-icons-react";
 import { LinkedinIcon } from "@components/icons/LinkedinIcon";
 import { useAmplifyMe } from "../api/useAmplifyData";
@@ -24,7 +24,8 @@ import LinkLinkedInDialog from "./LinkLinkedInDialog";
 import { ReachConnectionRow } from "./ReachPanels";
 import { TaggingConsentRow } from "./TaggingConsentRow";
 import RemoveLinkedInDialog from "./RemoveLinkedInDialog";
-import { AMPLIFY_RADIUS } from "../util/radius";
+import { ConnectionCard, ConnectionDetail } from "./ConnectionCard";
+import { CONNECTION_BUTTON_SX } from "../util/connectionCard";
 import { isAmplifyPhase3Enabled } from "../util/phase3";
 
 const SETTINGS_PATH = "/settings";
@@ -50,7 +51,7 @@ export default function MyConnectionsSection() {
   const [linking, setLinking] = useState(false);
   const [removing, setRemoving] = useState(false);
 
-  if (me.isPending) return <Skeleton variant="rounded" height={72} sx={{ maxWidth: 520 }} />;
+  if (me.isPending) return <Skeleton variant="rounded" height={72} sx={{ maxWidth: 600 }} />;
   if (me.isError) return <Alert severity="warning">Couldn&apos;t load your LinkedIn connection.</Alert>;
 
   const status = me.data.linkedin.status;
@@ -60,47 +61,38 @@ export default function MyConnectionsSection() {
   const expires = dateOnly(me.data.linkedin.expiresAt);
 
   return (
-    <Box sx={{ maxWidth: 520 }}>
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1.5,
-          p: 2,
-          border: 1,
-          borderColor: "divider",
-          borderRadius: AMPLIFY_RADIUS,
-        }}
+    <Box sx={{ maxWidth: 600, display: "flex", flexDirection: "column", gap: 1.5 }}>
+      <ConnectionCard
+        label="LinkedIn"
+        icon={<LinkedinIcon size={24} aria-hidden />}
+        title="LinkedIn"
+        status={chip}
+        action={
+          connected ? (
+            <Button variant="outlined" color="error" sx={CONNECTION_BUTTON_SX} onClick={() => setRemoving(true)}>
+              Remove connection
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="contained"
+                startIcon={<LinkIcon size={16} />}
+                sx={CONNECTION_BUTTON_SX}
+                onClick={() => setLinking(true)}
+              >
+                {reconnect ? "Link again" : "Link me"}
+              </Button>
+              {reconnect && (
+                <Button size="small" color="error" sx={CONNECTION_BUTTON_SX} onClick={() => setRemoving(true)}>
+                  Remove connection
+                </Button>
+              )}
+            </>
+          )
+        }
       >
-        <Box sx={{ color: "primary.main", display: "flex" }}>
-          <LinkedinIcon size={24} aria-hidden />
-        </Box>
-        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 600 }}>LinkedIn</Typography>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-            <Chip size="small" label={chip.label} color={chip.color} />
-            {connected && expires && (
-              <Typography variant="caption" color="text.secondary">
-                Link renews by {expires}
-              </Typography>
-            )}
-          </Box>
-        </Box>
-        {connected ? (
-          <Button color="error" onClick={() => setRemoving(true)}>
-            Remove connection
-          </Button>
-        ) : (
-          <Button variant="contained" startIcon={<LinkIcon size={16} />} onClick={() => setLinking(true)}>
-            {reconnect ? "Link again" : "Link me"}
-          </Button>
-        )}
-      </Box>
-      {reconnect && (
-        <Button size="small" color="error" sx={{ mt: 1 }} onClick={() => setRemoving(true)}>
-          Remove connection
-        </Button>
-      )}
+        {connected && expires && <ConnectionDetail>Link renews by {expires}</ConnectionDetail>}
+      </ConnectionCard>
       {isAmplifyPhase3Enabled() && <ReachConnectionRow />}
       {isAmplifyPhase3Enabled() && <TaggingConsentRow linkedInConnected={connected} />}
 
