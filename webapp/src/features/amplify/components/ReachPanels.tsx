@@ -14,12 +14,14 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { Box, Button, Chip, Skeleton, Typography } from "@wso2/oxygen-ui";
+import { Box, Button, Skeleton, Typography } from "@wso2/oxygen-ui";
 import { EyeIcon } from "@wso2/oxygen-ui-icons-react";
 import type { ReachConnection } from "../api/amplifyTypes";
 import { useReachConnection } from "../api/useAmplifyData";
 import { useReachToggle } from "../api/useReachToggle";
 import { AMPLIFY_RADIUS } from "../util/radius";
+import { ConnectionCard, ConnectionDetail } from "./ConnectionCard";
+import { CONNECTION_BUTTON_SX } from "../util/connectionCard";
 
 const STATUS: Record<ReachConnection["status"], { label: string; color: "success" | "warning" | "default" }> = {
   CONNECTED: { label: "On", color: "success" },
@@ -94,46 +96,35 @@ export function ReachCard() {
 export function ReachConnectionRow() {
   const reach = useReachConnection();
   const toggle = useReachToggle();
-  if (reach.isPending) return <Skeleton variant="rounded" height={72} sx={{ mt: 1.5 }} />;
+  if (reach.isPending) return <Skeleton variant="rounded" height={72} />;
   if (reach.isError) return null;
   const { status } = reach.data;
   const chip = STATUS[status] ?? STATUS.NOT_CONNECTED;
   return (
-    <Box
-      component="section"
-      aria-label="Reach"
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 1.5,
-        p: 2,
-        mt: 1.5,
-        border: 1,
-        borderColor: "divider",
-        borderRadius: AMPLIFY_RADIUS,
-      }}
+    <ConnectionCard
+      label="Reach"
+      icon={<EyeIcon size={24} aria-hidden />}
+      title="Reach"
+      status={chip}
+      action={
+        status === "CONNECTED" ? (
+          <Button
+            variant="outlined"
+            color="error"
+            sx={CONNECTION_BUTTON_SX}
+            onClick={() => void toggle.turnOff()}
+            disabled={toggle.busy}
+          >
+            Turn off
+          </Button>
+        ) : (
+          <Button variant="outlined" sx={CONNECTION_BUTTON_SX} onClick={() => void toggle.turnOn()} disabled={toggle.busy}>
+            {status === "EXPIRED" ? "Allow again" : "Allow reach"}
+          </Button>
+        )
+      }
     >
-      <Box sx={{ color: "primary.main", display: "flex" }}>
-        <EyeIcon size={24} aria-hidden />
-      </Box>
-      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-        <Typography sx={{ fontWeight: 600 }}>Reach</Typography>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-          <Chip size="small" label={chip.label} color={chip.color} />
-          <Typography variant="caption" color="text.secondary">
-            Amplify reads the impressions on your reposts. Optional.
-          </Typography>
-        </Box>
-      </Box>
-      {status === "CONNECTED" ? (
-        <Button color="error" onClick={() => void toggle.turnOff()} disabled={toggle.busy}>
-          Turn off
-        </Button>
-      ) : (
-        <Button variant="contained" onClick={() => void toggle.turnOn()} disabled={toggle.busy}>
-          {status === "EXPIRED" ? "Allow again" : "Allow reach"}
-        </Button>
-      )}
-    </Box>
+      <ConnectionDetail>Amplify reads the impressions on your reposts. Optional.</ConnectionDetail>
+    </ConnectionCard>
   );
 }

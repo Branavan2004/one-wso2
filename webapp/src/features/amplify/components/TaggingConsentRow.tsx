@@ -14,14 +14,15 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { Box, Button, FormControlLabel, Skeleton, Switch, Typography } from "@wso2/oxygen-ui";
+import { Button, Skeleton, Switch } from "@wso2/oxygen-ui";
 import { AtSignIcon } from "@wso2/oxygen-ui-icons-react";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import { useMentionConsent, useSetMentionConsent } from "../api/useMentions";
 import { describeAmplifyError } from "../util/amplifyError";
-import { AMPLIFY_RADIUS } from "../util/radius";
+import { ConnectionCard, ConnectionDetail } from "./ConnectionCard";
+import { CONNECTION_BUTTON_SX } from "../util/connectionCard";
 
-/** The explanation under the switch: what turning it on means, and that it can be undone. */
+/** The explanation beside the switch: what turning it on means, and that it can be undone. */
 export const TAGGING_EXPLANATION =
   "Your name links to your LinkedIn profile in their post, and LinkedIn notifies you. You can turn this off any time; posts already published stay as they are.";
 /** Shown instead while LinkedIn isn't connected. */
@@ -41,27 +42,21 @@ export function TaggingConsentRow({ linkedInConnected }: { linkedInConnected: bo
   const consent = useMentionConsent();
   const save = useSetMentionConsent();
   const { showError, showSuccess } = useNotifications();
-  if (consent.isPending) return <Skeleton variant="rounded" height={88} sx={{ mt: 1.5 }} />;
+  if (consent.isPending) return <Skeleton variant="rounded" height={88} />;
   if (consent.isError) {
     return (
-      <Box
-        component="section"
-        aria-label="Tagging"
-        sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 2, mt: 1.5, border: 1, borderColor: "divider", borderRadius: AMPLIFY_RADIUS }}
+      <ConnectionCard
+        label="Tagging"
+        icon={<AtSignIcon size={24} aria-hidden />}
+        title="Tagging"
+        action={
+          <Button variant="outlined" sx={CONNECTION_BUTTON_SX} onClick={() => void consent.refetch()}>
+            Try again
+          </Button>
+        }
       >
-        <Box sx={{ color: "primary.main", display: "flex" }}>
-          <AtSignIcon size={24} aria-hidden />
-        </Box>
-        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 600 }}>Tagging</Typography>
-          <Typography variant="body2" color="text.secondary" role="alert">
-            {TAGGING_LOAD_FAILED}
-          </Typography>
-        </Box>
-        <Button size="small" variant="outlined" onClick={() => void consent.refetch()}>
-          Try again
-        </Button>
-      </Box>
+        <ConnectionDetail role="alert">{TAGGING_LOAD_FAILED}</ConnectionDetail>
+      </ConnectionCard>
     );
   }
   const { allowed, version } = consent.data;
@@ -77,32 +72,27 @@ export function TaggingConsentRow({ linkedInConnected }: { linkedInConnected: bo
     );
 
   return (
-    <Box
-      component="section"
-      aria-label="Tagging"
-      sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, p: 2, mt: 1.5, border: 1, borderColor: "divider", borderRadius: AMPLIFY_RADIUS }}
-    >
-      <Box sx={{ color: "primary.main", display: "flex", pt: 0.25 }}>
-        <AtSignIcon size={24} aria-hidden />
-      </Box>
-      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-        <Typography sx={{ fontWeight: 600 }}>Tagging</Typography>
-        <FormControlLabel
-          sx={{ ml: 0, mt: 0.5, alignItems: "flex-start", gap: 1 }}
-          control={
-            <Switch
-              checked={allowed}
-              onChange={(e) => toggle(e.target.checked)}
-              disabled={busy || (!linkedInConnected && !allowed)}
-              inputProps={{ "aria-describedby": "tagging-explanation" }}
-            />
-          }
-          label={<Typography variant="body2" sx={{ pt: 1 }}>Let colleagues tag me in their Amplify posts</Typography>}
+    <ConnectionCard
+      label="Tagging"
+      icon={<AtSignIcon size={24} aria-hidden />}
+      title="Tagging"
+      status={allowed ? { label: "On", color: "success" } : { label: "Off", color: "default" }}
+      action={
+        // slotProps.input replaces MUI's default input props, so the switch role is set again here.
+        <Switch
+          checked={allowed}
+          onChange={(e) => toggle(e.target.checked)}
+          disabled={busy || (!linkedInConnected && !allowed)}
+          slotProps={{
+            input: { role: "switch", "aria-labelledby": "tagging-label", "aria-describedby": "tagging-explanation" },
+          }}
         />
-        <Typography id="tagging-explanation" variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-          {linkedInConnected || allowed ? TAGGING_EXPLANATION : TAGGING_NEEDS_LINKEDIN}
-        </Typography>
-      </Box>
-    </Box>
+      }
+    >
+      <ConnectionDetail id="tagging-label">Let colleagues tag me in their Amplify posts</ConnectionDetail>
+      <ConnectionDetail id="tagging-explanation">
+        {linkedInConnected || allowed ? TAGGING_EXPLANATION : TAGGING_NEEDS_LINKEDIN}
+      </ConnectionDetail>
+    </ConnectionCard>
   );
 }
