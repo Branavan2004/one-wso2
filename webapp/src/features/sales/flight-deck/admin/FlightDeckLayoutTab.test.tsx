@@ -935,6 +935,18 @@ describe("the hero banner", () => {
     expect(within(dialog).getByLabelText("Message")).toHaveValue("one two");
   });
 
+  it.each([["U+200E", "\u200E"], ["U+200F", "\u200F"], ["U+061C", "\u061C"], ["U+202E", "\u202E"]])("drops the reading-direction character %s from a pasted tag, message and link words", async (_name, mark) => {
+    const user = userEvent.setup();
+    renderTab();
+    await user.click(screen.getByRole("button", { name: "Add a banner" }));
+    const dialog = screen.getByRole("dialog");
+    for (const label of ["Tag", "Message", "Link words"]) {
+      await user.click(within(dialog).getByLabelText(label));
+      await user.paste(`New${mark}release`);
+      expect(within(dialog).getByLabelText(label)).toHaveValue("Newrelease");
+    }
+  });
+
   it("can be switched off, and removed, as a draft", async () => {
     const user = userEvent.setup();
     mocks.published = published({ ...SIX_CARD_LAYOUT, banner: { visible: true, text: "Hello", kind: "page", pagePath: "/products" } });

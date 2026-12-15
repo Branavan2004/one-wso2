@@ -87,7 +87,7 @@ export const BANNER_LABEL_MAX = 40;
 export const BANNER_URL_MAX = 500;
 
 /** Control characters and the ones that flip the reading direction: never kept in a banner. */
-export const HIDDEN_CHARACTERS = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u;
+export const HIDDEN_CHARACTERS = /[\p{Cc}\p{Bidi_Control}]/u;
 
 /** A web address a banner may open: https, a plain host (no user name), a usable port, no spaces or markup. The backend checks the same. */
 export function isBannerAddress(url: unknown): url is string {
