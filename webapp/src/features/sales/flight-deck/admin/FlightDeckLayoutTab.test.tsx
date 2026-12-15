@@ -948,6 +948,49 @@ describe("the hero banner", () => {
     expect(sentLayout().banner).toBeUndefined();
   });
 
+  describe("editing a banner whose page is gone or hidden", () => {
+    const GONE = "What it opens is gone or hidden, so it isn't shown.";
+    const goneBanner = () => {
+      mocks.published = published({ ...SIX_CARD_LAYOUT, banner: { visible: true, text: "Hello", kind: "page", pagePath: "/products", available: false } });
+    };
+
+    it("keeps saying so when only the message is changed", async () => {
+      const user = userEvent.setup();
+      goneBanner();
+      renderTab();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      const dialog = screen.getByRole("dialog");
+      await user.type(within(dialog).getByLabelText("Message"), " again");
+      await user.click(within(dialog).getByRole("button", { name: "Done" }));
+      expect(screen.getByText(GONE)).toBeInTheDocument();
+    });
+
+    it("keeps saying so when Done is pressed with nothing changed, and does not turn Publish on", async () => {
+      const user = userEvent.setup();
+      goneBanner();
+      renderTab();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
+      expect(screen.getByText(GONE)).toBeInTheDocument();
+      expect(publishButton()).toBeDisabled();
+    });
+
+    it("stops saying so once a different page is chosen", async () => {
+      const user = userEvent.setup();
+      goneBanner();
+      renderTab();
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      const dialog = screen.getByRole("dialog");
+      const box = within(dialog).getByRole("combobox", { name: "Page or folder" });
+      await user.clear(box);
+      await user.type(box, "events");
+      await user.click(await screen.findByRole("option", { name: "Events" }));
+      await user.click(within(dialog).getByRole("button", { name: "Done" }));
+      expect(screen.queryByText(GONE)).not.toBeInTheDocument();
+      expect(screen.getByText("Opens a page")).toBeInTheDocument();
+    });
+  });
+
   it("says when what the banner opens is gone, so Home leaves it out", () => {
     mocks.published = published({ ...SIX_CARD_LAYOUT, banner: { visible: true, text: "Hello", kind: "page", pagePath: "/gone", available: false } });
     renderTab();
