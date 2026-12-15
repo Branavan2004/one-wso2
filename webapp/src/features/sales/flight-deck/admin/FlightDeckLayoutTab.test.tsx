@@ -909,6 +909,23 @@ describe("the hero banner", () => {
     expect(screen.getByText("No banner.")).toBeInTheDocument();
   });
 
+  it.each(["http://example.com", "javascript:alert(1)"])("keeps the dialog open and adds nothing for a message with the address %s", async (address) => {
+    const user = userEvent.setup();
+    renderTab();
+    await user.click(screen.getByRole("button", { name: "Add a banner" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Message"), "PQC is here");
+    await user.click(within(dialog).getByRole("combobox", { name: "The link opens" }));
+    await user.click(await screen.findByRole("option", { name: "A web address" }));
+    await user.type(within(dialog).getByLabelText("Web address"), address);
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(within(dialog).getByText("Use a full address that starts with https://")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("No banner.")).toBeInTheDocument();
+    expect(publishButton()).toBeDisabled();
+  });
+
   it("keeps the message on one line, whatever was typed or pasted", async () => {
     const user = userEvent.setup();
     renderTab();
