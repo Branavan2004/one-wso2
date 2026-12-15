@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useRef, type JSX } from "react";
+import { useEffect, useRef, type JSX } from "react";
 import { Box, Button, IconButton, Typography } from "@wso2/oxygen-ui";
 import { PaletteIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 
@@ -63,9 +63,22 @@ interface SwatchFieldProps {
  *
  * The input stays mounted, in the same place, with or without a swatch, so the open picker isn't lost when the first
  * pick adds the swatch.
+ *
+ * Adding or removing a swatch swaps the focused button for another control, so focus moves to the control that takes
+ * its place: the swatch after the first pick (it owns the open picker, so focusing it leaves the picker open), and the
+ * "Add swatch" button after a removal.
  */
 export default function SwatchField({ value, valueName, onChange }: SwatchFieldProps): JSX.Element {
   const input = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  // Set when this field's own control is about to be replaced, so focus can follow to its replacement.
+  const refocus = useRef(false);
+
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    (value ? input.current : addButton.current)?.focus();
+  }, [value]);
 
   const openPicker = (): void => {
     const el = input.current;
@@ -86,7 +99,10 @@ export default function SwatchField({ value, valueName, onChange }: SwatchFieldP
         ref={input}
         // A colour input holds lower case. Swatches are kept in upper case, like #1A2B3C.
         value={(value || FIRST_COLOUR).toLowerCase()}
-        onChange={(e) => onChange(e.target.value.toUpperCase())}
+        onChange={(e) => {
+          refocus.current = !value;
+          onChange(e.target.value.toUpperCase());
+        }}
         aria-label={`Swatch for ${valueName}`}
         {...(value ? {} : { tabIndex: -1, "aria-hidden": true })}
         sx={value ? swatchSx : hiddenSx}
@@ -96,12 +112,25 @@ export default function SwatchField({ value, valueName, onChange }: SwatchFieldP
           <Typography variant="body2" sx={{ fontFamily: "monospace", minWidth: 64 }}>
             {value.toUpperCase()}
           </Typography>
-          <IconButton aria-label={`Remove the swatch for ${valueName}`} onClick={() => onChange("")}>
+          <IconButton
+            aria-label={`Remove the swatch for ${valueName}`}
+            onClick={() => {
+              refocus.current = true;
+              onChange("");
+            }}
+          >
             <XIcon size={16} />
           </IconButton>
         </>
       ) : (
-        <Button size="small" variant="outlined" startIcon={<PaletteIcon size={14} />} aria-label={`Add a swatch for ${valueName}`} onClick={openPicker}>
+        <Button
+          ref={addButton}
+          size="small"
+          variant="outlined"
+          startIcon={<PaletteIcon size={14} />}
+          aria-label={`Add a swatch for ${valueName}`}
+          onClick={openPicker}
+        >
           Add swatch
         </Button>
       )}

@@ -347,8 +347,9 @@ describe("an existing product", () => {
       fireEvent.change(swatch, { target: { value: "#1a2b3c" } });
       expect(within(options).getByText("#1A2B3C")).toBeInTheDocument();
       expect(within(options).queryByRole("button", { name: "Add a swatch for Navy" })).not.toBeInTheDocument();
-      // The same input is now the visible swatch.
+      // The same input is now the visible swatch, and focus moved to it from the button it replaced.
       expect(within(options).getByLabelText("Swatch for Navy")).toBe(swatch);
+      expect(swatch).toHaveFocus();
 
       await userEvent.click(within(options).getByRole("button", { name: "Save options" }));
       expect(http.authedPut).toHaveBeenCalledWith("/admin/products/p-hoodie/options", "token", {
@@ -377,7 +378,8 @@ describe("an existing product", () => {
     expect(within(options).getByLabelText("Swatch for Matte")).toHaveValue("#222222");
 
     await userEvent.click(within(options).getByRole("button", { name: "Remove the swatch for Black" }));
-    expect(within(options).getByRole("button", { name: "Add a swatch for Black" })).toBeInTheDocument();
+    // Focus moves from the removed button to the one that replaced it.
+    expect(within(options).getByRole("button", { name: "Add a swatch for Black" })).toHaveFocus();
     await userEvent.click(within(options).getByRole("button", { name: "Remove the swatch for Matte" }));
     // Finish isn't named like a colour, so with its last swatch gone the field goes too.
     expect(within(options).queryByRole("button", { name: "Add a swatch for Matte" })).not.toBeInTheDocument();
