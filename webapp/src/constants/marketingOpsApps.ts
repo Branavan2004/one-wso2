@@ -513,6 +513,13 @@ export const MARKETING_OPS_APPS: readonly MenuApp[] = [
               requires: ["admin" as const],
               path: "/marketing-ops/admin/isac-activity",
             },
+            {
+              id: "mops-admin-isac-industry-mapping",
+              label: "ISAC Industry Mapping",
+              desc: "Which Salesforce Industry a company gets from its NAICS code.",
+              requires: ["admin" as const],
+              path: "/marketing-ops/admin/isac-industry-mapping",
+            },
           ]
         : []),
     ],

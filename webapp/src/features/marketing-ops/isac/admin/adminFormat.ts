@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { ActivitySummary } from "./adminTypes";
+import type { ActivitySummary, IndustryMapping } from "./adminTypes";
 
 /** ISAC's route tags, as the screens they belong to. */
 const FEATURES: Record<string, string> = {
@@ -85,3 +85,14 @@ export function skippedText(reasons?: Record<string, number>): string {
 
 /** The batch size ISAC accepts, from whatever was typed. */
 export const clampCount = (n: number, max: number) => Math.min(max, Math.max(1, Math.floor(n) || 0));
+
+/** What a code resolves to once it is removed: the longest shorter mapped code. */
+export function fallbackFor(data: IndustryMapping, code: string): { industry: string; via: string } | null {
+  const owner: Record<string, string> = {};
+  data.industries.forEach((i) => i.prefixes.forEach((p) => { owner[p.prefix] = i.name; }));
+  for (let n = code.length - 1; n >= 2; n--) {
+    const hit = owner[code.slice(0, n)];
+    if (hit) return { industry: hit, via: code.slice(0, n) };
+  }
+  return null;
+}

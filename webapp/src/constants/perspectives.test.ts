@@ -602,7 +602,11 @@ describe("the Marketing Ops rail", () => {
       (sections.find((section) => section.children?.some((c) => c.path === "/marketing-ops/admin/utm"))?.children ?? []).map((c) => c.path);
     expect(adminPaths(await marketingSections({}))).not.toContain("/marketing-ops/admin/isac-data");
     const on = adminPaths(await marketingSections({ isac: true }));
-    expect(on.slice(-2)).toEqual(["/marketing-ops/admin/isac-data", "/marketing-ops/admin/isac-activity"]);
+    expect(on.slice(-3)).toEqual([
+      "/marketing-ops/admin/isac-data",
+      "/marketing-ops/admin/isac-activity",
+      "/marketing-ops/admin/isac-industry-mapping",
+    ]);
   });
 });
 

@@ -1797,6 +1797,12 @@ export const isacServiceUrls = {
   stageAlertsRun: `${isacBackendUrl}/admin/stage-alerts/run`,
   activitySummary: (params: URLSearchParams) => isacQuery("/activity-logs/summary", params),
   activityLogs: (params: URLSearchParams) => isacQuery("/activity-logs", params),
+  // GET — Salesforce Industry values with their NAICS prefixes.
+  industryMapping: `${isacBackendUrl}/admin/industry-mapping`,
+  // GET — NAICS 2022 codes by code prefix or title, with what each resolves to now.
+  industryNaics: (q: string) => isacQuery("/admin/industry-mapping/naics", new URLSearchParams({ q })),
+  // PUT maps a prefix to an industry (creating or moving it); DELETE unmaps it.
+  industryPrefix: (prefix: string) => `${isacBackendUrl}/admin/industry-mapping/prefixes/${encodeURIComponent(prefix)}`,
   upload: (endpoint: string) => `${isacBackendUrl}/upload/${endpoint}`,
   dataImport: (importId: number) => `${isacBackendUrl}/data-imports/${importId}`,
 };
