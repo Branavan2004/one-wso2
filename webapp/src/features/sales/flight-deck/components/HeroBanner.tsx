@@ -39,7 +39,7 @@ export default function HeroBanner({ banner }: { banner: HomeBanner }) {
         <Box component="span" sx={{ flex: "none", px: 1.5, py: "5px", borderRadius: "6px", bgcolor: "rgba(169,194,255,0.16)", border: "1px solid rgba(169,194,255,0.5)", color: "#A9C2FF", fontSize: 13, fontWeight: 700, letterSpacing: "0.6px", lineHeight: 1.2 }}>{banner.tag}</Box>
       )}
       <Box component="span" sx={{ flex: "0 1 auto", minWidth: 0, maxWidth: 360, fontSize: 16, fontWeight: 600, lineHeight: 1.35, color: "#FFFFFF", overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{banner.text}</Box>
-      <Box component="a" href={href} target="_blank" rel="noopener noreferrer" aria-label={`${banner.linkLabel ?? "Learn more"}: ${banner.text} (opens in a new tab)`} sx={{ flex: "none", color: FD.heroAccent, fontSize: 16, fontWeight: 700, textDecoration: "none", whiteSpace: "nowrap", "&:hover, &:focus-visible": { textDecoration: "underline" } }}>
+      <Box component="a" href={href} target="_blank" rel="noopener noreferrer" aria-label={`${banner.linkLabel ?? "Learn more"}: ${banner.text} (opens in a new tab)`} sx={{ flex: "0 1 auto", minWidth: 0, overflowWrap: "anywhere", color: FD.heroAccent, fontSize: 16, fontWeight: 700, textDecoration: "none", "&:hover, &:focus-visible": { textDecoration: "underline" } }}>
         {banner.linkLabel ?? "Learn more"} <span aria-hidden>→</span>
       </Box>
     </Box>
