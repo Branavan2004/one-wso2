@@ -241,8 +241,9 @@ export function moved<T>(list: readonly T[], from: number, by: number): T[] {
 export const withSections = (layout: HomeLayout, sections: HomeSectionSetting[]): HomeLayout => ({ ...layout, sections });
 export const withCards = (layout: HomeLayout, today: HomeCard[]): HomeLayout => ({ ...layout, today });
 export const withBanner = (layout: HomeLayout, banner: HomeBanner | undefined): HomeLayout => {
-  const without: HomeLayout = { version: layout.version, sections: layout.sections, quick: layout.quick, today: layout.today };
-  return banner ? { ...without, banner } : without;
+  const next: HomeLayout = { ...layout };
+  delete next.banner;
+  return banner ? { ...next, banner } : next;
 };
 export const withQuickExtra = (layout: HomeLayout, extra: string[]): HomeLayout => ({ ...layout, quick: { extra: extra.filter(isPagePath).slice(0, QUICK_EXTRA_MAX) } });
 
