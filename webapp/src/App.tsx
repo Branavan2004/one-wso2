@@ -147,6 +147,7 @@ import OperationsPage from "@features/amplify/pages/dashboards/OperationsBoard";
 import PostPerformancePage from "@features/amplify/pages/dashboards/PostPerformanceBoard";
 import ParticipationPage from "@features/amplify/pages/dashboards/ParticipationBoard";
 import ScorecardPage from "@features/amplify/pages/dashboards/ScorecardBoard";
+import InfluencePage from "@features/amplify/pages/dashboards/InfluenceBoard";
 import {
   AmplifyAdminRoute,
   AmplifyCanAdminRoute,
@@ -1507,6 +1508,8 @@ export default function App() {
                   ["posts", PostPerformancePage],
                   ["participation", ParticipationPage],
                   ["scorecard", ScorecardPage],
+                  // Influence (#2576): phase 2-4, behind the `amplifyPhase3` preview flag.
+                  ...(isAmplifyPhase3Enabled() ? ([["influence", InfluencePage]] as const) : []),
                 ] as const
               ).map(([slug, Page]) => (
                 <Route

@@ -22,6 +22,7 @@ import type {
   DashboardCampaignMember,
   DashboardCampaigns,
   DashboardScorecard,
+  DashboardInfluence,
   GroupBoard,
 } from "../../api/amplifyTypes";
 import { exportRange, exportRangeProblem, nextSort } from "../../util/dashboardFormat";
@@ -31,6 +32,7 @@ import { ExportPanel, Funnel, HouseTable, LocationTable, TeamTable } from "./Par
 import { PostPerformanceBoard } from "./PostPerformanceBoard";
 import PersonDetailDialog from "./PersonDetailDialog";
 import { ScorecardBoard } from "./ScorecardBoard";
+import { InfluenceBoard } from "./InfluenceBoard";
 
 const showError = vi.fn();
 vi.mock("@context/notifications/NotificationsContext", () => ({
@@ -823,5 +825,42 @@ describe("reach, reactions and comments", () => {
       <LocationTable data={{ asOf: "x", funnel: { connected: 1, reposted: 1, active30Days: 1, expired: 0 } }} />,
     );
     expect(container.textContent).toBe("");
+  });
+});
+
+describe("InfluenceBoard", () => {
+  const board: DashboardInfluence = {
+    days: 30,
+    asOf: "2026-12-15T06:00:00Z",
+    newUsers: 48,
+    answered: 36,
+    skipped: 4,
+    namedColleague: 21,
+    channels: [
+      { channel: "COLLEAGUE", count: 21, pct: 58.3 },
+      { channel: "NOVERA", count: 7, pct: 19.4 },
+      { channel: "GOOGLE_CHAT", count: 4, pct: 11.1 },
+      { channel: "MANAGER", count: 3, pct: 8.3 },
+      { channel: "OTHER", count: 1, pct: 2.8 },
+    ],
+    influencers: [{ employeeId: "e-jordan", displayName: "Jordan Lee", team: "Marketing", namedBy: 6, shares: 11 }],
+  };
+
+  it("shows the totals, every channel with its count, and who was named", () => {
+    render(<InfluenceBoard data={board} />);
+    expect(screen.getByRole("region", { name: "New Amplify users" }).textContent).toContain("48");
+    expect(screen.getByRole("region", { name: "Answered the question" }).textContent).toContain("4 skipped");
+    expect(screen.getByRole("img", { name: "A colleague: 21 of 36" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Novera notification: 7 of 36" })).toBeTruthy();
+    const row = screen.getByRole("row", { name: /Jordan Lee/ });
+    expect(within(row).getByText("Marketing")).toBeTruthy();
+    expect(within(row).getByText("6")).toBeTruthy();
+    expect(within(row).getByText("11")).toBeTruthy();
+  });
+
+  it("says so when nobody has answered yet", () => {
+    render(<InfluenceBoard data={{ ...board, answered: 0, skipped: 0, namedColleague: 0, influencers: [] }} />);
+    expect(screen.getByText("No answers in this period yet.")).toBeTruthy();
+    expect(screen.getByText("Nobody has been named in this period yet.")).toBeTruthy();
   });
 });

@@ -44,6 +44,7 @@ describe("Amplify Dashboarding menu", () => {
       "Post Performance",
       "Participation",
       "Scorecard",
+      "Influence",
     ]);
     expect(group?.children?.map((c) => c.path)).toEqual([
       "/amplify/dashboards/glance",
@@ -51,6 +52,7 @@ describe("Amplify Dashboarding menu", () => {
       "/amplify/dashboards/posts",
       "/amplify/dashboards/participation",
       "/amplify/dashboards/scorecard",
+      "/amplify/dashboards/influence",
     ]);
   });
 
@@ -61,7 +63,7 @@ describe("Amplify Dashboarding menu", () => {
     )?.sections?.find((s) => s.label === "Dashboarding");
     for (const child of group?.children ?? [])
       expect(m.AMPLIFY_DASHBOARD_ITEM_IDS.has(child.id)).toBe(true);
-    expect(m.AMPLIFY_DASHBOARD_ITEM_IDS.size).toBe(5);
+    expect(m.AMPLIFY_DASHBOARD_ITEM_IDS.size).toBe(6);
   });
 });
 
@@ -110,5 +112,8 @@ describe("Amplify rail with the amplifyPhase3 preview flag off", () => {
       "Past Leaderboards",
       "Dashboarding",
     ]);
+    // Influence (#2576) is phase 2-4 too.
+    const group = amplify?.sections?.find((s) => s.label === "Dashboarding");
+    expect(group?.children?.map((c) => c.label)).not.toContain("Influence");
   });
 });
