@@ -262,6 +262,24 @@ describe("a Flight Deck page", () => {
     expect(screen.queryByText("Old version")).not.toBeInTheDocument();
   });
 
+  it("keeps the pages under it in their own list, apart from the page's links", () => {
+    mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external" })] }));
+    renderPage();
+    const list = screen.getByRole("list", { name: "Pages in this page" });
+    expect(within(list).getByRole("link", { name: "WSO2 API Platform" })).toBeInTheDocument();
+    expect(within(list).queryByText("Old version")).not.toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: "Price list" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Price list" })).toBeInTheDocument();
+  });
+
+  it("has no list of pages when there are none under it, and still shows the links", () => {
+    mocks.routes = ready([route(3, "/products")]);
+    mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external" })] }));
+    renderPage();
+    expect(screen.queryByRole("list", { name: "Pages in this page" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Price list" })).toBeInTheDocument();
+  });
+
   it("shows links attached to the page as tiles that open in a new tab, only when they are https", async () => {
     const user = userEvent.setup();
     mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external" }), content(51, { description: "Unsafe", contentLink: "javascript:alert(1)" })] }));
