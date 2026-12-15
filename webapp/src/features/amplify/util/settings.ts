@@ -58,6 +58,68 @@ export const RECHECK_EVERY_MINUTES = "engagement.recheck_schedule#minutes";
 /** Own posts one person may submit per UTC day; 0 = no limit. */
 export const OWN_POST_DAILY_LIMIT = "external_share.daily_limit";
 
+/** Posts one person may write in Amplify per week; 0 = no limit (`/po/settings` and `/admin/settings`). */
+export const OWN_POST_WEEKLY_LIMIT = "own_post.weekly_limit";
+/** Fewest characters a post written in Amplify needs; 0 = any length. */
+export const OWN_POST_MIN_LENGTH = "own_post.min_length";
+/** Text every post written in Amplify must include, e.g. a hashtag; empty = none. */
+export const OWN_POST_REQUIRED_TEXT = "own_post.required_text";
+/** Most photos one post written in Amplify may carry; 0 = photos off. */
+export const OWN_POST_MAX_PHOTOS = "own_post.max_photos";
+
+/** Engagement sync (admins): whether reactions, comments and native reposts on page posts are read. */
+export const ENGAGEMENT_SYNC_ENABLED = "engagement.sync_enabled";
+/** When the engagement sync runs (cron or `@every`, at least 15 minutes apart). */
+export const ENGAGEMENT_SCHEDULE = "engagement.schedule";
+/** LinkedIn calls the engagement sync and reach may use a UTC day, together. */
+export const ENGAGEMENT_DAILY_BUDGET = "engagement.daily_call_budget";
+
+/** Reach (admins): whether impressions on employees' reposts are read. */
+export const REACH_ENABLED = "reach.enabled";
+/** When reach is read (cron or `@every`, at least an hour apart). */
+export const REACH_SCHEDULE = "reach.schedule";
+/** How many days back reach reads reposts. */
+export const REACH_WINDOW_DAYS = "reach.window_days";
+
+/** Pre-coin check (admins): how recently a post must have been seen on LinkedIn to convert, in hours. */
+export const COIN_VERIFY_MAX_AGE = "coin.verify_max_age_hours";
+/** LinkedIn calls the pre-coin check may use a UTC day. */
+export const COIN_VERIFY_BUDGET = "coin.verify_member_daily_call_budget";
+
+/** A schedule Amplify Admin offers: what it saves and how it reads. */
+export interface ScheduleChoice {
+  /** The schedule expression saved to the setting, e.g. `0 * * * *`. */
+  value: string;
+  /** What the choice reads as on Amplify Admin, e.g. "Every hour". */
+  label: string;
+}
+
+/** Engagement sync schedules (amplify-api refuses an `@every` under 15 minutes). Seeded: every 2 hours. */
+export const SYNC_SCHEDULES: readonly ScheduleChoice[] = [
+  { value: "*/15 * * * *", label: "Every 15 minutes" },
+  { value: "*/30 * * * *", label: "Every 30 minutes" },
+  { value: "0 * * * *", label: "Every hour" },
+  { value: "0 */2 * * *", label: "Every 2 hours" },
+  { value: "0 */6 * * *", label: "Every 6 hours" },
+  { value: "0 3 * * *", label: "Once a day (03:00 UTC)" },
+];
+
+/** Reach schedules (at most hourly). Seeded: once a day at 03:30 UTC. */
+export const REACH_SCHEDULES: readonly ScheduleChoice[] = [
+  { value: "0 * * * *", label: "Every hour" },
+  { value: "0 */6 * * *", label: "Every 6 hours" },
+  { value: "30 3 * * *", label: "Once a day (03:30 UTC)" },
+];
+
+/** The choices for a schedule field: the offered ones, plus the saved schedule as it is when it isn't one of them. */
+export function scheduleChoices(choices: readonly ScheduleChoice[], saved: string | null): ScheduleChoice[] {
+  if (saved === null || choices.some((c) => c.value === saved)) return [...choices];
+  return [...choices, { value: saved, label: `Custom: ${saved}` }];
+}
+
+/** Most characters `own_post.required_text` may hold. */
+export const REQUIRED_TEXT_MAX = 100;
+
 /** The range amplify-api accepts for a number setting. */
 export interface SettingRange {
   min: number;
@@ -83,6 +145,13 @@ export const SETTING_RANGES = {
   [PUBLISH_GAP_MINUTES]: { min: 0, max: 1440 },
   /** In hours, as Amplify Admin shows it: 0 to 24 (`sharing.spread_minutes` allows 0–1440). */
   [SPREAD_MINUTES]: { min: 0, max: 24 },
+  [OWN_POST_WEEKLY_LIMIT]: { min: 0, max: 50 },
+  [OWN_POST_MIN_LENGTH]: { min: 0, max: 1000 },
+  [OWN_POST_MAX_PHOTOS]: { min: 0, max: 20 },
+  [ENGAGEMENT_DAILY_BUDGET]: { min: 0, max: 100_000 },
+  [REACH_WINDOW_DAYS]: { min: 1, max: 90 },
+  [COIN_VERIFY_MAX_AGE]: { min: 2, max: 720 },
+  [COIN_VERIFY_BUDGET]: { min: 0, max: 100_000 },
 } as const satisfies Record<string, SettingRange>;
 
 /** The setting with `key`, if the list has it. */

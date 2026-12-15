@@ -763,3 +763,164 @@ describe("Amplify Admin: deletion check", () => {
     expect(screen.getByText("0 */2 * * *")).toBeTruthy();
   });
 });
+
+describe("Amplify Admin: own-post rules", () => {
+  const withOwnPostRules = (): AmplifySetting[] => [
+    ...poSettings(),
+    setting("own_post.weekly_limit", 3, 21),
+    setting("own_post.min_length", 50, 22),
+    setting("own_post.required_text", "", 23),
+    setting("own_post.max_photos", 5, 24),
+  ];
+
+  it("shows the PO team the rules for posts written in Amplify, in the Own posts card", () => {
+    load(withOwnPostRules());
+    render(<AdminSettingsForm />);
+    const card = screen.getByRole("region", { name: "Own posts" });
+    expect(within(card).getByRole("spinbutton", { name: "Posts one person can write a week" })).toHaveProperty("value", "3");
+    expect(field("Shortest post").value).toBe("50");
+    expect((screen.getByRole("textbox", { name: "Text every post must include" }) as HTMLInputElement).value).toBe("");
+    expect(field("Photos a post can have").value).toBe("5");
+  });
+
+  it("saves only the edited rules, the required text trimmed, to /po/settings", async () => {
+    load(withOwnPostRules());
+    render(<AdminSettingsForm />);
+    fireEvent.change(field("Posts one person can write a week"), { target: { value: "5" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Text every post must include" }), { target: { value: " #WSO2 " } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(h.saveSettings).toHaveBeenCalled());
+    expect(h.saveSettings.mock.calls[0][0]).toEqual({
+      scope: "po",
+      changes: [
+        { key: "own_post.weekly_limit", value: 5, version: 21 },
+        { key: "own_post.required_text", value: "#WSO2", version: 23 },
+      ],
+    });
+  });
+
+  it("won't save a rule out of range or a required text over 100 characters", () => {
+    load(withOwnPostRules());
+    render(<AdminSettingsForm />);
+    fireEvent.change(field("Photos a post can have"), { target: { value: "21" } });
+    expect(saveButton().disabled).toBe(true);
+    expect(screen.getByText("Use a whole number from 0 to 20.")).toBeTruthy();
+    fireEvent.change(field("Photos a post can have"), { target: { value: "4" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Text every post must include" }), { target: { value: "x".repeat(101) } });
+    expect(saveButton().disabled).toBe(true);
+    expect(screen.getByText("Use at most 100 characters.")).toBeTruthy();
+  });
+});
+
+describe("Amplify Admin: engagement sync, reach and the check before Coins", () => {
+  const withSync = (reachSchedule = "30 3 * * *"): AmplifySetting[] => [
+    ...adminSettings(),
+    setting("engagement.sync_enabled", false, 31),
+    setting("engagement.schedule", "0 */2 * * *", 32),
+    setting("engagement.daily_call_budget", 450, 33),
+    setting("reach.enabled", false, 34),
+    setting("reach.schedule", reachSchedule, 35),
+    setting("reach.window_days", 30, 36),
+    setting("coin.verify_max_age_hours", 48, 37),
+    setting("coin.verify_member_daily_call_budget", 1000, 38),
+  ];
+
+  it("shows an admin the three cards with the saved values", () => {
+    h.grants = ["CAN_ADMIN"];
+    load(withSync());
+    render(<AdminSettingsForm />);
+    const sync = screen.getByRole("region", { name: "Engagement sync" });
+    expect(within(sync).getByRole("switch", { name: "Engagement sync" })).toHaveProperty("checked", false);
+    expect((within(sync).getByRole("combobox", { name: "Run the sync" }) as HTMLSelectElement).value).toBe("0 */2 * * *");
+    expect(field("LinkedIn calls a day, sync and reach").value).toBe("450");
+    const reach = screen.getByRole("region", { name: "Reach" });
+    expect(within(reach).getByRole("switch", { name: "Reach" })).toHaveProperty("checked", false);
+    const read = within(reach).getByRole("combobox", { name: "Read reach" }) as HTMLSelectElement;
+    expect(read.value).toBe("30 3 * * *");
+    expect([...read.options].map((o) => o.textContent)).toEqual(["Every hour", "Every 6 hours", "Once a day (03:30 UTC)"]);
+    expect(field("Reposts from the last").value).toBe("30");
+    expect(screen.getByRole("region", { name: "Check before Coins" })).toBeTruthy();
+    expect(field("A post converts if LinkedIn showed it within").value).toBe("48");
+    expect(field("LinkedIn calls a day for the check").value).toBe("1000");
+  });
+
+  it("is left out for the PO team", () => {
+    load([...poSettings(), setting("reach.enabled", false, 34), setting("engagement.sync_enabled", false, 31)]);
+    render(<AdminSettingsForm />);
+    expect(screen.queryByRole("region", { name: "Engagement sync" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Reach" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Check before Coins" })).toBeNull();
+  });
+
+  it("turns reach on hourly and the sync on every 15 minutes, with their versions", async () => {
+    h.grants = ["CAN_ADMIN"];
+    load(withSync());
+    render(<AdminSettingsForm />);
+    fireEvent.click(screen.getByRole("switch", { name: "Engagement sync" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Run the sync" }), { target: { value: "*/15 * * * *" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Reach" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Read reach" }), { target: { value: "0 * * * *" } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(h.saveSettings).toHaveBeenCalled());
+    expect(h.saveSettings.mock.calls[0][0]).toEqual({
+      scope: "admin",
+      changes: [
+        { key: "engagement.sync_enabled", value: true, version: 31 },
+        { key: "engagement.schedule", value: "*/15 * * * *", version: 32 },
+        { key: "reach.enabled", value: true, version: 34 },
+        { key: "reach.schedule", value: "0 * * * *", version: 35 },
+      ],
+    });
+  });
+
+  it("keeps a custom schedule as a choice and doesn't send it back unchanged", async () => {
+    h.grants = ["CAN_ADMIN"];
+    load(withSync("15 4 * * 1"));
+    render(<AdminSettingsForm />);
+    const read = screen.getByRole("combobox", { name: "Read reach" }) as HTMLSelectElement;
+    expect(read.value).toBe("15 4 * * 1");
+    expect([...read.options].at(-1)?.textContent).toBe("Custom: 15 4 * * 1");
+    fireEvent.change(field("Reposts from the last"), { target: { value: "14" } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(h.saveSettings).toHaveBeenCalled());
+    expect(h.saveSettings.mock.calls[0][0].changes).toEqual([{ key: "reach.window_days", value: 14, version: 36 }]);
+  });
+
+  it("won't save a check age under 2 hours, and Discard puts the switch back", () => {
+    h.grants = ["CAN_ADMIN"];
+    load(withSync());
+    render(<AdminSettingsForm />);
+    fireEvent.change(field("A post converts if LinkedIn showed it within"), { target: { value: "1" } });
+    expect(saveButton().disabled).toBe(true);
+    expect(screen.getByText("Use a whole number from 2 to 720.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch", { name: "Reach" }));
+    fireEvent.click(discard());
+    expect(screen.getByRole("switch", { name: "Reach" })).toHaveProperty("checked", false);
+    expect(field("A post converts if LinkedIn showed it within").value).toBe("48");
+  });
+});
+
+describe("Amplify Admin: shared field list errors", () => {
+  it("ties the error to the field it explains", () => {
+    load([...poSettings(), setting("own_post.max_photos", 5, 24), setting("own_post.required_text", "", 23)]);
+    render(<AdminSettingsForm />);
+    fireEvent.change(field("Photos a post can have"), { target: { value: "21" } });
+    const photos = field("Photos a post can have");
+    expect(photos.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(photos.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Use a whole number from 0 to 20.");
+    const text = screen.getByRole("textbox", { name: "Text every post must include" });
+    fireEvent.change(text, { target: { value: "x".repeat(101) } });
+    expect(document.getElementById(text.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Use at most 100 characters.");
+  });
+
+  it("lets other changes save while an untouched stored value is out of today's range", async () => {
+    h.grants = ["CAN_ADMIN"];
+    load([...adminSettings(), setting("reach.window_days", 120, 36), setting("reach.enabled", false, 34)]);
+    render(<AdminSettingsForm />);
+    fireEvent.click(screen.getByRole("switch", { name: "Reach" }));
+    expect(saveButton().disabled).toBe(false);
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(h.saveSettings).toHaveBeenCalled());
+    expect(h.saveSettings.mock.calls[0][0].changes).toEqual([{ key: "reach.enabled", value: true, version: 34 }]);
+  });
+});
