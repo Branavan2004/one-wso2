@@ -482,6 +482,40 @@ export interface MentionSuggestion {
   team?: string | null;
 }
 
+/** How someone heard about Amplify (#2576). SKIPPED is an answer too, so the question isn't asked again. */
+export type ReferralChannel = "COLLEAGUE" | "NOVERA" | "GOOGLE_CHAT" | "MANAGER" | "OTHER" | "SKIPPED";
+
+/** GET/PUT /me/referral. `answered` false: ask once, after the caller's next Amplify. */
+export interface ReferralAnswer {
+  answered: boolean;
+  channel: ReferralChannel | null;
+  referrerId: string | null;
+  referrerName: string | null;
+  otherText: string | null;
+  answeredAt: string | null;
+}
+
+/** GET /referral/colleagues: a colleague for the "Who was it?" picker. */
+export interface ReferralColleague {
+  employeeId: string;
+  displayName: string;
+  team?: string | null;
+}
+
+/** GET /dashboards/influence (dashboard users only). */
+export interface DashboardInfluence {
+  days: number;
+  asOf: string;
+  newUsers: number;
+  answered: number;
+  skipped: number;
+  namedColleague: number;
+  /** Every channel except SKIPPED, fixed order; `pct` is the share of `answered`. */
+  channels: { channel: Exclude<ReferralChannel, "SKIPPED">; count: number; pct: number }[];
+  /** Most named first, up to 10. `shares`: shares published by the people who named them. */
+  influencers: { employeeId: string; displayName: string; team?: string | null; namedBy: number; shares: number }[];
+}
+
 export interface DashboardGlance {
   asOf: string;
   month: string;

@@ -26,6 +26,7 @@ import type {
   GroupSort,
   SortDir,
   DashboardGlance,
+  DashboardInfluence,
   DashboardOperations,
   DashboardParticipation,
   DashboardCampaigns,
@@ -137,4 +138,9 @@ export function useDashboardExport() {
     if (!res.ok) throw new HttpError(url, res.status, await res.text().catch(() => ""));
     return new Blob([await res.text()], { type: "text/csv;charset=utf-8" });
   };
+}
+
+/** Influence (#2576): how people heard about Amplify in the last `days` days, and who brought colleagues in. */
+export function useDashboardInfluence(days = 30) {
+  return useBoard<DashboardInfluence>("dashboard-influence", `${amplifyServiceUrls.dashboardInfluence}?days=${days}`, true, days);
 }

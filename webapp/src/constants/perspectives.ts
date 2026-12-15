@@ -668,6 +668,8 @@ export const AMPLIFY_DASHBOARD_OPERATIONS_PATH = `${AMPLIFY_DASHBOARDS_PATH}/ope
 export const AMPLIFY_DASHBOARD_POSTS_PATH = `${AMPLIFY_DASHBOARDS_PATH}/posts`;
 export const AMPLIFY_DASHBOARD_PARTICIPATION_PATH = `${AMPLIFY_DASHBOARDS_PATH}/participation`;
 export const AMPLIFY_DASHBOARD_SCORECARD_PATH = `${AMPLIFY_DASHBOARDS_PATH}/scorecard`;
+export const AMPLIFY_DASHBOARD_INFLUENCE_PATH = `${AMPLIFY_DASHBOARDS_PATH}/influence`;
+const AMPLIFY_DASHBOARD_INFLUENCE_ID = "amplify-dashboard-influence";
 export const AMPLIFY_DASHBOARDING_GROUP_ID = "amplify-dashboarding";
 
 const AMPLIFY_DASHBOARD_SECTIONS: PerspectiveSection[] = [
@@ -676,8 +678,15 @@ const AMPLIFY_DASHBOARD_SECTIONS: PerspectiveSection[] = [
   { id: "amplify-dashboard-posts", label: "Post Performance", icon: ChartColumnIcon, path: AMPLIFY_DASHBOARD_POSTS_PATH },
   { id: "amplify-dashboard-participation", label: "Participation", icon: UsersIcon, path: AMPLIFY_DASHBOARD_PARTICIPATION_PATH },
   { id: "amplify-dashboard-scorecard", label: "Scorecard", icon: GaugeIcon, path: AMPLIFY_DASHBOARD_SCORECARD_PATH },
+  // How people heard about Amplify (#2576); phase 2-4, behind the `amplifyPhase3` flag.
+  ...amplifyPhase3Rows([
+    { id: AMPLIFY_DASHBOARD_INFLUENCE_ID, label: "Influence", icon: UserPlusIcon, path: AMPLIFY_DASHBOARD_INFLUENCE_PATH },
+  ]),
 ];
-export const AMPLIFY_DASHBOARD_ITEM_IDS: ReadonlySet<string> = new Set(AMPLIFY_DASHBOARD_SECTIONS.map((s) => s.id));
+export const AMPLIFY_DASHBOARD_ITEM_IDS: ReadonlySet<string> = new Set([
+  ...AMPLIFY_DASHBOARD_SECTIONS.map((s) => s.id),
+  AMPLIFY_DASHBOARD_INFLUENCE_ID,
+]);
 
 // The PO team's screens, each behind its own amplify-api grant (GET /me) — see
 // useAmplifyPointsAccess, useAmplifyAdminAccess and AmplifyGrantRoute. Points &

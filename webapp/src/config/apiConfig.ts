@@ -2289,6 +2289,7 @@ export const amplifyServiceUrls = {
     `${amplifyBackendUrl}/admin/announcements/${encodeURIComponent(campaignId)}/send`,
   dashboardGlance: `${amplifyBackendUrl}/dashboards/glance`,
   dashboardScorecard: `${amplifyBackendUrl}/dashboards/scorecard`,
+  dashboardInfluence: `${amplifyBackendUrl}/dashboards/influence`,
   connectStart: `${amplifyBackendUrl}/connections/linkedin/start`,
   connectComplete: `${amplifyBackendUrl}/connections/linkedin/complete`,
   connectRemove: `${amplifyBackendUrl}/connections/linkedin`,
@@ -2340,6 +2341,8 @@ export const amplifyServiceUrls = {
   mentionConsent: `${amplifyBackendUrl}/me/mention-consent`,
   // GET ?q=: who the caller can tag (colleagues who allow it, the company page); names and teams only.
   mentions: `${amplifyBackendUrl}/mentions`,
+  referral: `${amplifyBackendUrl}/me/referral`,
+  referralColleagues: `${amplifyBackendUrl}/referral/colleagues`,
   // POST {reasonCode, note?}: removes an invalid engagement (reverses its points, never scored again).
   poPointsRemove: (reference: string) => `${amplifyBackendUrl}/po/points/${encodeURIComponent(reference)}/remove`,
   poPointsSettlement: (reference: string) => `${amplifyBackendUrl}/po/points/${encodeURIComponent(reference)}/settlement`,

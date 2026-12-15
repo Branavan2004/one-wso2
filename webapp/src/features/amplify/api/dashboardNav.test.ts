@@ -44,6 +44,7 @@ describe("Amplify Dashboarding menu", () => {
       "Post Performance",
       "Participation",
       "Scorecard",
+      "Influence",
     ]);
     expect(group?.children?.map((c) => c.path)).toEqual([
       "/amplify/dashboards/glance",
@@ -51,7 +52,14 @@ describe("Amplify Dashboarding menu", () => {
       "/amplify/dashboards/posts",
       "/amplify/dashboards/participation",
       "/amplify/dashboards/scorecard",
+      "/amplify/dashboards/influence",
     ]);
+  });
+
+  it("leaves Influence out with the amplifyPhase3 flag off", async () => {
+    const m = await load({ phase3: false });
+    const group = m.PERSPECTIVES.find((p) => p.key === "amplify")?.sections?.find((s) => s.label === "Dashboarding");
+    expect(group?.children?.map((c) => c.label)).not.toContain("Influence");
   });
 
   it("claims every board id so the role gate answers for them", async () => {
@@ -61,7 +69,7 @@ describe("Amplify Dashboarding menu", () => {
     )?.sections?.find((s) => s.label === "Dashboarding");
     for (const child of group?.children ?? [])
       expect(m.AMPLIFY_DASHBOARD_ITEM_IDS.has(child.id)).toBe(true);
-    expect(m.AMPLIFY_DASHBOARD_ITEM_IDS.size).toBe(5);
+    expect(m.AMPLIFY_DASHBOARD_ITEM_IDS.size).toBe(6);
   });
 });
 
