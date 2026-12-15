@@ -86,13 +86,28 @@ export function skippedText(reasons?: Record<string, number>): string {
 /** The batch size ISAC accepts, from whatever was typed. */
 export const clampCount = (n: number, max: number) => Math.min(max, Math.max(1, Math.floor(n) || 0));
 
-/** What a code resolves to once it is removed: the longest shorter mapped code. */
-export function fallbackFor(data: IndustryMapping, code: string): { industry: string; via: string } | null {
-  const owner: Record<string, string> = {};
-  data.industries.forEach((i) => i.prefixes.forEach((p) => { owner[p.prefix] = i.name; }));
-  for (let n = code.length - 1; n >= 2; n--) {
-    const hit = owner[code.slice(0, n)];
-    if (hit) return { industry: hit, via: code.slice(0, n) };
+export interface IndustryHit {
+  industry: string;
+  via: string;
+  /** False when Salesforce no longer has the value: ISAC then sends nothing, without trying a shorter code. */
+  active: boolean;
+}
+
+/**
+ * The mapping a NAICS code resolves to, as ISAC resolves it: the longest mapped prefix.
+ * NAICS sectors are two digits, so no prefix is shorter.
+ */
+export function resolveIndustry(data: IndustryMapping, code: string): IndustryHit | null {
+  const owner = new Map<string, { industry: string; active: boolean }>();
+  data.industries.forEach((i) => i.prefixes.forEach((p) => owner.set(p.prefix, { industry: i.name, active: i.active !== false })));
+  for (let n = Math.min(code.length, 6); n >= 2; n--) {
+    const hit = owner.get(code.slice(0, n));
+    if (hit) return { ...hit, via: code.slice(0, n) };
   }
   return null;
+}
+
+/** What a mapped code resolves to once it is removed: the longest shorter mapped code. */
+export function fallbackFor(data: IndustryMapping, code: string): IndustryHit | null {
+  return code.length > 2 ? resolveIndustry(data, code.slice(0, -1)) : null;
 }

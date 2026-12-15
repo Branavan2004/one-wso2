@@ -36,7 +36,7 @@ import { useDebouncedValue } from "@hooks/useDebouncedValue";
 import { formatDate } from "../lib/leadFormat";
 import { isacErrorMessage } from "../lib/isacError";
 import { ConfirmDialog, IsacAdminPage } from "./AdminParts";
-import { fallbackFor } from "./adminFormat";
+import { fallbackFor, resolveIndustry } from "./adminFormat";
 import { useIndustryMapping, useNaicsSearch, useSaveIndustryPrefix } from "./useIsacAdmin";
 
 type Pending =
@@ -63,8 +63,10 @@ function IndustryMappingScreen() {
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
+  // Kept after the dialog closes, so its text doesn't change while it fades out.
   const [pending, setPending] = useState<Pending | null>(null);
-  const search = useNaicsSearch(useDebouncedValue(query, 300));
+  const [confirming, setConfirming] = useState(false);
+  const search = useNaicsSearch(useDebouncedValue(query));
 
   const data = mapping.data;
   const industries = useMemo(() => {
@@ -92,10 +94,14 @@ function IndustryMappingScreen() {
   const results = canAdd && query.trim() ? search.data ?? [] : [];
 
   const submit = (prefix: string, industry: string | null) => save.mutate({ prefix, industry });
+  const ask = (p: Pending) => {
+    setPending(p);
+    setConfirming(true);
+  };
   const confirm = () => {
     if (!pending) return;
     submit(pending.code, pending.kind === "remove" ? null : pending.to);
-    setPending(null);
+    setConfirming(false);
   };
 
   return (
@@ -217,7 +223,7 @@ function IndustryMappingScreen() {
                             size="small"
                             aria-label={`Remove ${p.prefix}`}
                             disabled={!!busy || !data.picklist_available}
-                            onClick={() => setPending({ kind: "remove", code: p.prefix, industry: current.name })}
+                            onClick={() => ask({ kind: "remove", code: p.prefix, industry: current.name })}
                           >
                             <Trash2 size={16} />
                           </IconButton>
@@ -250,8 +256,11 @@ function IndustryMappingScreen() {
                 )}
                 <Box sx={{ flex: 1, overflowY: "auto" }} aria-label="NAICS search results">
                   {results.map((r) => {
-                    const here = r.mapped_industry === current.name;
-                    const elsewhere = !!r.mapped_industry && !here;
+                    // From the mapping, not the search row, which can predate the last save.
+                    const now = resolveIndustry(data, r.code);
+                    const owner = now?.via === r.code ? now.industry : null;
+                    const here = owner === current.name;
+                    const elsewhere = owner !== null && !here;
                     return (
                       <Box key={r.code} sx={{
                         display: "grid", gridTemplateColumns: RESULT_ROW, columnGap: 2, alignItems: "center",
@@ -260,9 +269,9 @@ function IndustryMappingScreen() {
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>{r.code}</Typography>
                         <Typography variant="body2" noWrap>{r.title}</Typography>
                         <Typography variant="caption" color="text.secondary" noWrap>
-                          {r.effective_industry
-                            ? `Now: ${r.effective_industry}${r.via_prefix !== r.code ? ` (via ${r.via_prefix})` : ""}`
-                            : "Now: no industry"}
+                          {!now
+                            ? "Now: no industry"
+                            : `Now: ${now.industry}${now.via !== r.code ? ` (via ${now.via})` : ""}${now.active ? "" : " · inactive, not sent"}`}
                         </Typography>
                         {busy === r.code ? <CircularProgress size={16} /> : (
                           <Button
@@ -270,7 +279,7 @@ function IndustryMappingScreen() {
                             variant={elsewhere ? "outlined" : "contained"}
                             disabled={here || !!busy}
                             onClick={() => elsewhere
-                              ? setPending({ kind: "move", code: r.code, from: r.mapped_industry as string, to: current.name })
+                              ? ask({ kind: "move", code: r.code, from: owner, to: current.name })
                               : submit(r.code, current.name)}
                           >
                             {here ? "Added" : elsewhere ? "Move here" : "Add"}
@@ -290,21 +299,23 @@ function IndustryMappingScreen() {
       </Box>
 
       <ConfirmDialog
-        open={!!pending}
+        open={confirming}
         title={pending?.kind === "remove" ? `Remove ${pending.code}?` : `Move ${pending?.code}?`}
         confirmLabel={pending?.kind === "remove" ? "Remove" : "Move"}
-        onCancel={() => setPending(null)}
+        onCancel={() => setConfirming(false)}
         onConfirm={confirm}
       >
         {pending?.kind === "remove" && (
-          fallback?.industry === pending.industry
-            ? <>Companies with NAICS codes starting {pending.code} still get {pending.industry} through {fallback.via}.</>
-            : fallback
-              ? <>Companies with NAICS codes starting {pending.code} will get {fallback.industry} (through {fallback.via}) instead of {pending.industry}.</>
-              : <>Companies with NAICS codes starting {pending.code} will no longer get an industry; nothing is sent to Salesforce for them until the code is mapped again.</>
+          !fallback
+            ? <>Companies that get their industry through {pending.code} will no longer get one; nothing is sent to Salesforce for them until the code is mapped again.</>
+            : !fallback.active
+              ? <>Companies that get their industry through {pending.code} will fall back to {fallback.via}, which is mapped to {fallback.industry}. That value is no longer active in Salesforce, so nothing is sent for them.</>
+              : fallback.industry === pending.industry
+                ? <>Companies that get their industry through {pending.code} still get {pending.industry} through {fallback.via}.</>
+                : <>Companies that get their industry through {pending.code} will get {fallback.industry} (through {fallback.via}) instead of {pending.industry}.</>
         )}
         {pending?.kind === "move" && (
-          <>{pending.code} is mapped to {pending.from}. Companies with NAICS codes starting {pending.code} will get {pending.to} instead.</>
+          <>{pending.code} is mapped to {pending.from}. Companies that get their industry through {pending.code} will get {pending.to} instead.</>
         )}
       </ConfirmDialog>
     </Stack>

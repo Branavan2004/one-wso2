@@ -19,7 +19,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { fallbackFor } from "./adminFormat";
 import IsacIndustryMappingPage from "./IndustryMappingPage";
 import type { IndustryMapping, NaicsCode } from "./adminTypes";
 
@@ -66,13 +65,6 @@ beforeEach(() => {
   m.mutate = vi.fn();
 });
 
-describe("fallbackFor", () => {
-  it("finds the longest shorter mapped code", () => {
-    expect(fallbackFor(MAPPING, "3361")).toEqual({ industry: "Manufacturing", via: "33" });
-    expect(fallbackFor(MAPPING, "33")).toBeNull();
-  });
-});
-
 describe("ISAC Industry Mapping", () => {
   it("tells someone ISAC doesn't treat as an admin", () => {
     m.admin = false;
@@ -99,6 +91,54 @@ describe("ISAC Industry Mapping", () => {
     expect(dialog).toHaveTextContent("will get Manufacturing (through 33) instead of Automotive");
     await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     expect(m.mutate).toHaveBeenCalledWith({ prefix: "3361", industry: null });
+    expect(screen.queryByText(/Move undefined/)).not.toBeInTheDocument();
+  });
+
+  it("warns when a removed code leaves companies with no industry", async () => {
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Remove 33" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Companies that get their industry through 33 will no longer get one; nothing is sent to Salesforce",
+    );
+  });
+
+  const WITH_FALLBACKS: IndustryMapping = {
+      ...MAPPING,
+      industries: [
+        { ...MAPPING.industries[0], prefixes: [...MAPPING.industries[0].prefixes, { ...MAPPING.industries[0].prefixes[0], prefix: "331" }] },
+        MAPPING.industries[1],
+        { name: "Agriculture", active: true, prefixes: [{ prefix: "1111", title: "Oilseed and Grain Farming", industry: "Agriculture", updated_by: null, updated_at: null }] },
+        MAPPING.industries[2],
+      ],
+  };
+
+  it("says when the fallback is the same industry", async () => {
+    m.mapping = WITH_FALLBACKS;
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Remove 331" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("still get Manufacturing through 33");
+  });
+
+  it("says when the fallback is no longer active", async () => {
+    m.mapping = WITH_FALLBACKS;
+    open();
+    await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: /Agriculture/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove 1111" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "will fall back to 11, which is mapped to Retired Value. That value is no longer active in Salesforce, so nothing is sent",
+    );
+  });
+
+  it("reads who owns a code from the mapping, not from an older search row", async () => {
+    m.results = [
+      { code: "3361", title: "Motor Vehicle Manufacturing", mapped_industry: null, effective_industry: "Manufacturing", via_prefix: "33" },
+    ] satisfies NaicsCode[];
+    open();
+    await userEvent.type(screen.getByPlaceholderText(/Search by code/), "3361");
+    expect(screen.getByText("Now: Automotive")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Move here" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("3361 is mapped to Automotive");
+    expect(m.mutate).not.toHaveBeenCalled();
   });
 
   it("adds an unmapped code and confirms moving a mapped one", async () => {

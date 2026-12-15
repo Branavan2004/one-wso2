@@ -15,7 +15,7 @@
 // under the License.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parServiceUrls, promotionServiceUrls } from "@config/apiConfig";
+import { isacServiceUrls, parServiceUrls, promotionServiceUrls } from "@config/apiConfig";
 
 // statusArray's comma must stay unencoded, or the backend won't split it.
 // These pin the exact query string so a switch back to URLSearchParams
@@ -187,5 +187,12 @@ describe("isGitHubOAuthConfigured", () => {
       ONE_WSO2_GITHUB_OAUTH_REDIRECT_URL: FLAT_REDIRECT_URL,
     });
     expect(isGitHubOAuthConfigured()).toBe(true);
+  });
+});
+
+describe("isacServiceUrls industry mapping", () => {
+  it("encodes the prefix and the search term", () => {
+    expect(isacServiceUrls.industryPrefix("33/1")).toMatch(/\/admin\/industry-mapping\/prefixes\/33%2F1$/);
+    expect(isacServiceUrls.industryNaics("food & drink")).toMatch(/\/admin\/industry-mapping\/naics\?q=food\+%26\+drink$/);
   });
 });
