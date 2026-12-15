@@ -180,7 +180,7 @@ function PageScreen() {
                 <Box key={`link-${c.contentId}`} role="listitem" sx={{ position: "relative" }}>
                   {/* A retired tile (only admins are sent one) is dimmed like a retired card; the admin button sits beside it, so it stays clear. */}
                   <Box sx={{ height: "100%", ...(c.isVisible === false ? { opacity: 0.75 } : {}) }}>
-                    <AssetTile label={c.description} icon={<ExternalLinkIcon size={22} />} onClick={() => openLink(c)} />
+                    <AssetTile label={c.description} icon={<ExternalLinkIcon size={22} />} onClick={() => openLink(c)} reserve={admin ? { right: 20, bottom: c.isVisible === false ? 14 : 0 } : undefined} />
                   </Box>
                   {admin && <TileAdminButton item={c} onNotice={admin.onNotice} />}
                 </Box>

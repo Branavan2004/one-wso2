@@ -20,7 +20,7 @@ import { Box } from "@wso2/oxygen-ui";
 import { FolderIcon } from "@wso2/oxygen-ui-icons-react";
 
 /** A page or a content as the Flight Deck design draws it: a dark rounded card, a blue icon square, the name beside it. `to` opens a page; `onClick` makes it a button instead (a content); `icon` replaces the folder. */
-export default function AssetTile({ label, to, onClick, icon }: { label: string; to?: string; onClick?: () => void; icon?: ReactNode }) {
+export default function AssetTile({ label, to, onClick, icon, reserve }: { label: string; to?: string; onClick?: () => void; icon?: ReactNode; /** Room, in px, kept clear of text for something drawn over the tile's right edge or bottom edge. */ reserve?: { right?: number; bottom?: number } }) {
   return (
     <Box
       {...(to ? { component: Link, to } : { component: "button", type: "button", onClick })}
@@ -36,7 +36,7 @@ export default function AssetTile({ label, to, onClick, icon }: { label: string;
       <Box component="span" aria-hidden sx={{ flex: "none", width: 44, height: 44, borderRadius: "12px", bgcolor: "var(--fd-blue-tint)", display: "grid", placeItems: "center", color: "var(--fd-blue)", "& .lucide:not(.lucide-logo)": { strokeWidth: "2.4px" } }}>
         {icon ?? <FolderIcon size={22} />}
       </Box>
-      <Box component="span" sx={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere" }}>{label}</Box>
+      <Box component="span" sx={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere", pr: `${reserve?.right ?? 0}px`, pb: `${reserve?.bottom ?? 0}px` }}>{label}</Box>
     </Box>
   );
 }
