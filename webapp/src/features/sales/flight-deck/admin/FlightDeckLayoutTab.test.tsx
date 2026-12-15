@@ -873,3 +873,67 @@ describe("choosing the page of a page card", () => {
     expect((mocks.publish.mock.calls[0][0] as HomeLayout).today.at(-1)).toMatchObject({ type: "featured", pagePath: "/events" });
   });
 });
+
+describe("the hero banner", () => {
+  const sentLayout = () => mocks.publish.mock.calls[0][0] as HomeLayout;
+
+  it("is off until an admin adds one, then is a draft that shows in the preview and is sent when published", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    expect(screen.getByText("No banner.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add a banner" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Tag"), "New");
+    await user.type(within(dialog).getByLabelText("Message"), "PQC is here");
+    await user.click(within(dialog).getByRole("combobox", { name: "The link opens" }));
+    await user.click(await screen.findByRole("option", { name: "A web address" }));
+    await user.type(within(dialog).getByLabelText("Web address"), "https://example.com/pqc");
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(publishButton()).toBeEnabled();
+    expect(within(screen.getByTestId("home-preview")).getByText("PQC is here")).toBeInTheDocument();
+    await user.click(publishButton());
+    expect(sentLayout().banner).toEqual({ visible: true, tag: "New", text: "PQC is here", kind: "external", url: "https://example.com/pqc" });
+  });
+
+  it("won't take a message with nothing in it, nor a web address that isn't https", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await user.click(screen.getByRole("button", { name: "Add a banner" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("combobox", { name: "The link opens" }));
+    await user.click(await screen.findByRole("option", { name: "A web address" }));
+    await user.type(within(dialog).getByLabelText("Web address"), "http://example.com");
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(within(dialog).getByText("Write the message.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Use a full address that starts with https://")).toBeInTheDocument();
+    expect(screen.getByText("No banner.")).toBeInTheDocument();
+  });
+
+  it("keeps the message on one line, whatever was typed or pasted", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await user.click(screen.getByRole("button", { name: "Add a banner" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Message"), "one{Enter}two");
+    expect(within(dialog).getByLabelText("Message")).toHaveValue("one two");
+  });
+
+  it("can be switched off, and removed, as a draft", async () => {
+    const user = userEvent.setup();
+    mocks.published = published({ ...SIX_CARD_LAYOUT, banner: { visible: true, text: "Hello", kind: "page", pagePath: "/products" } });
+    renderTab();
+    await user.click(screen.getByLabelText("Show the banner"));
+    await user.click(publishButton());
+    expect(sentLayout().banner?.visible).toBe(false);
+    mocks.publish.mockClear();
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(publishButton());
+    expect(sentLayout().banner).toBeUndefined();
+  });
+
+  it("says when what the banner opens is gone, so Home leaves it out", () => {
+    mocks.published = published({ ...SIX_CARD_LAYOUT, banner: { visible: true, text: "Hello", kind: "page", pagePath: "/gone", available: false } });
+    renderTab();
+    expect(screen.getByText("What it opens is gone or hidden, so it isn't shown.")).toBeInTheDocument();
+  });
+});
