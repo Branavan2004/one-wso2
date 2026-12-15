@@ -274,7 +274,7 @@ describe("the hero banner", () => {
   it("is read for each kind of link", () => {
     expect(readLayout(raw({ visible: true, text: " Hi ", kind: "external", url: "https://example.com/a" })).banner).toEqual({ visible: true, text: "Hi", kind: "external", url: "https://example.com/a" });
     expect(readLayout(raw({ visible: true, tag: "New", text: "Hi", kind: "page", pagePath: "/products" })).banner?.pagePath).toBe("/products");
-    expect(readLayout(raw({ visible: true, text: "Hi", kind: "material", material: { contentId: 3, title: "T", link: "https://x.com/y", type: "pdf" } })).banner?.material?.contentId).toBe(3);
+    expect(readLayout(raw({ visible: true, text: "Hi", kind: "material", material: { contentId: 3, title: "T", link: "https://example.com/y", type: "pdf" } })).banner?.material?.contentId).toBe(3);
   });
   it("is dropped when its link is not usable", () => {
     expect(readLayout(raw({ visible: true, text: "Hi", kind: "external", url: "javascript:alert(1)" })).banner).toBeUndefined();
