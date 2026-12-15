@@ -18,8 +18,13 @@ export const FLIGHT_DECK_ADMIN_GROUP_ID = "sales-admin-panel";
 export const FLIGHT_DECK_EDITOR_ID = "sales-admin-panel-editor";
 export const FLIGHT_DECK_SEARCH_INDEX_ID = "sales-admin-panel-search-index";
 export const FLIGHT_DECK_INSIGHTS_ID = "sales-admin-panel-insights";
+/** The single Admin row in the Flight Deck group; it opens the editor and the admin screens sit under its path. */
+export const FLIGHT_DECK_ADMIN_ROW_ID = "sales-admin-panel-admin";
 
-export const FLIGHT_DECK_ADMIN_ITEM_IDS: ReadonlySet<string> = new Set([FLIGHT_DECK_ADMIN_GROUP_ID, FLIGHT_DECK_EDITOR_ID, FLIGHT_DECK_SEARCH_INDEX_ID, FLIGHT_DECK_INSIGHTS_ID]);
+export const FLIGHT_DECK_ADMIN_ITEM_IDS: ReadonlySet<string> = new Set([FLIGHT_DECK_ADMIN_GROUP_ID, FLIGHT_DECK_EDITOR_ID, FLIGHT_DECK_SEARCH_INDEX_ID, FLIGHT_DECK_INSIGHTS_ID, FLIGHT_DECK_ADMIN_ROW_ID]);
+
+/** The Admin row's address: it forwards to the editor, and every admin screen is beneath it. */
+export const SALES_ADMIN_PATH = "/sales/admin-panel";
 
 export const SALES_ADMIN_EDITOR_PATH = "/sales/admin-panel/flight-deck-editor";
 

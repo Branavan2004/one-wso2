@@ -14,16 +14,22 @@
 // specific language governing permissions and limitations
 
 import { useState } from "react";
-import { Alert, Box, Button, Skeleton, Stack, Tab, Tabs, Typography } from "@wso2/oxygen-ui";
+import { Alert, Box, Button, Skeleton, Tab, Tabs } from "@wso2/oxygen-ui";
 import { DatabaseIcon } from "@wso2/oxygen-ui-icons-react";
+import AdminScreensNav from "../admin/AdminScreensNav";
 import { useFlightDeckBasis } from "../api/useFlightDeckHome";
+import AdminPageHeader from "../components/AdminPageHeader";
+import BrandBar from "../components/BrandBar";
+import ScrollToTop from "../components/ScrollToTop";
+import { NIGHT_CANVAS_SX } from "../flight/bold";
 import IndexExistingTab from "../admin/IndexExistingTab";
 import UnindexedContentTab from "../admin/UnindexedContentTab";
 import { useFlightDeckAdminGate } from "../admin/useFlightDeckAdminGate";
+import { withFlightScope } from "../flight/FlightScope";
 
 type TabId = "unindexed" | "existing";
 
-export default function SmartSearchIndexPage() {
+function SmartSearchIndexPage() {
   const { configured } = useFlightDeckBasis();
   const gate = useFlightDeckAdminGate(true);
   const [tab, setTab] = useState<TabId>("unindexed");
@@ -36,7 +42,7 @@ export default function SmartSearchIndexPage() {
       </Alert>
     );
   } else if (gate.isResolving) {
-    body = <Box aria-busy="true" aria-label="Checking your access"><Skeleton variant="rectangular" height={160} sx={{ borderRadius: 1.5 }} /></Box>;
+    body = <Box aria-busy="true" aria-label="Checking your access"><Skeleton variant="rectangular" height={160} sx={{ borderRadius: "14px" }} /></Box>;
   } else if (gate.isError) {
     body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={gate.retry}>Retry</Button>}>Couldn&apos;t check your access to this screen.</Alert>;
   } else if (!gate.isAdmin) {
@@ -44,6 +50,7 @@ export default function SmartSearchIndexPage() {
   } else {
     body = (
       <>
+        <AdminScreensNav />
         <Tabs value={tab} onChange={(_, v: TabId) => setTab(v)} aria-label="Smart Search Index" sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}>
           <Tab value="unindexed" label="Unindexed Content" />
           <Tab value="existing" label="Index Existing Content" />
@@ -54,17 +61,15 @@ export default function SmartSearchIndexPage() {
   }
 
   return (
-    <Box sx={{ width: "100%", maxWidth: 1100, mx: "auto" }}>
-      <Stack direction="row" spacing={2} sx={{ alignItems: "center", mb: 3 }}>
-        <Box sx={{ width: 48, height: 48, borderRadius: "14px", display: "grid", placeItems: "center", color: "info.main", bgcolor: "action.hover", flexShrink: 0 }}>
-          <DatabaseIcon size={24} aria-hidden />
-        </Box>
-        <Box>
-          <Typography component="h1" variant="h4" sx={{ fontWeight: 700 }}>Smart Search Index</Typography>
-          <Typography color="text.secondary">See what Smart Search couldn&apos;t read, and have it read the content it hasn&apos;t indexed yet.</Typography>
-        </Box>
-      </Stack>
+    <Box sx={{ position: "relative", flex: "1 0 auto", m: -3, p: 3, pb: 6, minWidth: 0, overflowX: "clip", ...NIGHT_CANVAS_SX }}>
+    <Box sx={{ width: "100%", maxWidth: 1400, mx: "auto" }}>
+      <ScrollToTop />
+      <BrandBar />
+      <AdminPageHeader icon={DatabaseIcon} title="Smart Search Index" text="See what Smart Search couldn't read, and have it read the content it hasn't indexed yet." />
       {body}
+    </Box>
     </Box>
   );
 }
+
+export default withFlightScope(SmartSearchIndexPage);

@@ -29,6 +29,7 @@ import { usePlaceOrder, useQuote } from "../api/useCheckout";
 import { useChosenWallet } from "../api/useChosenWallet";
 import { useOffices } from "../api/useShopData";
 import { useWallets } from "../api/useWallets";
+import FinalSaleNote from "../components/FinalSaleNote";
 import OfficePicker from "../components/OfficePicker";
 import PlaceOrderDialog from "../components/PlaceOrderDialog";
 import WalletPicker from "../components/WalletPicker";
@@ -245,9 +246,7 @@ function OrderSummary({ quote, ready, officeId, officeName, wallet }: OrderSumma
       <Button variant="contained" size="large" disabled={!canPlace} onClick={openDialog}>
         Place order
       </Button>
-      <Typography variant="body2" color="text.secondary">
-        Paid orders are final. There are no cancellations, returns or refunds.
-      </Typography>
+      <FinalSaleNote />
       <PlaceOrderDialog
         open={open}
         onClose={() => setOpen(false)}

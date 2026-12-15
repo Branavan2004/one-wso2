@@ -122,10 +122,20 @@ export function Cado2Requires({ need, children }: { need: Cado2Need; children: R
   return <>{children}</>;
 }
 
-/** `/sales/quickquote`: My Quotes for a rep, else My Approvals for an approver, else Admin. */
+/**
+ * `/sales/quickquote`: My Quotes for a rep, else My Approvals for an approver, else Insights for
+ * someone with the INSIGHTS role only (D199), else Admin. Each target must be one its guard lets
+ * the person into, or the guard sends them back here and the two redirect forever.
+ */
 export function Cado2Landing(): JSX.Element {
   const me = useCado2Me();
   const access = cado2Access(me.data);
-  const to = access.canQuote ? cado2Paths.quotes : access.canApprove ? cado2Paths.approvals : cado2Paths.admin;
+  const to = access.canQuote
+    ? cado2Paths.quotes
+    : access.canApprove
+      ? cado2Paths.approvals
+      : access.canViewInsights
+        ? cado2Paths.insights()
+        : cado2Paths.admin;
   return <Navigate to={to} replace />;
 }

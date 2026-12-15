@@ -20,6 +20,30 @@ import userEvent from "@testing-library/user-event";
 import RichAnswer from "./RichAnswer";
 
 describe("RichAnswer", () => {
+  it("links the cited source document on Google Drive, in a new tab", () => {
+    render(
+      <RichAnswer text={"Per the [Anti-Corruption Policy](https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz_-12345), gifts are not allowed."} />,
+    );
+    const link = screen.getByRole("link", { name: "Anti-Corruption Policy" });
+    expect(link).toHaveAttribute("href", "https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz_-12345");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it.each([
+    ["another site that mentions Drive", "https://evil.example/drive.google.com"],
+    ["plain http", "http://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz_-12345"],
+    ["a lookalike host", "https://drive.google.com.evil.example/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz_-12345"],
+    ["a Google Form", "https://docs.google.com/forms/d/e/1FAIpQLSf_example/viewform"],
+    ["a Docs page", "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_-12345/edit"],
+    ["another Drive page", "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_-12345/view"],
+    ["more after the file id", "https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz_-12345&x=https://evil.example"],
+  ])("keeps %s as plain text, not a link", (_case, target) => {
+    render(<RichAnswer text={`See [the policy](${target}).`} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(/the policy/)).toBeInTheDocument();
+  });
+
   it("splits an answer into paragraphs, bullet and numbered lists, and headings", () => {
     const { container } = render(
       <RichAnswer

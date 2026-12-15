@@ -15,7 +15,7 @@
 // under the License.
 
 import type { JSX } from "react";
-import { alpha, Typography } from "@wso2/oxygen-ui";
+import { Typography } from "@wso2/oxygen-ui";
 import { coinsLabel } from "../util/catalogView";
 
 interface CoinBadgeProps {
@@ -24,28 +24,22 @@ interface CoinBadgeProps {
 }
 
 /**
- * What an activity pays, as "10 coins" ("1 coin" for one). Outlined with a 10% tint and ordinary text, as status
- * labels are across One WSO2: a filled accent would fail contrast.
+ * What an activity pays, as "10 coins" ("1 coin" for one): bold text in the ordinary text colour, with no outline
+ * or fill.
  */
 export default function CoinBadge({ coins }: CoinBadgeProps): JSX.Element {
   return (
     <Typography
       component="span"
       variant="subtitle1"
-      sx={(theme) => ({
+      sx={{
         display: "inline-flex",
         alignItems: "center",
-        px: 1.5,
-        py: 0.5,
-        borderRadius: 1.25,
-        border: 1,
-        borderColor: "primary.main",
-        bgcolor: alpha(theme.palette.primary.main, 0.1),
         color: "text.primary",
         fontWeight: 700,
         lineHeight: 1.3,
         whiteSpace: "nowrap",
-      })}
+      }}
     >
       {coinsLabel(coins)}
     </Typography>

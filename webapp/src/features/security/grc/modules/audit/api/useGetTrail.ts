@@ -40,6 +40,9 @@ export interface TrailEntry {
   createdBy: string;
   createdByName: string;
   createdAt: string;
+  // Set when an External Auditor Admin performed an auditor-gated action for
+  // one of their managed auditors; absent otherwise.
+  onBehalfOf?: { userId: number; name: string } | null;
   // Free-form JSON recorded with the event (e.g. { from, to, via, comment,
   // controlNumber }). Passed through verbatim by the backend; may be absent.
   details?: TrailDetails | null;
@@ -72,17 +75,24 @@ interface TrailListResponse {
   total: number;
 }
 
+/** A page of a control's history plus the backend's total row count. The backend
+ *  caps a single response (newest first), so `total > items.length` means older
+ *  entries exist that this response omits. */
+export interface TrailPage {
+  items: TrailEntry[];
+  total: number;
+}
+
 export const trailQueryKey = (auditId: number, controlId: number) =>
   ["audit", "trail", auditId, controlId] as const;
 
-/** Fetches a control's history (newest first from the backend). */
-export function useGetTrail(auditId: number, controlId: number, enabled: boolean) {
+function useTrailQueryOptions(auditId: number, controlId: number, enabled: boolean) {
   const authFetch = useAuthApiClient();
 
-  return useQuery({
+  return {
     queryKey: trailQueryKey(auditId, controlId),
     enabled,
-    queryFn: async (): Promise<TrailEntry[]> => {
+    queryFn: async (): Promise<TrailPage> => {
       const res = await authFetch(
         `${BACKEND_BASE_URL}/api/v1/audits/${auditId}/controls/${controlId}/trail`,
       );
@@ -90,7 +100,22 @@ export function useGetTrail(auditId: number, controlId: number, enabled: boolean
         throw new Error(await extractErrorMessage(res, `Failed to load history (${res.status})`));
       }
       const body = (await res.json()) as TrailListResponse;
-      return body.items ?? [];
+      const items = body.items ?? [];
+      return { items, total: body.total ?? items.length };
     },
+  };
+}
+
+/** Fetches a control's history (newest first from the backend). */
+export function useGetTrail(auditId: number, controlId: number, enabled: boolean) {
+  return useQuery({
+    ...useTrailQueryOptions(auditId, controlId, enabled),
+    select: (page) => page.items,
   });
+}
+
+/** Same query (shared cache) as useGetTrail, but also exposes `total` so callers
+ *  can tell when the backend's cap truncated the history. */
+export function useGetTrailPage(auditId: number, controlId: number, enabled: boolean) {
+  return useQuery(useTrailQueryOptions(auditId, controlId, enabled));
 }

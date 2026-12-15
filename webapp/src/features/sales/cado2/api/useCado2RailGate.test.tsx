@@ -126,7 +126,7 @@ describe("which CadO2 rows a person sees", () => {
   });
 
   it("fails closed for an id it has no case for", () => {
-    expect(cado2CanSee("sales-cado2-something-new", { canQuote: true, canWorkOnQuotes: true, isDealDesk: true, canApprove: true, isAdmin: true, canViewInsights: true })).toBe(false);
+    expect(cado2CanSee("sales-cado2-something-new", { canQuote: true, canWorkOnQuotes: true, isDealDesk: true, canApprove: true, isAdmin: true, canViewInsights: true, canOpenQuotes: true })).toBe(false);
   });
 });
 

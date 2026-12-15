@@ -29,6 +29,8 @@ export interface MisPdfHeading {
   title: string;
   lines: readonly string[];
   scale: MisScale;
+  /** False for a table that holds no money, such as a count, so it is not captioned as USD. Defaults to true. */
+  unitCaption?: boolean;
   /** Identity columns repeated on every horizontal page. The row label is one. */
   repeatColumns?: number;
 }
@@ -58,12 +60,21 @@ export function misPdfTable(spec: MisWorkbookSpec, scale: MisScale): MisPdfTable
 const seenRow = (row: { cells: readonly MisWorkbookCell[] }, scale: MisScale): string[] =>
   row.cells.map((cell) => seenCell(cell, scale));
 
+const PERCENT_DECIMALS = new Map<string, number>([
+  [MIS_NUMBER_FORMATS.PERCENTAGE, 2],
+  [MIS_NUMBER_FORMATS.PERCENTAGE_ONE_DECIMAL, 1],
+  [MIS_NUMBER_FORMATS.PERCENTAGE_WHOLE, 0],
+]);
+
+const percentDecimals = (numFmt: string | undefined): number | null => (numFmt === undefined ? null : (PERCENT_DECIMALS.get(numFmt) ?? null));
+
 const seenCell = (cell: MisWorkbookCell, scale: MisScale): string => {
   const { value } = cell;
   if (value == null) return "";
   if (typeof value === "string") return value;
-  if (cell.numFmt === MIS_NUMBER_FORMATS.PERCENTAGE) {
-    return `${(value * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  const decimals = percentDecimals(cell.numFmt);
+  if (decimals !== null) {
+    return `${(value * 100).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}%`;
   }
   if (cell.numFmt === MIS_NUMBER_FORMATS.COUNT) {
     return formatMisValue(value, MIS_VALUE_TYPES.COUNT);
@@ -93,7 +104,7 @@ export async function saveMisPdf(spec: MisWorkbookSpec, heading: MisPdfHeading, 
   doc.text(heading.title, 40, 36);
   doc.setFontSize(9);
   doc.setTextColor(80);
-  const lines = [amountUnitCaption(heading.scale), ...heading.lines];
+  const lines = heading.unitCaption === false ? heading.lines : [amountUnitCaption(heading.scale), ...heading.lines];
   lines.forEach((line, index) => doc.text(line, 40, 54 + index * 12));
 
   autoTable(doc, {

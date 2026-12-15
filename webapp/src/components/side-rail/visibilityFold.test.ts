@@ -14,13 +14,16 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  AMPLIFY_ADMIN_ITEM_ID,
   AMPLIFY_CURRENT_POSTS_ITEM_ID,
-  AMPLIFY_ADMIN_ITEM_IDS,
+  AMPLIFY_CAN_ADMIN_ITEM_IDS,
   AMPLIFY_DASHBOARD_ITEM_IDS,
   AMPLIFY_EDITOR_ITEM_IDS,
+  AMPLIFY_MY_POINTS_ITEM_ID,
   AMPLIFY_NEW_POST_ITEM_ID,
+  AMPLIFY_POINTS_ITEM_ID,
   PERSPECTIVES,
   PROMOTION_LEAD_PORTAL_ITEM_ID,
   SRI_LANKA_ONLY_ITEM_IDS,
@@ -165,7 +168,7 @@ describe("foldVisibility", () => {
   it("claims the Amplify editor and dashboard rows, only on the Amplify perspective", () => {
     const claim = claimOf("amplify");
     expect(claim.kind).toBe("sections");
-    for (const id of [...AMPLIFY_EDITOR_ITEM_IDS, ...AMPLIFY_DASHBOARD_ITEM_IDS, ...AMPLIFY_ADMIN_ITEM_IDS]) {
+    for (const id of [...AMPLIFY_EDITOR_ITEM_IDS, ...AMPLIFY_DASHBOARD_ITEM_IDS, ...AMPLIFY_CAN_ADMIN_ITEM_IDS]) {
       expect(claim.kind === "sections" && claim.ids.has(id)).toBe(true);
     }
     expect(claimsForPerspective("amplify")).toContain("amplify");
@@ -200,6 +203,34 @@ describe("foldVisibility", () => {
 
     expect(folded.resolving).toBe(true);
     expect(folded.canSee({ id: AMPLIFY_NEW_POST_ITEM_ID })).toBe(false);
+  });
+
+  it("leaves My points & Coins open to every employee, like Celebrate", () => {
+    const claim = claimOf("amplify");
+    expect(claim.kind === "sections" && claim.ids.has(AMPLIFY_MY_POINTS_ITEM_ID)).toBe(false);
+    const folded = foldVisibility(
+      [adapter({ name: "amplify", canSee: () => false })],
+      shell({ perspectiveKey: "amplify", sectionIds: new Set([AMPLIFY_MY_POINTS_ITEM_ID]) }),
+    );
+    expect(folded.canSee({ id: AMPLIFY_MY_POINTS_ITEM_ID })).toBe(true);
+  });
+
+  // The PO screens declare no `requires`; without the Amplify claim they would fall to the open default.
+  it("claims the PO team's rows, so they stay hidden unless the Amplify gate allows them", () => {
+    const poIds = [AMPLIFY_POINTS_ITEM_ID, AMPLIFY_ADMIN_ITEM_ID];
+    const claim = claimOf("amplify");
+    for (const id of poIds) expect(claim.kind === "sections" && claim.ids.has(id)).toBe(true);
+
+    const folded = foldVisibility(
+      [adapter({ name: "amplify", canSee: (id) => id === AMPLIFY_POINTS_ITEM_ID })],
+      shell({ perspectiveKey: "amplify", sectionIds: new Set(poIds), capabilities: new Set(["admin"]) }),
+    );
+    expect(folded.canSee({ id: AMPLIFY_POINTS_ITEM_ID })).toBe(true);
+    expect(folded.canSee({ id: AMPLIFY_ADMIN_ITEM_ID })).toBe(false);
+
+    // Asked from another perspective, where the Amplify adapter is not in play: still hidden.
+    const elsewhere = foldVisibility([], shell({ perspectiveKey: "me", sectionIds: new Set(poIds) }));
+    for (const id of poIds) expect(elsewhere.canSee({ id })).toBe(false);
   });
 
   it("hides a claimed section when its adapter is not in play", () => {
@@ -320,22 +351,27 @@ describe("foldVisibility", () => {
 });
 
 describe("claimsForPerspective", () => {
-  it("includes Finance MIS on Finance with no preview config", () => {
-    const previous = window.config;
-    window.config = { ...(previous ?? {}), ONE_WSO2_PREVIEW_FEATURES: {} } as Window["config"];
-    expect(claimsForPerspective("finance")).toContain("mis");
-    expect(claimsForPerspective("me")).not.toContain("mis");
+  // Each test sets the preview flags it needs; whatever it did, the page's own config comes back for the next test.
+  let previous: Window["config"];
+  beforeEach(() => {
+    previous = window.config;
+  });
+  afterEach(() => {
     window.config = previous;
   });
 
+  it("includes Finance MIS on Finance with no preview config", () => {
+    window.config = { ...(previous ?? {}), ONE_WSO2_PREVIEW_FEATURES: {} } as Window["config"];
+    expect(claimsForPerspective("finance")).toContain("mis");
+    expect(claimsForPerspective("me")).not.toContain("mis");
+  });
+
   it("asks the Swag Store admin gate on People Ops only while the store is switched on", () => {
-    const previous = window.config;
     window.config = { ...(previous ?? {}), ONE_WSO2_PREVIEW_FEATURES: { swagStore: true } } as Window["config"];
     expect(claimsForPerspective("people")).toContain("swag-store-admin");
     expect(claimsForPerspective("me")).not.toContain("swag-store-admin");
     window.config = { ...(previous ?? {}), ONE_WSO2_PREVIEW_FEATURES: {} } as Window["config"];
     expect(claimsForPerspective("people")).not.toContain("swag-store-admin");
-    window.config = previous;
   });
 
   it("claims the Swag Store admin group and every one of its rows", () => {
@@ -343,6 +379,24 @@ describe("claimsForPerspective", () => {
     expect(claim.kind).toBe("sections");
     if (claim.kind === "sections") {
       expect([...claim.ids]).toEqual(expect.arrayContaining(["swag-store-admin", "swag-store-admin-dashboard"]));
+    }
+  });
+
+  it("asks the Rewards admin gate on People Ops only while Rewards is switched on", () => {
+    window.config = { ...(previous ?? {}), ONE_WSO2_PREVIEW_FEATURES: { rewards: true } } as Window["config"];
+    expect(claimsForPerspective("people")).toContain("rewards-admin");
+    expect(claimsForPerspective("me")).not.toContain("rewards-admin");
+    window.config = { ...(previous ?? {}), ONE_WSO2_PREVIEW_FEATURES: {} } as Window["config"];
+    expect(claimsForPerspective("people")).not.toContain("rewards-admin");
+  });
+
+  it("claims the Rewards admin group and every one of its rows", () => {
+    const claim = claimOf("rewards-admin");
+    expect(claim.kind).toBe("sections");
+    if (claim.kind === "sections") {
+      expect([...claim.ids]).toEqual(
+        expect.arrayContaining(["rewards-admin", "rewards-admin-approvals", "rewards-admin-catalog"]),
+      );
     }
   });
 
@@ -369,6 +423,7 @@ describe("claimsForPerspective", () => {
       "umt",
       "subscriptions",
       "swag-store-admin",
+      "rewards-admin",
     ] as const;
     for (const perspective of PERSPECTIVES) {
       const sectionIds = sectionIdsIn(perspective.sections ?? []);

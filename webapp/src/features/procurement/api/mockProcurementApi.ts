@@ -370,6 +370,9 @@ function teamSeeds(): PurchaseRequest[] {
 const urgencyRank = (priority: Priority | null): number => (priority ? ["P1", "P2", "P3"].indexOf(priority) : 3);
 
 /** The rows of the page asked for, and whether the list goes on after them. */
+const matchesSearch = (fields: (string | null | undefined)[], search?: string): boolean =>
+  !search || fields.some((field) => field?.toLowerCase().includes(search.toLowerCase()));
+
 const toPage = <T>(rows: T[], { limit, offset }: PageRequest): PageOf<T> => ({
   items: rows.slice(offset, offset + limit),
   hasMore: rows.length > offset + limit,
@@ -582,10 +585,11 @@ function buildMockProcurementApi(user: Person): ProcurementApi {
       });
       syncAttachments(requestId, input.attachments);
     },
-    listApprovals: async (page, status = "submitted") =>
+    listApprovals: async (page, status = "submitted", search) =>
       toPage(
         toApprove
           .filter((r) => r.status === status)
+          .filter((r) => matchesSearch([r.reference, r.title, r.requester.name, r.requester.email], search))
           .map(({ id, reference, title, category, status: stage, requester, submittedAt, updatedAt }) => ({
             id,
             reference,
@@ -623,10 +627,17 @@ function buildMockProcurementApi(user: Person): ProcurementApi {
         updatedAt: new Date().toISOString(),
       });
     },
-    listTeamQueue: async (page, { status, priority, assignee } = {}) =>
+    listTeamQueue: async (page, { status, priority, assignee, search, category, businessUnit, region } = {}) =>
       toPage(
         [...requests, ...toApprove, ...forTeam]
-          .filter((r) => (r.status === "approved" || r.status === "assigned") && (!status || r.status === status) && (!priority || r.priority === priority))
+          .filter(
+            (r) =>
+              (r.status === "approved" || r.status === "assigned" || r.status === status) &&
+              (!status || r.status === status) &&
+              (!priority || r.priority === priority),
+          )
+          .filter((r) => (!category || r.category === category) && (!businessUnit || r.budget.businessUnit === businessUnit) && (!region || r.budget.region === region))
+          .filter((r) => matchesSearch([r.reference, r.title, r.requester.name, r.requester.email, r.assignee], search))
           .filter((r) => !assignee || r.assignee.toLowerCase() === assignee.toLowerCase())
           .sort((a, b) => urgencyRank(a.priority) - urgencyRank(b.priority))
           .map(({ id, reference, title, category, status: stage, priority: urgency, assignee, requester, updatedAt }) => ({

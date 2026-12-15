@@ -230,6 +230,19 @@ export const PERSPECTIVE_HUES: Record<string, PerspectiveHue> = {
     dark: { bg: "#29212F", fg: "#A662DA" },
   },
 
+  // Novera. Past this file's cap, like Knowledge, Amplify, Swag Store, Procurement
+  // and Rewards, and for the same reason: without an entry its launcher tile is
+  // the neutral one. Green at 104 degrees, in the widest opening left on the wheel
+  // (between Swag Store's olive at 78 and Amplify's green at 130), 26 degrees from
+  // each. Measured 4.93:1 light and 4.86:1 dark. A stopgap until the launcher's
+  // owner picks its colour. Still owes the "different encoding" conversation the
+  // cap asks for.
+  novera: {
+    hue: "#48A527",
+    light: { bg: "#E3F2DE", fg: "#33741B" },
+    dark: { bg: "#1E281B", fg: "#48A527" },
+  },
+
   // A warm brown, the one family no other perspective uses.
   "customer-success": {
     hue: "#C47A50",

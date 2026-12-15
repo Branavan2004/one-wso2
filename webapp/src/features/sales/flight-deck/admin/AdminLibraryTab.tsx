@@ -179,11 +179,11 @@ export default function AdminLibraryTab({ onMessage }: { onMessage: (message: st
       {list.isError && !data ? (
         <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void list.refetch()}>Retry</Button>}>Couldn&apos;t load the contents.</Alert>
       ) : !data ? (
-        <Box aria-busy="true" aria-label="Loading the contents">{[0, 1, 2, 3, 4].map((k) => <Skeleton key={k} variant="rectangular" height={56} sx={{ mb: 1, borderRadius: 1 }} />)}</Box>
+        <Box aria-busy="true" aria-label="Loading the contents">{[0, 1, 2, 3, 4].map((k) => <Skeleton key={k} variant="rectangular" height={56} sx={{ mb: 1, borderRadius: "12px" }} />)}</Box>
       ) : (
         <>
           {list.isError && <Alert severity="warning" sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" onClick={() => void list.refetch()}>Retry</Button>}>Couldn&apos;t refresh the list, so this may be out of date.</Alert>}
-          <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1.5, opacity: list.isPlaceholderData ? 0.6 : 1, transition: "opacity 150ms ease" }}>
+          <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: "14px", opacity: list.isPlaceholderData ? 0.6 : 1, transition: "opacity 150ms ease" }}>
             <Table size="small" aria-label="Contents">
               <TableHead>
                 <TableRow>

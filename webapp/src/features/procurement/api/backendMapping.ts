@@ -87,6 +87,10 @@ const BACKEND_STATUS = Object.fromEntries(Object.entries(STATUS).map(([backend, 
 
 export const toBackendStatus = (status: RequestStatus): BackendStatus => BACKEND_STATUS[status];
 
+const BACKEND_CATEGORY = Object.fromEntries(Object.entries(CATEGORY).map(([backend, ui]) => [ui, backend])) as Record<ProcurementCategory, BackendCategory>;
+
+export const toBackendCategory = (category: ProcurementCategory): BackendCategory => BACKEND_CATEGORY[category];
+
 export const toPerson = ({ email, name }: BackendDirectoryUser): Person => ({ id: email, name, email });
 
 /** The person a request or an approval names only by email. */

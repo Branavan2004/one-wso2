@@ -156,12 +156,12 @@ describe("useSalesRailGate", () => {
     expect(g.isResolving).toBe(false);
   });
 
-  // With the `salesDashboard` flag on the Operations group and its rows go for a caller meet-app
+  // With the `salesDashboard` flag on, Opportunities and the Echo group go for a caller meet-app
   // refuses. The Overview is not in the ids this gate claims (see SALES_ITEM_IDS), so it stays.
-  it("hides the Operations group and its rows from a caller meet-app refuses", () => {
+  it("hides Opportunities and the Echo group from a caller meet-app refuses", () => {
     fail(403);
     const g = gate();
-    for (const id of ["sales-operations", "sales-deals", "sales-meetings", "sales-echo-stats"]) {
+    for (const id of ["sales-echo", "sales-deals", "sales-meetings", "sales-echo-stats"]) {
       expect(g.canSee(id)).toBe(false);
     }
   });

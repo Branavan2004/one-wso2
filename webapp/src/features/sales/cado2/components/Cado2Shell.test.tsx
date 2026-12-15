@@ -47,6 +47,7 @@ vi.mock("../api/useCado2Me", async (importOriginal) => ({
 vi.mock("../quotes/pages/MyQuotesPage", () => ({ default: () => <h1>My Quotes</h1> }));
 vi.mock("../approvals/pages/MyApprovalsPage", () => ({ default: () => <h1>My Approvals</h1> }));
 vi.mock("../admin/approval-matrix/pages/ApprovalMatrixPage", () => ({ default: () => <h1>Approval matrix page</h1> }));
+vi.mock("../insights/pages/InsightsPage", () => ({ default: () => <h1>Insights page</h1> }));
 vi.mock("../quotes/pages/QuoteDetailPage", async () => {
   const { useParams } = await import("react-router");
   return {
@@ -60,11 +61,12 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Routes, useLocation } from "react-router";
 import { cado2Routes } from "../routes";
 
-const me = (roles: Cado2Me["roles"], approverRoles: string[] = []): Cado2Me => ({
+const me = (roles: Cado2Me["roles"], approverRoles: string[] = [], canViewInsights = false): Cado2Me => ({
   sub: "u1",
-  email: "rep@wso2.com",
+  email: "rep@example.com",
   roles,
   approverRoles,
+  canViewInsights,
 });
 
 function Where() {
@@ -139,6 +141,26 @@ describe("CadO2 routing", () => {
     state.me.data = me(["ADMIN"]);
     open("/sales/quickquote");
     expect(where()).toBe("/sales/quickquote/admin/approval-matrix");
+  });
+
+  it("lands an Insights-only person on Insights, not in a loop through Admin (D199)", async () => {
+    state.me.data = me(["INSIGHTS"], [], true);
+    open("/sales/quickquote");
+    expect(await screen.findByText("Insights page")).toBeInTheDocument();
+    expect(where()).toBe("/sales/quickquote/insights/operations");
+  });
+
+  it("sends an Insights-only person who opens My Quotes to Insights", async () => {
+    state.me.data = me(["INSIGHTS"], [], true);
+    open("/sales/quickquote/quotes");
+    expect(await screen.findByText("Insights page")).toBeInTheDocument();
+    expect(where()).toBe("/sales/quickquote/insights/operations");
+  });
+
+  it("still lands an admin who also has Insights on Insights rather than Admin", async () => {
+    state.me.data = me(["ADMIN", "INSIGHTS"], [], true);
+    open("/sales/quickquote");
+    expect(await screen.findByText("Insights page")).toBeInTheDocument();
   });
 
   it("refuses My Quotes to an admin-only person: ADMIN is the admin panel only", () => {

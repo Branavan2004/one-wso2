@@ -244,6 +244,20 @@ describe("the Finance landing", () => {
     expect(address()).toBe(misPaths.arrBuild);
   });
 
+  // The Top Line privilege is held on its own by some readers, who must not be
+  // left on a landing that opens a screen they are refused.
+  it("opens Top Line Analysis for someone holding only the Top Line privilege", () => {
+    misPrivileges.value = [654];
+    openFinance();
+    expect(address()).toBe(misPaths.topLineAnalysis);
+  });
+
+  it("opens ARR Build, not Top Line Analysis, for someone holding both", () => {
+    misPrivileges.value = [987, 654];
+    openFinance();
+    expect(address()).toBe(misPaths.arrBuild);
+  });
+
   it("offers nothing of MIS to someone holding neither privilege", () => {
     misPrivileges.value = [];
     openFinance();

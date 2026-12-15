@@ -15,6 +15,7 @@
 // under the License.
 
 import type { CustomStylingInfo, CustomTheme, FlightDeckRoute } from "../api/flightDeckTypes";
+import { isValidPictureValue } from "../util/contentPicture";
 import { hasStyle, pickStyle, sameStyle } from "../util/pageStyle";
 import { flattenRoutes } from "../util/routeTree";
 
@@ -107,16 +108,18 @@ export interface PageForm {
   subpageCards: boolean;
   titleStyle: CustomStylingInfo;
   descriptionStyle: CustomStylingInfo;
+  /** The page's picture: "" for automatic, "scene:" and a flight picture's name, or an https address. */
+  picture: string;
 }
 
 /** A new page's form: empty, with the cards of its sub-pages on. */
-export const BLANK_PAGE_FORM: PageForm = { menuItem: "", title: "", description: "", subpageCards: true, titleStyle: {}, descriptionStyle: {} };
+export const BLANK_PAGE_FORM: PageForm = { menuItem: "", title: "", description: "", subpageCards: true, titleStyle: {}, descriptionStyle: {}, picture: "" };
 
 /** A message for each field of the form that isn't right yet. */
-export type PageFormErrors = Partial<Record<"menuItem" | "title" | "description", string>>;
+export type PageFormErrors = Partial<Record<"menuItem" | "title" | "description" | "picture", string>>;
 
 /** `siblings` are the other pages under the same parent: an address is its parent's plus its name, so two with one name would clash. */
-export function validatePageForm(form: PageForm, siblings: readonly FlightDeckRoute[], originalMenuItem?: string): PageFormErrors {
+export function validatePageForm(form: PageForm, siblings: readonly FlightDeckRoute[], originalMenuItem?: string, originalPicture?: string): PageFormErrors {
   const errors: PageFormErrors = {};
   const menuItem = form.menuItem.trim();
   // A name that is left as it was is not checked again: an older page keeps its name whatever it holds.
@@ -132,6 +135,9 @@ export function validatePageForm(form: PageForm, siblings: readonly FlightDeckRo
   else if (title.length > PAGE_TITLE_MAX) errors.title = `Keep it under ${PAGE_TITLE_MAX} characters.`;
   const description = form.description.trim();
   if (description !== "" && description.length < PAGE_DESCRIPTION_MIN) errors.description = "Too short.";
+  // A picture saved before this check existed stays as it is, so it never blocks an edit of something else.
+  const pictureUnchanged = originalPicture !== undefined && form.picture.trim() === originalPicture.trim();
+  if (!pictureUnchanged && !isValidPictureValue(form.picture)) errors.picture = "A picture address must start with https://";
   return errors;
 }
 
@@ -142,6 +148,7 @@ export function createPagePayload(form: PageForm, parentId: number): Record<stri
     label: form.menuItem.trim(),
     title: form.title.trim(),
     ...(form.description.trim() ? { description: form.description.trim() } : {}),
+    ...(form.picture.trim() ? { thumbnail: form.picture.trim() } : {}),
     ...(hasStyle(form.titleStyle) || hasStyle(form.descriptionStyle) ? { customPageTheme: themeWith({}, form) } : {}),
     isVisible: true,
   };
@@ -154,6 +161,8 @@ export interface PageOriginal {
   description: string;
   /** See `PageForm.subpageCards`. */
   subpageCards: boolean;
+  /** See `PageForm.picture`. */
+  picture: string;
   /** Everything stored with the page's styling, so a change keeps what the form doesn't edit. */
   theme: CustomTheme;
 }
@@ -171,6 +180,7 @@ export function updatePagePayload(original: PageOriginal, form: PageForm, parent
   if (form.title.trim() !== original.title.trim()) payload.title = form.title.trim();
   if (form.description.trim() !== original.description.trim()) payload.description = form.description.trim();
   if (form.subpageCards !== original.subpageCards) payload.isVisible = form.subpageCards;
+  if (form.picture.trim() !== original.picture.trim()) payload.thumbnail = form.picture.trim();
   if (!sameStyle(form.titleStyle, original.theme.title) || !sameStyle(form.descriptionStyle, original.theme.description)) payload.customPageTheme = themeWith(original.theme, form);
   if (form.menuItem.trim() !== original.menuItem.trim()) {
     const label = labelFromMenuItem(form.menuItem);

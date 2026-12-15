@@ -27,7 +27,13 @@ vi.mock("@hooks/useAsgardeoSub", () => ({
   foldIdentityError: (query: unknown) => query,
 }));
 vi.mock("@config/apiConfig", () => ({
-  amplifyServiceUrls: { myShares: "/me/shares", leaderboard: "/leaderboard", leaderboardTop: "/leaderboard/top" },
+  amplifyServiceUrls: {
+    myShares: "/me/shares",
+    leaderboard: "/leaderboard",
+    leaderboardTop: "/leaderboard/top",
+    myExternalShares: "/me/external-shares",
+    pointsHistory: (id: string) => `/team/${id}/history`,
+  },
   isAmplifyBackendConfigured: () => true,
 }));
 
@@ -39,6 +45,8 @@ import {
   sharePublishedSince,
   useAmplifyLeaderboard,
   useAmplifyTopBoard,
+  useMyActivity,
+  useMyExternalShares,
   useMyShares,
 } from "./useAmplifyData";
 
@@ -80,12 +88,14 @@ describe("useMyShares", () => {
     return { qc, wrapper };
   }
 
-  it("refetches the leaderboard and the top board when a queued share is published", async () => {
+  it("refetches the boards and the caller's points when a queued share is published", async () => {
     const { qc, wrapper } = setup();
     const loadBoard = vi.fn(async () => ({}));
     const loadTop = vi.fn(async () => ({}));
+    const loadMine = vi.fn(async () => ({}));
     await qc.fetchQuery({ queryKey: ["amplify", "leaderboard", "sub-1"], queryFn: loadBoard });
     await qc.fetchQuery({ queryKey: ["amplify", "leaderboard-top", "sub-1"], queryFn: loadTop });
+    await qc.fetchQuery({ queryKey: ["amplify", "my-points", "sub-1", "ALL"], queryFn: loadMine });
     vi.mocked(authedGet)
       .mockResolvedValueOnce({ items: [share("s1", "QUEUED")] })
       .mockResolvedValueOnce({ items: [share("s1", "PUBLISHED")] });
@@ -100,6 +110,7 @@ describe("useMyShares", () => {
 
     await waitFor(() => expect(loadBoard).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(loadTop).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(loadMine).toHaveBeenCalledTimes(2));
   });
 
   it("checks again every 30 s while a share is queued, and stops once it is published", async () => {
@@ -199,4 +210,67 @@ describe("the Celebrate boards", () => {
       unmount();
     }
   });
+});
+
+// My own posts and My points activity reload like the boards, so an employee sees a change without reloading the page.
+describe("the own-post and activity lists", () => {
+  const TEN_MINUTES_AGO = () => Date.now() - 10 * 60 * 1000;
+  const lists = [
+    {
+      name: "My own posts",
+      key: ["amplify", "my-external-shares", "sub-1"],
+      cached: [],
+      response: { items: [] },
+      useList: () => useMyExternalShares(),
+    },
+    {
+      name: "My points activity",
+      key: ["amplify", "points-history", "sub-1", "e-1", "feed"],
+      cached: { pages: [{ items: [], total: 0, page: 0, size: 20 }], pageParams: [0] },
+      response: { items: [], total: 0, page: 0, size: 20 },
+      useList: () => useMyActivity("e-1"),
+    },
+  ];
+
+  function setup() {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false } },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    return { qc, wrapper };
+  }
+
+  beforeEach(() => {
+    vi.mocked(authedGet).mockReset();
+  });
+
+  it.each(lists)("$name reloads stale data when the page opens", async ({ key, cached, response, useList }) => {
+    vi.mocked(authedGet).mockResolvedValue(response);
+    const { qc, wrapper } = setup();
+    qc.setQueryData(key, cached, { updatedAt: TEN_MINUTES_AGO() });
+    const { unmount } = renderHook(() => useList(), { wrapper });
+    await waitFor(() => expect(authedGet).toHaveBeenCalledTimes(1));
+    unmount();
+  });
+
+  it.each(lists)("$name reloads stale data when the tab regains focus", async ({ key, cached, response, useList }) => {
+    vi.mocked(authedGet).mockResolvedValue(response);
+    const { qc, wrapper } = setup();
+    const { unmount } = renderHook(() => useList(), { wrapper });
+    await waitFor(() => expect(authedGet).toHaveBeenCalledTimes(1));
+    qc.setQueryData(key, cached, { updatedAt: TEN_MINUTES_AGO() });
+    try {
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await waitFor(() => expect(authedGet).toHaveBeenCalledTimes(2));
+    } finally {
+      focusManager.setFocused(undefined);
+      unmount();
+    }
+  });
+
 });

@@ -30,7 +30,7 @@ import {
 } from "@wso2/oxygen-ui";
 import { describeError } from "@api/errors";
 import ListPager from "../components/ListPager";
-import { usePaging } from "../components/usePaging";
+import { usePaging, useStepBackWhenEmpty } from "../components/usePaging";
 import { RequestStatusChip } from "../components/ProcurementChips";
 import { useMyRequests } from "../api/useProcurement";
 import { formatDate } from "../procurementFormat";
@@ -41,6 +41,7 @@ const CATEGORY_LABEL = { IT: "IT", "NON-IT": "Non-IT", EVENTS: "Marketing & Even
 export default function MyRequestsPage() {
   const paging = usePaging();
   const requests = useMyRequests(paging.request);
+  useStepBackWhenEmpty(paging, Boolean(requests.data) && !requests.isFetching && requests.data!.items.length === 0);
   const navigate = useNavigate();
 
   return (

@@ -437,8 +437,8 @@ function ScenePhoto({ name, tint, motion, height }: { name: string; tint?: strin
 export function DeckStripe({ width = 64 }: { width?: number }) {
   return (
     <Box aria-hidden sx={{ display: "flex", gap: "3px", mt: 0.75 }}>
-      <Box sx={{ width: width * 0.55, height: 4, borderRadius: 2, bgcolor: FLIGHT.burner }} />
-      <Box sx={{ width: width * 0.15, height: 4, borderRadius: 2, bgcolor: FLIGHT.sun }} />
+      <Box sx={{ width: width * 0.55, height: 4, borderRadius: 2, bgcolor: "var(--fd-accent)" }} />
+      <Box sx={{ width: width * 0.15, height: 4, borderRadius: 2, bgcolor: "var(--fd-accent)", opacity: 0.55 }} />
       <Box sx={{ width: width * 0.3, height: 4, borderRadius: 2, bgcolor: "text.disabled", opacity: 0.4 }} />
     </Box>
   );

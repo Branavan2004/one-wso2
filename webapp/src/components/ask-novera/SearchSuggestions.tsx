@@ -225,7 +225,7 @@ export default function SearchSuggestions({
                     Ask Novera &ldquo;{query.trim()}&rdquo;
                   </Typography>
                   <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>
-                    Chat with Novera, WSO2&rsquo;s assistant
+                    Chat with Novera, Choreo Labs&rsquo; assistant
                   </Typography>
                 </Box>
               </Box>

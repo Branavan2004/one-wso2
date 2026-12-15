@@ -77,6 +77,7 @@ describe("RailBadgeProvider", () => {
     expect(result.current.resolveBadge("cc-autofill-rules")).toBeUndefined();
   });
 
+
   it("asks each source once, however many places show badges", () => {
     render(
       <RailBadgeProvider>

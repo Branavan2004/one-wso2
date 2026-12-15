@@ -15,12 +15,13 @@
 // under the License.
 
 
+import { isPreviewEnabled } from "@config/previewFeatures";
 import { libraryPath } from "../../smartSearch/smartSearchPaths";
 import { SALES_FLIGHT_DECK_SEARCH_PATH } from "../flightDeckPaths";
 
 // My Board and Sales journeys are always quick links; an admin adds up to four more pages.
 
-import { flightDeckPagePath, flightDeckSoonPath, SALES_FLIGHT_DECK_BOARD_PATH } from "../flightDeckPaths";
+import { flightDeckPagePath, flightDeckSoonPath, SALES_FLIGHT_DECK_BOARD_PATH, SALES_FLIGHT_DECK_JOURNEYS_PATH } from "../flightDeckPaths";
 import type { FlightDeckRoute } from "../api/flightDeckTypes";
 import type { QuickIcon } from "../flight/kit";
 import { findRoute } from "./routeTree";
@@ -37,7 +38,8 @@ const EXTRA_ICONS: readonly QuickIcon[] = ["star", "grid", "calendar", "message"
 /** The tiles to show, and how many are still waiting for the navigation to load. */
 export function quickTilesFor(extra: readonly string[], tree: readonly FlightDeckRoute[] | undefined): { tiles: QuickLinkDef[]; waiting: number } {
   const first: QuickLinkDef = { id: "q-board", label: "My Board", icon: "pin", to: SALES_FLIGHT_DECK_BOARD_PATH };
-  const last: QuickLinkDef = { id: "q-journeys", label: "Sales journeys", icon: "route", to: flightDeckSoonPath("Sales journeys") };
+  // Always the last tile: it opens the Sales journeys while the AI Sales Journey is on, and the "coming soon" page while it is off.
+  const last: QuickLinkDef = { id: "q-journeys", label: "Sales journeys", icon: "route", to: isPreviewEnabled("aiSalesJourney") ? SALES_FLIGHT_DECK_JOURNEYS_PATH : flightDeckSoonPath("Sales journeys") };
   if (!tree) return { tiles: [first, last], waiting: extra.length };
   const chosen: QuickLinkDef[] = [];
   for (const path of extra) {

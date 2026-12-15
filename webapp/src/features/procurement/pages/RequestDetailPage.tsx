@@ -70,7 +70,7 @@ function ResubmitForm({ request, onDone }: { request: PurchaseRequest; onDone: (
         initialDraft={draftFromRequest(request, attachments.data)}
         me={me.data}
         lookups={lookups.data}
-        submitLabel="Resubmit request"
+        submitLabel={request.status === "draft" ? "Submit request" : "Resubmit request"}
         submitting={resubmit.isPending}
         error={resubmit.isError ? describeError(resubmit.error) : undefined}
         onSubmit={(input) => resubmit.mutate(input, { onSuccess: onDone })}
@@ -111,9 +111,9 @@ function RequestDetailContent() {
                 Cancel request
               </Button>
             )}
-            {isRequester && data.status === "rejected" && (
+            {isRequester && (data.status === "draft" || data.status === "rejected") && (
               <Button variant="contained" onClick={() => setEditing(true)}>
-                Edit and resubmit
+                {data.status === "draft" ? "Edit and submit" : "Edit and resubmit"}
               </Button>
             )}
           </Stack>
@@ -186,7 +186,7 @@ function RequestDetailContent() {
               </>
             ) : (
               <>
-                {data.status !== "rejected" && (
+                {data.status !== "rejected" && data.status !== "draft" && (
                   <Alert severity="info">This request is read-only in its current state.</Alert>
                 )}
                 <SavedRequestSummary request={data} requesterAction={me.data ? <TeamLeadEdit request={data} me={me.data.email} /> : undefined} />

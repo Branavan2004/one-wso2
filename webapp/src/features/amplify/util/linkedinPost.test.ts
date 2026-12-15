@@ -21,7 +21,6 @@ import {
   closesAtFromDateInput,
   dateInputValue,
   isAllowedLink,
-  isLinkedInShortLink,
   linkedInPostUrl,
   originOf,
   POST_KINDS,
@@ -120,15 +119,6 @@ describe("postUrnFromUrl", () => {
     expect(postUrnFromUrl("https://example.com/posts/x-activity-1-y")).toBeNull();
     expect(postUrnFromUrl("https://www.linkedin.com/in/someone")).toBeNull();
     expect(postUrnFromUrl("%E0%A4%A")).toBeNull();
-  });
-});
-
-describe("isLinkedInShortLink", () => {
-  it("spots the share-sheet short link, which postUrnFromUrl can't read", () => {
-    expect(isLinkedInShortLink("https://lnkd.in/p/gMdNVrGJ")).toBe(true);
-    expect(postUrnFromUrl("https://lnkd.in/p/gMdNVrGJ")).toBeNull();
-    expect(isLinkedInShortLink("https://www.linkedin.com/posts/x-share-1-y")).toBe(false);
-    expect(isLinkedInShortLink("https://evil.example/lnkd.in")).toBe(false);
   });
 });
 

@@ -23,6 +23,7 @@ import { adminProduct, demandRow } from "../../testing/fixtures";
 import { formatCivilDate } from "../../util/civilDate";
 
 const http = vi.hoisted(() => ({ authedGet: vi.fn(), authedPatch: vi.fn() }));
+const saved = vi.hoisted(() => ({ saveCsv: vi.fn() }));
 
 vi.mock("@asgardeo/react", () => ({ useAsgardeo: () => ({ isSignedIn: true }) }));
 vi.mock("@hooks/useAccessToken", () => ({ useAccessToken: () => async () => "token" }));
@@ -39,6 +40,7 @@ vi.mock("@api/http", async (importOriginal) => ({
   authedGet: http.authedGet,
   authedPatch: http.authedPatch,
 }));
+vi.mock("../../util/saveCsv", () => saved);
 
 import { HttpError } from "@api/http";
 import DemandPage from "./DemandPage";
@@ -85,6 +87,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-15T12:00:00Z")); // midday UTC: 15 Nov in every timezone the tests run in
   window.config = { ...(originalConfig ?? {}), ONE_WSO2_PREVIEW_FEATURES: { swagStore: true } } as Window["config"];
   Object.values(http).forEach((f) => f.mockReset());
+  saved.saveCsv.mockReset();
   http.authedGet.mockResolvedValue({ items: ROWS });
 });
 
@@ -119,10 +122,28 @@ describe("the demand board", () => {
     expect(within(row).getByText("Overdue")).toBeInTheDocument();
   });
 
-  it("says when nobody is waiting", async () => {
+  it("says when nobody is waiting, with nothing to export", async () => {
     http.authedGet.mockResolvedValue({ items: [] });
     renderPage();
     expect(await screen.findByText("Nobody is waiting for anything right now.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
+  });
+
+  it("exports the board as CSV, one row per waiting option in the board's order", async () => {
+    renderPage();
+    await screen.findByRole("link", { name: "WSO2 Hoodie" });
+    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(saved.saveCsv).toHaveBeenCalledWith(
+      "swag-store-demand.csv",
+      [
+        "product,option,sku,waiting,firstAskedAt,restockDate,free",
+        "WSO2 Hoodie,M,HOODIE-M,3,2026-11-10T05:00:00Z,,0",
+        "WSO2 Hoodie,L,HOODIE-L,2,2026-11-08T05:00:00Z,2026-12-12,0",
+        "WSO2 Bluetooth Speaker,,SPEAKER,1,2026-11-12T05:00:00Z,,0",
+        "",
+      ].join("\r\n"),
+    );
+    expect(http.authedGet).toHaveBeenCalledTimes(1);
   });
 
   it("shows a failure with Retry", async () => {

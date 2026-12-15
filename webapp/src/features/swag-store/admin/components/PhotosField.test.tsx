@@ -70,7 +70,7 @@ const slot = (label: string) => screen.getByRole("group", { name: `${label} phot
 const fileInput = (label: string) => screen.getByLabelText(`${label} photo file`) as HTMLInputElement;
 const saved = () => JSON.parse(screen.getByTestId("saved").textContent ?? "[]") as [string, string, string][];
 const stored = (view: string, path = `products/${PRODUCT}/${view}-0a1b2c3d.webp`) =>
-  new Response(JSON.stringify({ view, path, url: `https://acc.blob.core.windows.net/c/${path}?sig=n` }), { status: 201 });
+  new Response(JSON.stringify({ view, path, url: `https://storage.example.com/c/${path}?sig=n` }), { status: 201 });
 const failure = (status: number, body: object) => new Response(JSON.stringify(body), { status });
 
 function deferred<T>() {

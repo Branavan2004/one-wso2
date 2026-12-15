@@ -28,19 +28,16 @@ import {
   FormControlLabel,
   MenuItem,
   Stack,
-  ToggleButton,
-  ToggleButtonGroup,
   TextField,
   Typography,
 } from "@wso2/oxygen-ui";
 import { usePageSections, useRoutes } from "../api/useFlightDeckPages";
 import { useTags } from "../api/useLibrary";
 import type { AdminContentRow } from "../api/flightDeckTypes";
-import { FlightScene, SCENE_NAME, SCENES } from "../flight/art";
-import { sceneOfValue, sceneValue } from "../util/contentPicture";
 import { flattenRoutes } from "../util/routeTree";
 import { BLANK_FORM, CONTENT_TYPES, createPayload, formFromRow, LINK_KINDS, needsTranscript, TILE, TITLE_MAX_LENGTH, updatePayload, validateForm, type ContentForm } from "./contentForm";
 import { matchLabels } from "./pageAdmin";
+import PicturePicker from "./PicturePicker";
 import RichNoteField from "./RichNoteField";
 import { sectionLabels } from "./sectionAdmin";
 import TagsField from "./TagsField";
@@ -88,7 +85,7 @@ function ContentEditorSession({ row, open, onClose, onDone, fixedSection, fixedP
   const transcriptApplies = !isTile && needsTranscript(form.contentType, form.contentSubtype) && !(mode === "edit" && transcript.data === null);
   const fetchedTranscript = transcript.data ?? "";
   const effective: ContentForm = { ...form, transcriptLink: typedTranscript ?? fetchedTranscript };
-  const unchanged = mode === "edit" && row ? { contentLink: row.contentLink ?? "", transcriptLink: fetchedTranscript } : undefined;
+  const unchanged = mode === "edit" && row ? { contentLink: row.contentLink ?? "", transcriptLink: fetchedTranscript, thumbnail: row.thumbnail ?? "" } : undefined;
   const errors = showErrors ? validateForm(effective, mode, isTile || effective.where === TILE, placed, unchanged) : {};
   const page = pages.find((p) => p.path === form.pagePath);
   const tile = mode === "add" && form.where === TILE;
@@ -223,46 +220,3 @@ function ContentEditorSession({ row, open, onClose, onDone, fixedSection, fixedP
   );
 }
 
-type PictureMode = "auto" | "scene" | "link";
-
-const modeOf = (value: string): PictureMode => (value.trim() === "" ? "auto" : sceneOfValue(value) ? "scene" : "link");
-
-function PicturePicker({ value, error, onChange }: { value: string; error?: string; onChange: (value: string) => void }) {
-  const [mode, setMode] = useState<PictureMode>(() => modeOf(value));
-  const chosen = sceneOfValue(value);
-  const choose = (next: PictureMode | null) => {
-    if (!next || next === mode) return;
-    setMode(next);
-    onChange(next === "scene" ? sceneValue(SCENES[0]) : "");
-  };
-  return (
-    <Box>
-      <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.75 }}>Picture</Typography>
-      <ToggleButtonGroup exclusive size="small" value={mode} onChange={(_, next: PictureMode | null) => choose(next)} aria-label="Where the picture comes from">
-        <ToggleButton value="auto">Automatic</ToggleButton>
-        <ToggleButton value="scene">Image library</ToggleButton>
-        <ToggleButton value="link">Picture address</ToggleButton>
-      </ToggleButtonGroup>
-      {mode === "auto" && <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>Shows the material itself when it can be shown (Slides, Sheets, Docs, Drive files, YouTube). Anything else gets a picture from the image library.</Typography>}
-      {mode === "scene" && (
-        <Box role="radiogroup" aria-label="Image library" sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 1, mt: 1 }}>
-          {SCENES.map((name) => (
-            <Box
-              key={name}
-              component="button"
-              type="button"
-              role="radio"
-              aria-checked={chosen === name}
-              aria-label={SCENE_NAME[name]}
-              onClick={() => onChange(sceneValue(name))}
-              sx={{ position: "relative", height: 56, p: 0, overflow: "hidden", cursor: "pointer", bgcolor: "transparent", borderRadius: 1.5, border: "3px solid", borderColor: chosen === name ? "primary.main" : "divider", "&:hover": { borderColor: chosen === name ? "primary.main" : "text.secondary" } }}
-            >
-              <FlightScene scene={name} />
-            </Box>
-          ))}
-        </Box>
-      )}
-      {mode === "link" && <TextField size="small" fullWidth label="Picture address" value={value} onChange={(e) => onChange(e.target.value)} error={Boolean(error)} helperText={error ?? "Leave empty to use Automatic."} placeholder="https://" sx={{ mt: 1 }} />}
-    </Box>
-  );
-}

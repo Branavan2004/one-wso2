@@ -14,9 +14,13 @@
 // specific language governing permissions and limitations
 
 import ScrollToTop from "../components/ScrollToTop";
+import BrandBar from "../components/BrandBar";
+import AdminPageHeader from "../components/AdminPageHeader";
+import { NIGHT_CANVAS_SX } from "../flight/bold";
 import { useState } from "react";
-import { Alert, Box, Button, Skeleton, Snackbar, Stack, Tab, Tabs, Typography } from "@wso2/oxygen-ui";
+import { Alert, Box, Button, Skeleton, Snackbar, Tab, Tabs } from "@wso2/oxygen-ui";
 import { LayoutDashboardIcon } from "@wso2/oxygen-ui-icons-react";
+import AdminScreensNav from "../admin/AdminScreensNav";
 import { useFlightDeckBasis } from "../api/useFlightDeckHome";
 import AdminLibraryTab from "../admin/AdminLibraryTab";
 import PagesAdminTab from "../admin/PagesAdminTab";
@@ -24,10 +28,11 @@ import FlightDeckLayoutTab from "../admin/FlightDeckLayoutTab";
 import SectionsAdminTab from "../admin/SectionsAdminTab";
 import TestimonialsAdminTab from "../admin/TestimonialsAdminTab";
 import { useFlightDeckAdminGate } from "../admin/useFlightDeckAdminGate";
+import { withFlightScope } from "../flight/FlightScope";
 
 type TabId = "layout" | "content" | "pages" | "sections" | "testimonials";
 
-export default function FlightDeckAdminPage() {
+function FlightDeckAdminPage() {
   const { configured } = useFlightDeckBasis();
   const gate = useFlightDeckAdminGate(true);
   const [message, setMessage] = useState<{ text: string; severity: "success" | "error" } | null>(null);
@@ -43,7 +48,7 @@ export default function FlightDeckAdminPage() {
       </Alert>
     );
   } else if (gate.isResolving) {
-    body = <Box aria-busy="true" aria-label="Checking your access"><Skeleton variant="rectangular" height={160} sx={{ borderRadius: 1.5 }} /></Box>;
+    body = <Box aria-busy="true" aria-label="Checking your access"><Skeleton variant="rectangular" height={160} sx={{ borderRadius: "14px" }} /></Box>;
   } else if (gate.isError) {
     body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={gate.retry}>Retry</Button>}>Couldn&apos;t check your access to this screen.</Alert>;
   } else if (!gate.isAdmin) {
@@ -51,6 +56,7 @@ export default function FlightDeckAdminPage() {
   } else {
     body = (
       <>
+        <AdminScreensNav />
         <Tabs value={tab} onChange={(_, v: TabId) => setTab(v)} aria-label="Flight Deck" variant="scrollable" scrollButtons="auto" sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}>
           <Tab value="layout" label="Flight Deck layout" />
           <Tab value="content" label="Content" />
@@ -68,21 +74,18 @@ export default function FlightDeckAdminPage() {
   }
 
   return (
+    <Box sx={{ position: "relative", flex: "1 0 auto", m: -3, p: 3, pb: 6, minWidth: 0, overflowX: "clip", ...NIGHT_CANVAS_SX }}>
     <Box sx={{ width: "100%", maxWidth: 1400, mx: "auto" }}>
       <ScrollToTop />
-      <Stack direction="row" spacing={2} sx={{ alignItems: "center", mb: 3 }}>
-        <Box sx={{ width: 48, height: 48, borderRadius: "14px", display: "grid", placeItems: "center", color: "info.main", bgcolor: "action.hover", flexShrink: 0 }}>
-          <LayoutDashboardIcon size={24} aria-hidden />
-        </Box>
-        <Box>
-          <Typography component="h1" variant="h4" sx={{ fontWeight: 700 }}>Flight Deck Editor</Typography>
-          <Typography color="text.secondary">Add and change what Flight Deck shows: its Home layout, contents, pages, sections and customer testimonials.</Typography>
-        </Box>
-      </Stack>
+      <BrandBar />
+      <AdminPageHeader icon={LayoutDashboardIcon} title="Flight Deck Editor" text="Add and change what Flight Deck shows: its Home layout, contents, pages, sections and customer testimonials." />
       {body}
       <Snackbar open={message !== null} autoHideDuration={5000} onClose={() => setMessage(null)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
         {message ? <Alert severity={message.severity} variant="filled" onClose={() => setMessage(null)}>{message.text}</Alert> : undefined}
       </Snackbar>
     </Box>
+    </Box>
   );
 }
+
+export default withFlightScope(FlightDeckAdminPage);

@@ -44,7 +44,13 @@ export interface AmplifyMe {
   capabilities: string[];
   linkedin: { status: LinkedInStatus; expiresAt?: string | null };
   /** Deployment settings from amplify-api's Choreo configs (not from `window.config`). */
-  config: { linkedinOrgUrn: string; privacyNoticeUrl: string; campaignLinkOrigins: string[] };
+  config: {
+    linkedinOrgUrn: string;
+    privacyNoticeUrl: string;
+    campaignLinkOrigins: string[];
+    /** Admin setting `sharing.native_repost_default`: post cards and the share dialog offer "Repost on LinkedIn". */
+    nativeRepostDefault: boolean;
+  };
 }
 
 export interface AmplifyAppConfig {
@@ -193,6 +199,35 @@ export interface ConnectAuthorization {
   expiresAt: string;
 }
 
+/** Where Amplify's look for a repost the employee made on LinkedIn themselves stands. */
+export type NativeRepostStatus = "LOOKING" | "DETECTED" | "NOT_FOUND";
+
+/** POST /campaigns/{id}/native-intent and GET /me/native-intents: one post the caller opened to repost themselves. */
+export interface NativeIntent {
+  campaignId: string;
+  openedAt: string;
+  detectedAt: string | null;
+  /** LOOKING for 24 hours after the last click, then NOT_FOUND unless the engagement sync found the repost. */
+  nativeStatus: NativeRepostStatus;
+  /** Points the found repost earned, net of a reversal or removal; null until it is found and scored. */
+  points?: number | null;
+}
+
+/** GET /admin/linkedin-page: the company page connection (Community Management) and today's LinkedIn calls. */
+export interface LinkedInPage {
+  connected: boolean;
+  /** Who connected it; kept after it expires or is disconnected. */
+  connectedByName: string | null;
+  /** Null unless connected. */
+  connectedAt: string | null;
+  accessExpiresAt: string | null;
+  callsToday: number;
+  /** `engagement.daily_call_budget`. */
+  dailyBudget: number;
+  /** When the engagement sync last read LinkedIn; null if it never ran. */
+  lastSyncAt: string | null;
+}
+
 export interface LinkedInConnection {
   status: LinkedInStatus;
   returnTo?: string | null;
@@ -235,7 +270,24 @@ export interface DashboardCampaignRow {
   reposts: number;
   /** Of `reposts`, the ones posted with the employee's own comment. Absent until the API sends it. */
   repostsWithCommentary?: number;
+  /** Employees' reactions on the post (engagement sync). Absent until the API sends it. */
+  reactions?: number;
+  /** Employees' comments on the post (engagement sync). */
+  comments?: number;
+  /** Reach of the employees' reposts of it. */
+  reach?: DashboardReach;
   announcement?: DashboardAnnouncement;
+}
+
+/**
+ * Reach of employees' reposts from LinkedIn's member post analytics, latest reading of each. Always approximate: only
+ * reposts of employees who allowed Reach are measured, and a member reached by two reposts counts twice.
+ */
+export interface DashboardReach {
+  impressions: number;
+  membersReached: number;
+  measuredReposts: number;
+  approximate: true;
 }
 
 export interface DashboardOperations {
@@ -283,6 +335,23 @@ export interface DashboardPerson {
   email?: string | null;
 }
 
+/**
+ * One person's part in a post on Post detail: their repost and whether they reacted to or commented on the post. No
+ * per-person reach: people allow Reach to be counted in team totals only, so reach stays in the post's figures.
+ */
+export interface DashboardCampaignMember extends DashboardPerson {
+  /** REPOST, REPOST_COMMENTARY, SHARE or SHARE_COMMENTARY; `null` when the person only reacted or commented. */
+  action: "REPOST" | "REPOST_COMMENTARY" | "SHARE" | "SHARE_COMMENTARY" | null;
+  /** The repost carries the person's own comment. */
+  withComments: boolean;
+  /** Reacted to the campaign post. */
+  reacted: boolean;
+  /** Commented on the campaign post. */
+  commented: boolean;
+  /** The person's repost on LinkedIn. */
+  linkedinUrl: string | null;
+}
+
 /** GET /dashboards/people/{employeeId}: one person's Post Performance. */
 export interface DashboardPersonBoard {
   employeeId: string;
@@ -293,6 +362,10 @@ export interface DashboardPersonBoard {
   repostsWithCommentary: number;
   /** Points earned since the 1st (UTC), adjustments and reversals included. */
   pointsThisMonth: number;
+  /** Own posts written in Amplify and published, still on LinkedIn. Absent from an older API. */
+  ownPostCount?: number;
+  /** Those own posts, newest first. Never the text. */
+  ownPosts?: { publishedAt: string; linkedinUrl: string | null; photoCount: number }[];
   campaigns: {
     campaignId: string;
     title: string;
@@ -329,6 +402,10 @@ export interface DashboardCampaignDetail {
   resourceUrn?: string;
   /** Who reposted it, by name: plain reposts and reposts with the person's own comment. */
   people?: { reposts: DashboardPerson[]; withComments: DashboardPerson[] };
+  /** Everyone who reposted, reacted to or commented on it: reposters first, by name. Absent from an older API. */
+  members?: DashboardCampaignMember[];
+  /** More than 2,000 people engaged, so `members` was cut (reposters are kept first). */
+  membersTruncated?: boolean;
   repostsWithCommentary?: number;
 }
 
@@ -339,6 +416,29 @@ export interface DashboardCampaigns {
   campaigns: DashboardCampaignRow[];
   selected?: DashboardCampaignDetail | null;
   byCategory: { code: string; label: string; reposts: number; repostsWithCommentary?: number }[];
+  /** This calendar month (UTC): reposts, reactions, comments and the reach of the month's reposts. */
+  monthTotals?: {
+    month: string;
+    reposts: number;
+    reactions: number;
+    comments: number;
+    reach: DashboardReach;
+    /** Employees with a Reach connection (reach is measured for them only). */
+    reachConsenting: number;
+  };
+}
+
+/** One work location on the Participation board (people directory); small ones are merged into Other. */
+export interface DashboardLocation {
+  location: string;
+  /** Directory headcount; at least `minGroupSize` except Other. */
+  size: number;
+  employees?: number | null;
+  connected: number;
+  reposted: number;
+  active30Days: number;
+  pointsThisMonth: number;
+  reach: { membersReached: number; approximate: true };
 }
 
 export interface DashboardParticipation {
@@ -350,6 +450,70 @@ export interface DashboardParticipation {
     active30Days: number;
     expired: number;
   };
+  /** Largest first, Other last. Absent until the API sends it. */
+  byLocation?: DashboardLocation[];
+  /** `dashboards.min_group_size`. */
+  minGroupSize?: number;
+  reachConsenting?: number;
+}
+
+/** GET /me/connections/reach: the caller's consent to Amplify reading their own posts' analytics. */
+export interface ReachConnection {
+  connected: boolean;
+  /** EXPIRED: the token lapsed and can't be renewed; connect again. */
+  status: "NOT_CONNECTED" | "CONNECTED" | "EXPIRED";
+  connectedAt: string | null;
+  accessExpiresAt: string | null;
+}
+
+/** GET/PUT /me/mention-consent: whether colleagues may tag the caller (opt-in; version 0 = never decided). */
+export interface MentionConsent {
+  allowed: boolean;
+  decidedAt: string | null;
+  version: number;
+}
+
+/** GET /mentions: one person or page the caller can tag. */
+export interface MentionSuggestion {
+  /** `person:<employeeId>` or `org` */
+  ref: string;
+  kind: "PERSON" | "ORGANIZATION";
+  displayName: string;
+  team?: string | null;
+}
+
+/** How someone heard about Amplify (#2576). SKIPPED is an answer too, so the question isn't asked again. */
+export type ReferralChannel = "COLLEAGUE" | "NOVERA" | "GOOGLE_CHAT" | "MANAGER" | "OTHER" | "SKIPPED";
+
+/** GET/PUT /me/referral. `answered` false: ask once, after the caller's next Amplify. */
+export interface ReferralAnswer {
+  answered: boolean;
+  channel: ReferralChannel | null;
+  referrerId: string | null;
+  referrerName: string | null;
+  otherText: string | null;
+  answeredAt: string | null;
+}
+
+/** GET /referral/colleagues: a colleague for the "Who was it?" picker. */
+export interface ReferralColleague {
+  employeeId: string;
+  displayName: string;
+  team?: string | null;
+}
+
+/** GET /dashboards/influence (dashboard users only). */
+export interface DashboardInfluence {
+  days: number;
+  asOf: string;
+  newUsers: number;
+  answered: number;
+  skipped: number;
+  namedColleague: number;
+  /** Every channel except SKIPPED, fixed order; `pct` is the share of `answered`. */
+  channels: { channel: Exclude<ReferralChannel, "SKIPPED">; count: number; pct: number }[];
+  /** Most named first, up to 10. `shares`: shares published by the people who named them. */
+  influencers: { employeeId: string; displayName: string; team?: string | null; namedBy: number; shares: number }[];
 }
 
 export interface DashboardGlance {
@@ -414,6 +578,328 @@ export interface GroupBoard {
   totals: { headcount: number; participants: number; points: number };
   entries: GroupBoardEntry[];
   unassigned: { participants: number; points: number };
+}
+
+// ---- Own posts (amplify-api /external-shares, /me/external-shares, /po/external-shares) ------------------
+
+/** Where a claim is: waiting for the PO team, approved, featured (AMPLIFIED) or declined (REJECTED). */
+export type ExternalShareStatus = "PENDING" | "APPROVED" | "REJECTED" | "AMPLIFIED";
+
+/** One claim, as the employee and the PO team see it. Claims are no longer sent: own posts are written in Amplify. */
+export interface ExternalShare {
+  id: string;
+  /** Amplify's id for the person who sent it, the same id as GET /me `employee.employeeId`. */
+  employeeId: string;
+  campaignId?: string | null;
+  action: "OWN_POST";
+  evidenceUrl: string;
+  evidenceHost: string;
+  evidenceProvider: "linkedin" | "medium" | "other";
+  status: ExternalShareStatus;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  /** Why it was declined; shown to the employee. */
+  decisionReason?: string | null;
+  amplifiedAt?: string | null;
+  /** The employee's note for the reviewer. Absent until the API sends it. */
+  note?: string | null;
+  /** Who sent it, as Amplify recorded them. On GET /po/external-shares items only; null when unknown. */
+  employeeName?: string | null;
+  /** Their work email. On GET /po/external-shares items only; null when unknown. */
+  employeeEmail?: string | null;
+  createdAt: string;
+  version: number;
+}
+
+/** GET /po/external-shares: one page of claims, oldest first. */
+export interface ExternalSharePage {
+  items: ExternalShare[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+// ---- Own posts written in Amplify (amplify-api /own-posts, /me/own-posts) --------------------------------
+
+/** Where an own post is: waiting to go out, on LinkedIn, or not posted. */
+export type OwnPostStatus = "QUEUED" | "PUBLISHED" | "FAILED";
+
+/** Why an own post wasn't posted. */
+export type OwnPostFailureReason = "NEEDS_RECONNECT" | "PROVIDER_REJECTED" | "RETRIES_EXHAUSTED";
+
+/** One own post. The text isn't returned: Amplify keeps it only until LinkedIn has it. */
+export interface OwnPost {
+  id: string;
+  status: OwnPostStatus;
+  failureReason?: OwnPostFailureReason | null;
+  requestedAt: string;
+  publishedAt?: string | null;
+  failedAt?: string | null;
+  /** The post on LinkedIn, once published. */
+  linkedinUrl?: string | null;
+  /** It has a photo. */
+  hasPhoto?: boolean;
+  /** How many photos it has. */
+  photoCount?: number;
+  /** LinkedIn refused it with its photo (the photo may have expired): post it again. */
+  photoRefused?: boolean;
+}
+
+/** The rules a new own post must meet, with how much of the weekly limit the caller has used. */
+export interface OwnPostRules {
+  /** Own posts allowed in any 7 days; 0 = no limit. */
+  weeklyLimit: number;
+  /** Own posts the caller wrote in the last 7 days that didn't fail. */
+  usedThisWeek: number;
+  /** Fewest characters; 0 = no minimum. */
+  minLength: number;
+  /** Most characters (LinkedIn's limit). */
+  maxLength: number;
+  /** Text every post must contain, compared without case; null = none. */
+  requiredText?: string | null;
+  /** Most photos one post may carry (`own_post.max_photos`); 0 = photos are off. */
+  maxPhotos?: number;
+  /** Largest photo, bytes. */
+  photoMaxBytes?: number;
+  /** Photo types accepted. */
+  photoTypes?: string[];
+  /** Longest alt text per photo, characters. */
+  altTextMaxLength?: number;
+}
+
+/** GET /me/own-posts. */
+export interface OwnPostList {
+  items: OwnPost[];
+  rules: OwnPostRules;
+}
+
+// ---- Points (amplify-api /po/point-rules, /po/points/*, /team/{employeeId}/history, /po/people) ----------
+
+/** What a points rule or a ledger row is for. */
+export type PointAction =
+  | "REPOST"
+  | "REPOST_COMMENTARY"
+  | "SHARE"
+  | "SHARE_COMMENTARY"
+  | "OWN_POST"
+  | "OWN_POST_AMPLIFIED"
+  | "REACTION"
+  | "COMMENT"
+  | "CHALLENGE_ENTRY"
+  | "CHALLENGE_WINNER";
+
+/** One version of a points rule. `inForce` marks the version used for new activity. */
+export interface PointRule {
+  id: string;
+  action: PointAction;
+  points: number;
+  effectiveFrom: string;
+  createdBy: string;
+  createdAt: string;
+  inForce: boolean;
+}
+
+/**
+ * Where a history row stands for Coins: HELD counts toward the next Coins, PAID became Coins, ACTION_REQUIRED waits
+ * for the PO team.
+ */
+export type LedgerSettlement = "HELD" | "PAID" | "ACTION_REQUIRED";
+
+/** One points ledger row. A reversal row cancels the row named in `reversesReference`. */
+export interface LedgerEntry {
+  /** History rows only: always LEDGER (a Coins conversion is a `CoinConversion`). */
+  kind?: "LEDGER";
+  reference: string;
+  employeeId: string;
+  campaignId?: string | null;
+  sourceType: "ENGAGEMENT" | "EXTERNAL_SHARE" | "ADJUSTMENT" | "REVERSAL";
+  action?: string | null;
+  /** Signed: a removal or a reversal is negative. */
+  points: number;
+  /** The PO team's reason, on adjustment and reversal rows. The person the row belongs to sees it too. */
+  reason?: string | null;
+  reversesReference?: string | null;
+  actorId?: string;
+  createdAt: string;
+  status?: "HELD" | "PAID" | null;
+  /** History rows only: the title of the post the points were earned on. */
+  campaignTitle?: string | null;
+  /** History rows of an own post (OWN_POST) only: the post on LinkedIn; null when no valid post id was recorded. */
+  ownPostUrl?: string | null;
+  /** History rows only: the reference of the row that reversed this one; null when it stands. */
+  reversedBy?: string | null;
+  /** History rows only: where the row stands for Coins. */
+  settlement?: LedgerSettlement;
+  /** Pre-coin verification: UNVERIFIABLE rows couldn't be checked on LinkedIn and wait for the PO team. */
+  verification?: LedgerVerification | null;
+  /** UNVERIFIABLE only: why the row couldn't be checked. */
+  verificationReason?: VerificationReason | null;
+  /** On the reversal that removed an invalid activity, for the PO team only (everyone else gets null). */
+  removalReason?: RemovalReason | null;
+  /** History rows only: when the conversion paid this row; null while it is held. */
+  paidAt?: string | null;
+  /** History rows only: the `CNV-` reference of the conversion that paid this row. */
+  coinReference?: string | null;
+}
+
+/** Why the PO team removed an invalid activity. */
+export type RemovalReason = "DUPLICATE" | "NOT_A_REAL_REPOST" | "SPAM" | "OTHER";
+
+/** Whether the LinkedIn activity behind a row was checked before it converts to Coins. */
+export type LedgerVerification = "VERIFIED" | "REMOVED" | "UNVERIFIABLE" | "PO_CLEARED";
+
+/** Why a row couldn't be checked on LinkedIn. */
+export type VerificationReason =
+  | "NO_TOKEN"
+  | "TOKEN_EXPIRED"
+  | "NOT_PERMITTED"
+  | "NO_ACTIVITY"
+  | "SOURCE_NOT_FOUND"
+  | "MEMBER_ERASED";
+
+/** GET /po/points/action-required: a row waiting for the PO team, with whose it is. */
+export interface ActionRequiredItem extends LedgerEntry {
+  employeeName?: string | null;
+  employeeEmail?: string | null;
+}
+
+/** One page of action-required rows, oldest first. */
+export interface ActionRequiredPage {
+  items: ActionRequiredItem[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+/** A Coins conversion's transfer: SENT, or IN_PROGRESS while the WSO2 Coins transfer isn't confirmed. */
+export type CoinConversionStatus = "SENT" | "IN_PROGRESS";
+
+/** One Coins conversion in GET /team/{employeeId}/history: `points` converted became `coins`. */
+export interface CoinConversion {
+  kind: "COIN_CONVERSION";
+  /** The conversion's `CNV-` reference; the ledger rows it paid carry it as `coinReference`. */
+  reference: string;
+  employeeId: string;
+  /** Points converted (whole blocks). */
+  points: number;
+  /** When the Coins were sent, else when the transfer was attempted. */
+  createdAt: string;
+  coins: number;
+  conversionStatus: CoinConversionStatus;
+  /** The WSO2 Coins transfer reference once SENT; null for teammates. */
+  transferReference?: string | null;
+}
+
+/** One row of GET /team/{employeeId}/history: a ledger row or a Coins conversion. */
+export type HistoryItem = LedgerEntry | CoinConversion;
+
+/** GET /team/{employeeId}/history: one page of a person's ledger rows, newest first. `total` counts rows. */
+export interface PointsHistory {
+  employeeId: string;
+  page: number;
+  size: number;
+  total: number;
+  /** The person's all-time points: every row, not only this page. */
+  totalPoints?: number;
+  /** Their points not yet paid out as Coins. */
+  heldPoints?: number;
+  items: HistoryItem[];
+}
+
+/** POST /po/points/adjustments. */
+export interface PointsAdjustment {
+  employeeId: string;
+  /** Signed, not zero, within ±10,000. */
+  points: number;
+  reason: string;
+}
+
+/** One match from GET /po/people: someone who has used Amplify. */
+export interface AmplifyPersonMatch {
+  employeeId: string;
+  displayName: string | null;
+  email: string;
+}
+
+// ---- Coins and settings (amplify-api /me/points, /point-values, /po/settings, /admin/settings) -------------
+
+/** How often points become Coins: on the 1st of each month, every Monday, or every day. */
+export type CoinSchedule = "MONTHLY" | "WEEKLY" | "DAILY";
+
+/** POST /me/coins/wallet, and GET /me/points `coins.wallet`: the caller's WSO2 Coins wallet as Amplify captured it. */
+export interface CoinWallet {
+  /** Masked: the first 6 and last 4 characters, e.g. `0x12ab…9f3c`. */
+  walletAddress: string;
+  capturedAt: string;
+}
+
+/** GET /me/points `coins`: the conversion rate and schedule, and the caller's progress toward the next Coins. */
+export interface CoinsStanding {
+  /** False while Coins aren't sent to wallets yet; points keep counting. */
+  walletsEnabled: boolean;
+  /** Points in one conversion block. */
+  blockPoints: number;
+  /** Coins one block becomes. */
+  blockCoins: number;
+  schedule: CoinSchedule;
+  /** Points not yet paid out as Coins. */
+  heldPoints: number;
+  /** What the last conversion carried over (a part block, or what a cap held back); counts toward the next block. */
+  carryPoints: number;
+  /** Points toward the next block (held plus carry), 0 to `blockPoints - 1`. */
+  pointsTowardNext: number;
+  /** Coins the conversion has sent to the caller. */
+  coinsReceived: number;
+  /** The captured wallet (masked); null until POST /me/coins/wallet has found one. */
+  wallet: CoinWallet | null;
+}
+
+/** GET /me/points: the caller's standing for one period, and their Coins. */
+export interface MyPoints {
+  /** The period asked for: `ALL`, `YYYY-MM` or `YYYY-Qn`. */
+  period: string;
+  standing: PersonalStanding;
+  coins: CoinsStanding;
+  monthly: { month: string; points: number; actions: number }[];
+}
+
+/** GET /point-values `values`: the points each action earns today, by action. Actions without a rule are absent. */
+export type PointValues = Partial<Record<PointAction, number>>;
+
+/** One setting as GET /po/settings and GET /admin/settings list it. */
+export interface AmplifySetting {
+  key: string;
+  /** A JSON number, boolean or string. */
+  value: unknown;
+  /** Sent back with a change; a stale one is refused with 409 VERSION_CONFLICT. */
+  version: number;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+/** GET and PUT /po/settings and /admin/settings. */
+export interface SettingList {
+  settings: AmplifySetting[];
+  /** Only on a PUT that changed a schedule setting. */
+  schedulerSync?: "SYNCED" | "PENDING" | "NOT_CONFIGURED";
+  /** `/admin/settings` only: whether the WSO2 Coins service is set up (shown beside Send Coins to wallets). */
+  coins?: CoinsServiceStatus;
+}
+
+/** A dependency's circuit breaker; NOT_CONFIGURED = no URL or client in this deployment. */
+export type BreakerState = "CLOSED" | "HALF_OPEN" | "OPEN" | "NOT_CONFIGURED";
+
+/** GET /admin/settings `coins`: whether the WSO2 Coins service is configured, and its breaker. */
+export interface CoinsServiceStatus {
+  connected: boolean;
+  breaker: BreakerState;
+}
+
+/** One change in PUT /po/settings or /admin/settings: the new value and the version it was read at. */
+export interface SettingChange {
+  key: string;
+  value: number | boolean | string;
+  version: number;
 }
 
 /** One person on a closed month's final board (GET /admin/leaderboard/months/{month}). */

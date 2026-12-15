@@ -42,18 +42,18 @@ import type {
   SwagStoreWallet,
 } from "../api/swagStoreTypes";
 
-/** A shopper with no store role. */
 const PHOTO_PRODUCT = "0192f3a4-0000-7000-8000-0000000000d1";
 
 /** A product photo as the API sends it: a blob path and a signed URL. */
 export function photo(view: SwagStorePhotoView, overrides: Partial<SwagStoreProductImage> = {}): SwagStoreProductImage {
   const path = `products/${PHOTO_PRODUCT}/${view}-3f9a2c1d.jpg`;
-  return { view, path, url: `https://acc.blob.core.windows.net/swag-store-assets/${path}?sig=test`, alt: "", ...overrides };
+  return { view, path, url: `https://storage.example.com/swag-store-assets/${path}?sig=test`, alt: "", ...overrides };
 }
 
+/** A shopper with no store role. */
 export function me(overrides: Partial<SwagStoreMe> = {}): SwagStoreMe {
   return {
-    email: "shopper@wso2.com",
+    email: "shopper@example.com",
     firstName: "Sam",
     lastName: "Shopper",
     roles: [],
@@ -291,7 +291,7 @@ export function dashboard(overrides: Partial<SwagStoreDashboard> = {}): SwagStor
       needsAttention: [
         {
           ...orderSummary({ orderNo: "SS-10490", status: "FAILED", failureCode: "payment_mismatch" }),
-          userEmail: "sam@wso2.com",
+          userEmail: "sam@example.com",
           userName: "Sam Shopper",
           attentionReason: "payment_mismatch",
         },
@@ -305,7 +305,7 @@ export function dashboard(overrides: Partial<SwagStoreDashboard> = {}): SwagStor
 export function adminOrder(overrides: Partial<SwagStoreAdminOrder> = {}): SwagStoreAdminOrder {
   return {
     ...orderSummary(),
-    userEmail: "sam@wso2.com",
+    userEmail: "sam@example.com",
     userName: "Sam Shopper",
     attentionReason: null,
     ...overrides,
@@ -316,7 +316,7 @@ export function adminOrder(overrides: Partial<SwagStoreAdminOrder> = {}): SwagSt
 export function adminOrderDetail(overrides: Partial<SwagStoreAdminOrderDetail> = {}): SwagStoreAdminOrderDetail {
   return {
     ...orderDetail(),
-    userEmail: "sam@wso2.com",
+    userEmail: "sam@example.com",
     userName: "Sam Shopper",
     attentionReason: null,
     paymentReference: "swag:ord:order-1",
@@ -330,8 +330,8 @@ export function adminOrderDetail(overrides: Partial<SwagStoreAdminOrderDetail> =
 export function adminOffice(overrides: Partial<SwagStoreAdminOffice> = {}): SwagStoreAdminOffice {
   return {
     ...office(),
+    hrOfficeId: 7,
     country: "Sri Lanka",
-    hrLocations: ["Colombo"],
     active: true,
     sort: 1,
     ...overrides,

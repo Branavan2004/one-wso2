@@ -142,6 +142,45 @@ describe("the Procurement sample data", () => {
     await expect(api.decideRequest("approval-1", { decision: "approved", comment: "", disclaimerAccepted: true })).rejects.toThrow(/not waiting/);
   });
 
+  it("keeps rejected requests out of the queue until they are asked for", async () => {
+    const api = createMockProcurementApi(user);
+    expect((await api.listTeamQueue(ALL)).items.map((r) => r.status)).not.toContain("rejected");
+    const rejected = (await api.listTeamQueue(ALL, { status: "rejected" })).items;
+    expect(rejected.length).toBeGreaterThan(0);
+    expect(rejected.every((r) => r.status === "rejected")).toBe(true);
+  });
+
+  it("narrows the queue by category, business unit and region", async () => {
+    const api = createMockProcurementApi(user);
+    const everything = (await api.listTeamQueue(ALL)).items;
+    const [first] = everything;
+    const full = await api.getRequest(first.id);
+    const sameCategory = (await api.listTeamQueue(ALL, { category: first.category })).items;
+    expect(sameCategory.map((r) => r.id)).toContain(first.id);
+    expect(sameCategory.every((r) => r.category === first.category)).toBe(true);
+    for (const [filter, field] of [
+      [{ businessUnit: full.budget.businessUnit }, "businessUnit"],
+      [{ region: full.budget.region }, "region"],
+    ] as const) {
+      const narrowed = (await api.listTeamQueue(ALL, filter)).items;
+      expect(narrowed.map((r) => r.id)).toContain(first.id);
+      for (const item of narrowed) {
+        expect((await api.getRequest(item.id)).budget[field]).toBe(filter[field as keyof typeof filter]);
+      }
+    }
+    expect((await api.listTeamQueue(ALL, { businessUnit: "BU-none" })).items).toEqual([]);
+  });
+
+  it("narrows the queue and the approvals by a search text", async () => {
+    const api = createMockProcurementApi(user);
+    const [first] = (await api.listTeamQueue(ALL)).items;
+    expect((await api.listTeamQueue(ALL, { search: first.reference!.toLowerCase() })).items.map((r) => r.id)).toEqual([first.id]);
+    expect((await api.listTeamQueue(ALL, { search: "no such request" })).items).toEqual([]);
+    expect((await api.listApprovals(ALL, undefined, "no such request")).items).toEqual([]);
+    const waiting = (await api.listApprovals(ALL)).items;
+    expect((await api.listApprovals(ALL, undefined, waiting[0].requester.name.toUpperCase())).items.map((r) => r.id)).toContain(waiting[0].id);
+  });
+
   it("queues the approved requests, and lets the team assign, unassign and prioritise one that is not the user's own", async () => {
     const api = createMockProcurementApi(user);
     expect((await api.listTeamQueue(ALL)).items.map((r) => r.id).sort()).toEqual(["approval-2", "seed-3", "team-1", "team-2"]);

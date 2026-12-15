@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useEffect, useState, type JSX, type ReactNode } from "react";
+import { useEffect, useId, useState, type JSX, type ReactNode } from "react";
 import {
   Badge,
   Box,
@@ -36,6 +36,8 @@ import type { ReportFilters } from "../api/insightsTypes";
 import {
   appliedFilters,
   DATE_FIELDS,
+  CONTRACT_LENGTHS,
+  PRIMARY_CHOICES,
   DEAL_KINDS,
   DEFAULT_FILTERS,
   moreFilterCount,
@@ -89,20 +91,65 @@ export function SearchBox({
   );
 }
 
-/** A labelled dropdown of fixed choices. */
+/**
+ * A control with its label above and an optional hint below, so a row of
+ * them lines up (the Quote Report's More filters, 2026-12-08).
+ */
+function Field({ id, label, hint, children }: { readonly id?: string; readonly label: string; readonly hint?: string; readonly children: ReactNode }): JSX.Element {
+  return (
+    <Stack spacing={0.75} sx={{ minWidth: 0 }}>
+      <Typography id={id} variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+        {label}
+      </Typography>
+      {children}
+      {hint ? (
+        <Typography variant="caption" color="text.disabled">
+          {hint}
+        </Typography>
+      ) : null}
+    </Stack>
+  );
+}
+
+/** A labelled dropdown of fixed choices; `above` puts the label above it, as Segmented does. */
 export function Choice<T extends string>({
   label: text,
   value,
   options,
   onChange,
   width = 160,
+  above = false,
+  hint,
 }: {
   readonly label: string;
   readonly value: T;
   readonly options: readonly { value: T; label: string }[];
   readonly onChange: (v: T) => void;
   readonly width?: number | string;
+  readonly above?: boolean;
+  readonly hint?: string;
 }): JSX.Element {
+  const id = useId();
+  if (above) {
+    return (
+      <Field id={id} label={text} hint={hint}>
+        <TextField
+          select
+          size="small"
+          value={value}
+          onChange={(e) => onChange(e.target.value as T)}
+          slotProps={{ select: { displayEmpty: true, labelId: id } }}
+          sx={{ width }}
+        >
+          {options.map((o) => (
+            <MenuItem key={o.value} value={o.value}>
+              {o.label}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Field>
+    );
+  }
   return (
     <TextField
       select
@@ -128,17 +175,19 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  hint,
+  tall = false,
 }: {
   readonly label: string;
   readonly value: T;
   readonly options: readonly { value: T; label: string }[];
   readonly onChange: (v: T) => void;
+  readonly hint?: string;
+  /** As tall as a small dropdown, so the two line up side by side. */
+  readonly tall?: boolean;
 }): JSX.Element {
   return (
-    <Stack spacing={0.75}>
-      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-        {text}
-      </Typography>
+    <Field label={text} hint={hint}>
       <ToggleButtonGroup
         exclusive
         size="small"
@@ -148,7 +197,8 @@ export function Segmented<T extends string>({
         }}
         aria-label={text}
         sx={{
-          "& .MuiToggleButton-root": { px: 1.5, fontWeight: 600, textTransform: "none" },
+          alignSelf: "flex-start",
+          "& .MuiToggleButton-root": { px: 1.5, fontWeight: 600, textTransform: "none", ...(tall ? { height: 40 } : {}) },
           "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": {
             bgcolor: "text.primary",
             color: "background.paper",
@@ -161,7 +211,7 @@ export function Segmented<T extends string>({
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-    </Stack>
+    </Field>
   );
 }
 
@@ -249,38 +299,74 @@ export default function ReportFilterBar({
 
       <Collapse in={open} unmountOnExit>
         <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }} aria-label="More filters" component="section">
-          <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "repeat(4, 1fr)" } }}>
-            <Group title="Deal">
-              <Choice label="Deal type" value={f.dealKind} options={DEAL_KINDS} onChange={(dealKind) => onChange({ dealKind })} width="100%" />
-              <Segmented
-                label="Channel"
-                value={f.channel}
-                options={[{ value: "", label: "All" }, { value: "DIRECT", label: "Direct" }, { value: "PARTNER", label: "Partner" }]}
-                onChange={(channel) => onChange({ channel })}
-              />
-            </Group>
-            <Group title="Approval" hint="Only quotes in approval are waiting on someone.">
-              <Choice label="Waiting on" value={f.waitingOn} options={roles} onChange={(waitingOn) => onChange({ waitingOn })} width="100%" />
-            </Group>
-            <Group title="Deal size">
-              <Choice label="Total contract value (USD)" value={f.size} options={SIZES} onChange={(size) => onChange({ size })} width="100%" />
+          {/* One control per cell, each labelled above and the same height, so the rows line up (2026-12-08). */}
+          <Box
+            sx={{
+              display: "grid",
+              columnGap: 3,
+              rowGap: 2.5,
+              alignItems: "start",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
+            }}
+          >
+            <Choice above label="Deal type" value={f.dealKind} options={DEAL_KINDS} onChange={(dealKind) => onChange({ dealKind })} width="100%" />
+            <Segmented
+              tall
+              label="Channel"
+              value={f.channel}
+              options={[{ value: "", label: "All" }, { value: "DIRECT", label: "Direct" }, { value: "PARTNER", label: "Partner" }]}
+              onChange={(channel) => onChange({ channel })}
+            />
+            <Segmented
+              tall
+              label="Contract length"
+              value={f.contractLength}
+              options={CONTRACT_LENGTHS}
+              onChange={(contractLength) => onChange({ contractLength })}
+            />
+            <Choice
+              above
+              label="Waiting on"
+              value={f.waitingOn}
+              options={roles}
+              onChange={(waitingOn) => onChange({ waitingOn })}
+              width="100%"
+              hint="Only quotes in approval are waiting on someone."
+            />
+            <Stack spacing={1} sx={{ minWidth: 0 }}>
+              <Choice above label="Total contract value (USD)" value={f.size} options={SIZES} onChange={(size) => onChange({ size })} width="100%" />
               {f.size === "custom" ? (
                 <Stack direction="row" spacing={1}>
                   <TextField size="small" type="number" label="From $" value={f.minValue} onChange={(e) => onChange({ minValue: e.target.value })} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: 0 } }} />
                   <TextField size="small" type="number" label="To $" value={f.maxValue} onChange={(e) => onChange({ maxValue: e.target.value })} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: 0 } }} />
                 </Stack>
               ) : null}
-            </Group>
-            <Group title="Dates" hint="Choose the period (or a custom range) in the top bar.">
-              <Segmented label="The period applies to" value={f.dateField} options={DATE_FIELDS} onChange={(dateField) => onChange({ dateField })} />
-            </Group>
+            </Stack>
+            <Segmented
+              tall
+              label="The period applies to"
+              value={f.dateField}
+              options={DATE_FIELDS}
+              onChange={(dateField) => onChange({ dateField })}
+              hint="Choose the period (or a custom range) in the top bar."
+            />
+            <Segmented
+              tall
+              label="Primary quote"
+              value={f.primary}
+              options={PRIMARY_CHOICES}
+              onChange={(primary) => onChange({ primary })}
+              hint="The primary quote is the one Salesforce shows for its opportunity."
+            />
           </Box>
           <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mt: 2.5, pt: 1.75, borderTop: 1, borderColor: "divider" }}>
             <Link
               component="button"
               type="button"
               color="text.secondary"
-              onClick={() => onChange({ dealKind: "", channel: "", waitingOn: "", size: "", minValue: "", maxValue: "", dateField: DEFAULT_FILTERS.dateField })}
+              onClick={() =>
+                onChange({ dealKind: "", channel: "", contractLength: "", primary: "", waitingOn: "", size: "", minValue: "", maxValue: "", dateField: DEFAULT_FILTERS.dateField })
+              }
             >
               Reset these filters
             </Link>

@@ -65,7 +65,7 @@ function renderPage(path = "/rewards/activities") {
         <Where />
         <Routes>
           <Route path="/rewards/activities" element={<ActivitiesPage />} />
-          <Route path="/rewards/claims/new" element={<h1>New claim form</h1>} />
+          <Route path="/rewards/claims/new" element={<h1>New Claim form</h1>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -168,11 +168,11 @@ describe("the Activities page", () => {
     expect(links[1]).toHaveAccessibleDescription("Take part in a hackathon");
   });
 
-  it("goes to the New claim form with the activity when Claim this is followed", async () => {
+  it("goes to the New Claim form with the activity when Claim this is followed", async () => {
     const user = userEvent.setup();
     renderPage("/rewards/activities?category=learning&sub=certifications");
     await user.click(await screen.findByRole("link", { name: "Claim this" }));
-    expect(screen.getByRole("heading", { level: 1, name: "New claim form" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "New Claim form" })).toBeInTheDocument();
     expect(where()).toBe("/rewards/claims/new?activity=external-certification");
   });
 

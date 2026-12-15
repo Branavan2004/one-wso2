@@ -171,9 +171,9 @@ describe("someone holding the ARR privilege", () => {
 // means everywhere else in this app, and why this is the case that would
 // regress silently.
 describe("someone without the ARR privilege", () => {
-  it("is refused, and told they have no MIS access at all", () => {
+  it("is refused, and told which screen they cannot open", () => {
     show("/finance/mis/arr-build");
-    expect(screen.getByText(/don't have access to finance mis/i)).toBeInTheDocument();
+    expect(screen.getByText(/don't have access to ARR Dashboard/i)).toBeInTheDocument();
   });
 });
 

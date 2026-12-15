@@ -64,7 +64,7 @@ export function isAllowedLink(raw: string | null | undefined, origins: readonly 
  * added when it has no scheme (`www.linkedin.com/...`, `//www.linkedin.com/...`), and
  * its origin is checked before any URN is read from it. A link on any other host is
  * refused, even if it carries a URN: every employee's card would link to it. Short links (`lnkd.in/...`) hide the id behind a redirect
- * and can't be read here; see `isLinkedInShortLink`.
+ * and can't be read here.
  */
 export function postUrnFromUrl(raw: string, origins: readonly string[] = DEFAULT_POST_LINK_ORIGINS): string | null {
   const value = raw.trim();
@@ -73,7 +73,7 @@ export function postUrnFromUrl(raw: string, origins: readonly string[] = DEFAULT
   if (bare) return `urn:li:${bare[1]}:${bare[2]}`;
   // Anything else is a link (https:, http:, javascript:, a protocol-relative `//host/...`, a bare `host/...`) and
   // must pass the origin check before a URN is read from it.
-  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : value.startsWith("//") ? `https:${value}` : `https://${value}`;
+  const candidate = withScheme(value);
   if (!isAllowedLink(candidate, origins)) return null;
   // Read only its path: LinkedIn's own redirects append `?highlightedUpdateUrn=urn:li:activity:…`, a different id
   // from the one in the path, and the path is the post that was linked.
@@ -89,6 +89,12 @@ export function postUrnFromUrl(raw: string, origins: readonly string[] = DEFAULT
   const slug = POST_SLUG.exec(decoded);
   if (slug && /\/posts\//i.test(decoded)) return `urn:li:${slug[1]}:${slug[2]}`;
   return null;
+}
+
+// The value as a link: as typed when it has a scheme, otherwise with `https:` (or `https://`) in front.
+function withScheme(value: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  return value.startsWith("//") ? `https:${value}` : `https://${value}`;
 }
 
 // A stray % (not a valid escape) is read as typed.
@@ -163,12 +169,6 @@ export function postRefFromPaste(
 ): { kind: PostKind; id: string } | null {
   const m = /^urn:li:([A-Za-z]+):(.+)$/.exec(postUrnFromUrl(raw, origins) ?? "");
   return m && isPostKind(m[1]) ? { kind: m[1], id: m[2] } : null;
-}
-
-/** LinkedIn's share-sheet short link (`https://lnkd.in/...`). The post id is behind a redirect, so it can't be read. */
-export function isLinkedInShortLink(raw: string): boolean {
-  const origin = originOf(raw);
-  return origin !== null && /^https?:\/\/lnkd\.in$/.test(origin);
 }
 
 /** The public URL for a post. The stored link only if its origin is allowed; otherwise built from the URN. */

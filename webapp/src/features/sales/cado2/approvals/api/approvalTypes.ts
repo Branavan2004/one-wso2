@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { BillingFrequency, DraftInput, Issue } from "@features/sales/cado2/quotes/api/quoteTypes";
+import type { BillingFrequency, DraftInput, Issue, VersionStatus } from "@features/sales/cado2/quotes/api/quoteTypes";
 
 /** Approval roles. Each is an Asgardeo group. */
 export type ApprovalRole =
@@ -176,6 +176,37 @@ export interface ApprovalInboxItem {
   readonly tcv: string;
   readonly submittedByEmail: string | null;
   readonly submittedAt: string | null;
+}
+
+/** One of the caller's decisions in "Decided by you" (D195). */
+export interface DecidedApproval {
+  readonly stepId: number;
+  /** The role decided as, e.g. "Regional Director · NA". */
+  readonly roleLabel: string;
+  readonly decision: "APPROVED" | "RETURNED";
+  readonly decidedAt: string;
+  /** Deal Desk approved it for roleLabel's approver (D120). */
+  readonly onBehalf: boolean;
+  readonly comment: string | null;
+  readonly quoteId: number;
+  readonly quoteNumber: string;
+  /** The version decided. */
+  readonly versionNumber: number;
+  readonly accountName: string | null;
+  readonly opportunityName: string | null;
+  readonly accountSalesRegion: string | null;
+  readonly currencyIsoCode: string | null;
+  /** The decided version's total. */
+  readonly tcv: string;
+  readonly submittedByEmail: string | null;
+  /** The quote now: its latest version's status and number. */
+  readonly quoteStatus: VersionStatus;
+  readonly latestVersion: number;
+}
+
+export interface DecidedApprovals {
+  readonly items: readonly DecidedApproval[];
+  readonly total: number;
 }
 
 // --- Admin matrix ----------------------------------------------------------

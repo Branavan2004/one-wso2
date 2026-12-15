@@ -15,14 +15,26 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { activity, automaticActivity, catalog, fullCatalog } from "../testing/fixtures";
+import type { RewardsApprover, RewardsCatalogActivity } from "../api/rewardsTypes";
 import {
+  activity,
+  adminActivity,
+  automaticActivity,
+  catalog,
+  fullCatalog,
+  hackathonActivity,
+  me,
+} from "../testing/fixtures";
+import {
+  activitiesIn,
   activitiesViewCodec,
   approverLabel,
+  approverLine,
   claimableCategories,
   coinRange,
   coinsLabel,
   findActivity,
+  isCatalogSlug,
   limitLabel,
   resolveSelection,
 } from "./catalogView";
@@ -71,6 +83,12 @@ describe("limitLabel", () => {
   it("ignores a blank limitText", () => {
     expect(limitLabel(activity({ maxPerYear: 1, limitText: "" }))).toBe("Once a year");
   });
+
+  it("words the limit of the catalog manager's activity the same way, which carries just those two fields", () => {
+    expect(limitLabel(adminActivity({ maxPerYear: 2 }))).toBe("Up to twice a year");
+    expect(limitLabel(adminActivity({ maxPerYear: null, limitText: "Every anniversary" }))).toBe("Every anniversary");
+    expect(limitLabel({ maxPerYear: null, limitText: null })).toBe("No yearly limit");
+  });
 });
 
 describe("approverLabel", () => {
@@ -86,6 +104,75 @@ describe("approverLabel", () => {
 
   it("says an automatic activity is added, not approved", () => {
     expect(approverLabel(automaticActivity())).toBe("Added automatically");
+  });
+});
+
+const byApprover = (approver: RewardsApprover): RewardsCatalogActivity => activity({ approver });
+
+describe("approverLine: who approves the claim for each approver type", () => {
+  describe("a lead activity", () => {
+    it("names the lead when HR was read", () => {
+      expect(approverLine(byApprover("LEAD"), me({ leadName: "Nimal Perera" }))).toBe("Your lead, Nimal Perera");
+    });
+    it("says only 'Your lead' when HR was read but names no lead", () => {
+      expect(approverLine(byApprover("LEAD"), me({ leadName: null }))).toBe("Your lead");
+    });
+    it("says only 'Your lead' when HR could not be read", () => {
+      const unread = me({ hrAvailable: false, leadName: null, house: null, employeeStatus: null, canClaim: null });
+      expect(approverLine(byApprover("LEAD"), unread)).toBe("Your lead");
+    });
+  });
+
+  describe("a House organizer or People Operations activity", () => {
+    it("names the House when HR was read", () => {
+      const line = approverLine(byApprover("HOUSE_OR_PEOPLE_OPS"), me({ house: { id: 3, name: "Phoenix" } }));
+      expect(line).toBe("The Phoenix organizer or People Operations");
+    });
+    it("says People Operations when HR was read and has no House", () => {
+      expect(approverLine(byApprover("HOUSE_OR_PEOPLE_OPS"), me({ house: null }))).toBe("People Operations");
+    });
+    it("asks for 'Your House organizer or People Operations' when HR could not be read", () => {
+      const unread = me({ hrAvailable: false, leadName: null, house: null, employeeStatus: null, canClaim: null });
+      expect(approverLine(byApprover("HOUSE_OR_PEOPLE_OPS"), unread)).toBe(
+        "Your House organizer or People Operations",
+      );
+    });
+  });
+
+  describe.each(["ORGANIZER", "ORGANIZER_OR_PEOPLE_OPS"] as const)("an %s activity", (approver) => {
+    it("points at the organizer to name below, with HR read or not", () => {
+      const unread = me({ hrAvailable: false, leadName: null, house: null, employeeStatus: null, canClaim: null });
+      expect(approverLine(byApprover(approver), me())).toBe("The organizer you name below");
+      expect(approverLine(byApprover(approver), unread)).toBe("The organizer you name below");
+    });
+    it("says People Operations when the organizer is left blank, as the backend resolves it", () => {
+      expect(approverLine(byApprover(approver), me(), false)).toBe("People Operations");
+      const unread = me({ hrAvailable: false, leadName: null, house: null, employeeStatus: null, canClaim: null });
+      expect(approverLine(byApprover(approver), unread, false)).toBe("People Operations");
+    });
+  });
+
+  describe("a People Operations activity", () => {
+    it("says People Operations, with HR read or not", () => {
+      const unread = me({ hrAvailable: false, leadName: null, house: null, employeeStatus: null, canClaim: null });
+      expect(approverLine(byApprover("PEOPLE_OPS"), me())).toBe("People Operations");
+      expect(approverLine(byApprover("PEOPLE_OPS"), unread)).toBe("People Operations");
+      expect(approverLine(hackathonActivity(), me())).toBe("People Operations");
+    });
+  });
+
+  it("does not let a named organizer, or a blank one, change an activity that takes none", () => {
+    expect(approverLine(byApprover("LEAD"), me(), false)).toBe("Your lead, Nimal Perera");
+    expect(approverLine(byApprover("PEOPLE_OPS"), me(), false)).toBe("People Operations");
+  });
+
+  it("reads 'Added automatically' for an activity nobody claims", () => {
+    expect(approverLine(automaticActivity(), me())).toBe("Added automatically");
+  });
+
+  it("never carries an email address", () => {
+    const line = approverLine(byApprover("LEAD"), me({ email: "sam.shopper@example.com" }));
+    expect(line).not.toMatch(/@/);
   });
 });
 
@@ -156,6 +243,49 @@ describe("claimableCategories", () => {
   });
 });
 
+describe("activitiesIn", () => {
+  it("collects every activity of the categories, in the catalog's order", () => {
+    const { categories } = fullCatalog();
+    const ids = activitiesIn(categories).map((a) => a.id);
+    expect(ids).toHaveLength(16);
+    expect(ids).toEqual(categories.flatMap((c) => c.subcategories.flatMap((s) => s.activities.map((a) => a.id))));
+  });
+
+  it("collects the activities of one category only", () => {
+    const [learning] = catalog().categories;
+    expect(activitiesIn([learning]).map((a) => a.id)).toEqual(["external-certification", "hackathon-win"]);
+  });
+
+  it("holds the automatic activities too, as it does not choose among them", () => {
+    expect(activitiesIn(catalog().categories).map((a) => a.automatic)).toContain(true);
+  });
+
+  it("is empty for no categories", () => {
+    expect(activitiesIn([])).toEqual([]);
+  });
+});
+
+describe("isCatalogSlug", () => {
+  it("accepts a catalog id", () => {
+    expect(isCatalogSlug("external-certification")).toBe(true);
+    expect(isCatalogSlug("learning")).toBe(true);
+    expect(isCatalogSlug("a".repeat(64))).toBe(true);
+  });
+
+  it("refuses anything that is not a slug", () => {
+    expect(isCatalogSlug("Bad_Slug")).toBe(false);
+    expect(isCatalogSlug("a--b")).toBe(false);
+    expect(isCatalogSlug("-a")).toBe(false);
+    expect(isCatalogSlug("")).toBe(false);
+    expect(isCatalogSlug("a".repeat(65))).toBe(false);
+  });
+
+  it("refuses a missing value", () => {
+    expect(isCatalogSlug(null)).toBe(false);
+    expect(isCatalogSlug(undefined)).toBe(false);
+  });
+});
+
 describe("activitiesViewCodec", () => {
   it("reads the category and sub-category slugs", () => {
     expect(activitiesViewCodec.parse("category=learning&sub=hackathons")).toEqual({
@@ -210,8 +340,10 @@ describe("resolveSelection", () => {
     expect(resolveSelection(categories, { category: "learning", sub: "nope" }).subcategory).toBeUndefined();
     // A real sub-category, but of another category.
     expect(resolveSelection(categories, { category: "learning", sub: "house-roles" }).subcategory).toBeUndefined();
-    // A sub-category with no category falls back with it.
+    // With no category the first one is used, and the sub-category is looked up in it: "hackathons" is not in House.
     expect(resolveSelection(categories, { category: "", sub: "hackathons" }).subcategory).toBeUndefined();
+    // One that House holds is found there, whatever the address says about the category.
+    expect(resolveSelection(categories, { category: "", sub: "house-roles" }).subcategory?.id).toBe("house-roles");
   });
 
   it("selects nothing when there are no categories", () => {

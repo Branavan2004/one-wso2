@@ -26,7 +26,6 @@ async function load(
   preview: {
     quickquote?: boolean;
     nda?: boolean;
-    procurement?: boolean;
     flightDeck?: boolean;
     salesDashboard?: boolean;
   } = {},
@@ -58,7 +57,7 @@ describe("Finance MIS's rail entries", () => {
       .filter((id) => id.startsWith("mis-"));
 
   it("are present with no preview flags set", async () => {
-    expect(misIdsIn(await load({}))).toEqual(["mis-arr-build", "mis-analysis"]);
+    expect(misIdsIn(await load({}))).toEqual(["mis-arr-build", "mis-analysis", "mis-top-line"]);
   });
 });
 
@@ -121,39 +120,26 @@ describe("the Sales perspective", () => {
 
 // CadO2 lands behind its own flag, as a whole, inside the Sales perspective.
 describe("Procurement's rail entries", () => {
-  const procurementGroupIn = (perspectives: Perspectives) =>
-    perspectives.findPerspectiveByKey("me")?.sections?.find((s) => s.id === "sec-app-procurement");
-
-  it("are one Procurement entry under Me once the flag is on", async () => {
-    const entry = procurementGroupIn(await load({ procurement: true }));
+  it("are one Procurement entry under Me", async () => {
+    const entry = (await load({}))
+      .findPerspectiveByKey("me")
+      ?.sections?.find((s) => s.id === "sec-app-procurement");
     expect(entry?.label).toBe("Procurement");
     expect(entry?.children?.map((c) => [c.label, c.path, c.requires])).toEqual([
       ["Procurement", "/me/procurement", undefined],
     ]);
   });
-
-  it("are gone when the flag is off, or never mentioned", async () => {
-    for (const preview of [{ procurement: false }, {}]) {
-      expect(procurementGroupIn(await load(preview))).toBeUndefined();
-    }
-  });
 });
 
 describe("the Procurement perspective", () => {
-  it("is a perspective of its own, with the team's queue, once the flag is on", async () => {
-    const perspective = (await load({ procurement: true })).findPerspectiveByKey("procurement");
+  it("is a perspective of its own, with the team's queue", async () => {
+    const perspective = (await load({})).findPerspectiveByKey("procurement");
     expect(perspective).toMatchObject({ label: "Procurement", path: "/procurement", externallyGated: true, forwardsToFirstItem: true });
     expect(perspective?.sections?.flatMap((s) => s.children ?? []).map((c) => [c.label, c.path])).toEqual([
       ["Requests", "/procurement/requests"],
       ["Approvals", "/procurement/approvals"],
       ["Settings", "/procurement/settings"],
     ]);
-  });
-
-  it("is not there when the flag is off, or never mentioned", async () => {
-    for (const preview of [{ procurement: false }, {}]) {
-      expect((await load(preview)).findPerspectiveByKey("procurement")).toBeUndefined();
-    }
   });
 });
 
@@ -207,17 +193,17 @@ describe("CadO2's rail entries", () => {
   });
 });
 
-describe("the Ask Sales rail entry", () => {
+describe("the AI Wingman rail entry", () => {
   const salesIdsIn = (perspectives: Perspectives) =>
     (perspectives.findPerspectiveByKey("sales")?.sections ?? []).map((section) => section.id);
 
-  it("is an Ask Sales row in a Sales Pitstop group, after Echo, with no preview flags set", async () => {
+  it("is an AI Wingman row in a Sales Pitstop group, after Echo, with no preview flags set", async () => {
     const perspectives = await load({});
     const group = perspectives.findPerspectiveByKey("sales")?.sections?.find((s) => s.id === "sales-pitstop");
     expect(group?.label).toBe("Sales Pitstop");
     expect(group?.alwaysGroup).toBe(true);
     expect(group?.children?.map((c) => [c.id, c.label, c.path])).toEqual([
-      ["sales-library", "Ask Sales", "/sales/library"],
+      ["sales-library", "AI Wingman", "/sales/library"],
     ]);
     expect(salesIdsIn(perspectives)).toEqual(["sales-deals", "sales-echo", "sales-pitstop"]);
   });
@@ -252,7 +238,7 @@ describe("Flight Deck in the Sales rail, behind its flag", () => {
   const salesIdsIn = (perspectives: Perspectives) =>
     (perspectives.findPerspectiveByKey("sales")?.sections ?? []).map((section) => section.id);
 
-  it("replaces the Sales Pitstop group with a Flight Deck group of Home, Library and Ask Sales, and an Admin Panel group after it", async () => {
+  it("replaces the Sales Pitstop group with a Flight Deck group of Home, Library and AI Wingman, and an Admin Panel group after it", async () => {
     const perspectives = await load({ flightDeck: true });
     expect(salesIdsIn(perspectives)).toEqual(["sales-deals", "sales-echo", "sales-flight-deck", "sales-admin-panel"]);
     const sections = perspectives.findPerspectiveByKey("sales")?.sections ?? [];
@@ -262,7 +248,7 @@ describe("Flight Deck in the Sales rail, behind its flag", () => {
     expect(group?.children?.map((c) => [c.id, c.label, c.path])).toEqual([
       ["sales-flight-deck-home", "Home", "/sales/flight-deck"],
       ["sales-flight-deck-library", "Library", "/sales/flight-deck/library"],
-      ["sales-library", "Ask Sales", "/sales/flight-deck/search"],
+      ["sales-library", "AI Wingman", "/sales/flight-deck/search"],
     ]);
     const admin = sections.find((s) => s.id === "sales-admin-panel");
     expect(admin?.label).toBe("Admin Panel");
@@ -301,7 +287,7 @@ describe("The Sales rail across the `flightDeck` and `salesDashboard` flags", ()
       const perspectives = await load(preview);
       expect(idsOf(perspectives)).toEqual(["sales-deals", "sales-echo", "sales-pitstop"]);
       const paths = sectionsOf(perspectives).flatMap((section) => [section.path, ...(section.children ?? []).map((c) => c.path)]);
-      expect(paths).not.toContain("/sales/dashboard");
+      expect(paths).not.toContain("/sales/overview");
       expect([...perspectives.SALES_ITEM_IDS]).toEqual(["sales-deals", "sales-echo", "sales-meetings", "sales-echo-stats"]);
     }
   });
@@ -315,39 +301,62 @@ describe("The Sales rail across the `flightDeck` and `salesDashboard` flags", ()
     ]);
   });
 
-  it("with only `salesDashboard` on opens on the Overview, then Operations, then the Sales Pitstop group", async () => {
+  it("with only `salesDashboard` on opens on the Overview, then Opportunities, Echo, then the Sales Pitstop group", async () => {
     const perspectives = await load({ salesDashboard: true });
-    expect(idsOf(perspectives)).toEqual(["sales-dashboard", "sales-operations", "sales-pitstop"]);
+    expect(idsOf(perspectives)).toEqual(["sales-dashboard", "sales-deals", "sales-echo", "sales-pitstop"]);
     const dashboard = sectionsOf(perspectives)[0];
-    expect([dashboard.label, dashboard.path]).toEqual(["Overview", "/sales/dashboard"]);
+    expect([dashboard.label, dashboard.path]).toEqual(["Overview", "/sales/overview"]);
     expect(dashboard.children).toBeUndefined();
     // Sales forwards to its first visible row, so with the flag on that is the Overview.
     expect(perspectives.findPerspectiveByKey("sales")?.forwardsToFirstItem).toBe(true);
   });
 
-  it("with both on has Overview, Operations, Flight Deck and Admin Panel, in that order", async () => {
-    expect(idsOf(await load({ flightDeck: true, salesDashboard: true }))).toEqual([
+  it("with both on is Overview, Opportunities, Echo, Flight Deck, then QuickQuote", async () => {
+    expect(idsOf(await load({ flightDeck: true, salesDashboard: true, quickquote: true }))).toEqual([
       "sales-dashboard",
-      "sales-operations",
+      "sales-deals",
+      "sales-echo",
       "sales-flight-deck",
-      "sales-admin-panel",
+      "sec-app-cado2",
     ]);
   });
 
-  it("puts Opportunities, Calls and Stats in Operations, with the ids they always had", async () => {
-    const group = sectionsOf(await load({ salesDashboard: true })).find((s) => s.id === "sales-operations");
-    expect(group?.label).toBe("Operations");
-    expect(group?.alwaysGroup).toBe(true);
-    expect(group?.children?.map((c) => [c.id, c.label, c.path])).toEqual([
-      ["sales-deals", "Opportunities", "/sales/deals"],
+  it("keeps Opportunities as a row of its own and Calls and Insights in Echo, with the ids they always had", async () => {
+    const sections = sectionsOf(await load({ salesDashboard: true }));
+    expect(sections.find((s) => s.id === "sales-deals")).toMatchObject({ label: "Opportunities", path: "/sales/deals" });
+    const echo = sections.find((s) => s.id === "sales-echo");
+    expect(echo?.label).toBe("Echo");
+    expect(echo?.alwaysGroup).toBe(true);
+    expect(echo?.children?.map((c) => [c.id, c.label, c.path])).toEqual([
       ["sales-meetings", "Calls", "/sales/meetings"],
-      ["sales-echo-stats", "Stats", "/sales/echo-stats"],
+      ["sales-echo-stats", "Insights", "/sales/echo-stats"],
     ]);
   });
 
-  it("gates Operations and its rows through the Sales gate, and leaves the Overview to nobody's gate", async () => {
+  it("puts Home, Library, AI Wingman, Insights and Admin in Flight Deck, with no Admin Panel group", async () => {
+    const sections = sectionsOf(await load({ flightDeck: true, salesDashboard: true }));
+    expect(sections.find((s) => s.id === "sales-admin-panel")).toBeUndefined();
+    const group = sections.find((s) => s.id === "sales-flight-deck");
+    expect(group?.children?.map((c) => [c.id, c.label, c.path])).toEqual([
+      ["sales-flight-deck-home", "Home", "/sales/flight-deck"],
+      ["sales-flight-deck-library", "Library", "/sales/flight-deck/library"],
+      ["sales-library", "AI Wingman", "/sales/flight-deck/search"],
+      ["sales-admin-panel-insights", "Insights", "/sales/admin-panel/insights"],
+      ["sales-admin-panel-admin", "Admin", "/sales/admin-panel"],
+    ]);
+  });
+
+  it("lights Admin on both admin screens and Insights on its own", async () => {
+    const sections = sectionsOf(await load({ flightDeck: true, salesDashboard: true }));
+    const lit = (pathname: string) => activeItemId({ sections, pathname, overviewPath: "/sales", overviewId: "overview" });
+    expect(lit("/sales/admin-panel/flight-deck-editor")).toBe("sales-admin-panel-admin");
+    expect(lit("/sales/admin-panel/smart-search-index")).toBe("sales-admin-panel-admin");
+    expect(lit("/sales/admin-panel/insights")).toBe("sales-admin-panel-insights");
+  });
+
+  it("gates Opportunities and Echo through the Sales gate whichever shape the rail has, and leaves the Overview to nobody's gate", async () => {
     const { SALES_ITEM_IDS } = await load({ salesDashboard: true, flightDeck: true, quickquote: true });
-    expect([...SALES_ITEM_IDS]).toEqual(["sales-operations", "sales-deals", "sales-meetings", "sales-echo-stats"]);
+    expect([...SALES_ITEM_IDS]).toEqual(["sales-deals", "sales-echo", "sales-meetings", "sales-echo-stats"]);
     expect(SALES_ITEM_IDS.has("sales-dashboard")).toBe(false);
     expect(SALES_ITEM_IDS.has("sales-flight-deck")).toBe(false);
   });
@@ -355,7 +364,7 @@ describe("The Sales rail across the `flightDeck` and `salesDashboard` flags", ()
   it("lights the Overview on its own address and Opportunities on a deal, not the other way round", async () => {
     const sections = sectionsOf(await load({ salesDashboard: true }));
     const lit = (pathname: string) => activeItemId({ sections, pathname, overviewPath: "/sales", overviewId: "overview" });
-    expect(lit("/sales/dashboard")).toBe("sales-dashboard");
+    expect(lit("/sales/overview")).toBe("sales-dashboard");
     expect(lit("/sales/deals")).toBe("sales-deals");
     expect(lit("/sales/deals/006A")).toBe("sales-deals");
     expect(lit("/sales/meetings/12")).toBe("sales-meetings");
@@ -365,7 +374,8 @@ describe("The Sales rail across the `flightDeck` and `salesDashboard` flags", ()
   it("sits before CadO2 when that flag is on too", async () => {
     expect(idsOf(await load({ salesDashboard: true, quickquote: true }))).toEqual([
       "sales-dashboard",
-      "sales-operations",
+      "sales-deals",
+      "sales-echo",
       "sales-pitstop",
       "sec-app-cado2",
     ]);
@@ -592,7 +602,11 @@ describe("the Marketing Ops rail", () => {
       (sections.find((section) => section.children?.some((c) => c.path === "/marketing-ops/admin/utm"))?.children ?? []).map((c) => c.path);
     expect(adminPaths(await marketingSections({}))).not.toContain("/marketing-ops/admin/isac-data");
     const on = adminPaths(await marketingSections({ isac: true }));
-    expect(on.slice(-2)).toEqual(["/marketing-ops/admin/isac-data", "/marketing-ops/admin/isac-activity"]);
+    expect(on.slice(-3)).toEqual([
+      "/marketing-ops/admin/isac-data",
+      "/marketing-ops/admin/isac-activity",
+      "/marketing-ops/admin/isac-industry-mapping",
+    ]);
   });
 });
 
@@ -633,7 +647,8 @@ describe("the Swag Store perspective", () => {
       ["swag-store-admin-orders", "Orders", "/people-ops/swag-store/orders"],
       ["swag-store-admin-products", "Products", "/people-ops/swag-store/products"],
       ["swag-store-admin-demand", "Demand", "/people-ops/swag-store/demand"],
-      ["swag-store-admin-settings", "Settings", "/people-ops/swag-store/settings/offices"],
+      ["swag-store-admin-locations", "Locations", "/people-ops/swag-store/locations"],
+      ["swag-store-admin-reports", "Reports", "/people-ops/swag-store/reports"],
     ]);
     expect(on.findPerspectiveByPath("/people-ops/swag-store/dashboard")?.key).toBe("people");
   });
@@ -694,5 +709,23 @@ describe("the Rewards perspective", () => {
   it("owns every Rewards page, so a claim opened by number keeps the Rewards rail", async () => {
     const perspectives = await loadWithRewards(true);
     expect(perspectives.findPerspectiveByPath("/rewards/claims/RW-0012")?.key).toBe("rewards");
+  });
+
+  it("puts the Rewards admin group in People Ops only while the flag is on", async () => {
+    const off = await loadWithRewards(false);
+    expect(off.findPerspectiveByKey("people")?.sections?.some((s) => s.id === "rewards-admin")).toBe(false);
+
+    const on = await loadWithRewards(true);
+    const people = on.findPerspectiveByKey("people");
+    const group = people?.sections?.find((s) => s.id === "rewards-admin");
+    expect(group).toMatchObject({ label: "Rewards", alwaysGroup: true });
+    expect(group?.children?.map((c) => [c.id, c.label, c.path])).toEqual([
+      ["rewards-admin-approvals", "Approvals", "/people-ops/rewards/approvals"],
+      ["rewards-admin-payments", "Payments", "/people-ops/rewards/payments"],
+      ["rewards-admin-catalog", "Catalog", "/people-ops/rewards/catalog"],
+    ]);
+    expect(on.findPerspectiveByPath("/people-ops/rewards/approvals/RW-0012")?.key).toBe("people");
+    expect(on.findPerspectiveByPath("/people-ops/rewards/payments")?.key).toBe("people");
+    expect(on.findPerspectiveByPath("/people-ops/rewards/catalog/history")?.key).toBe("people");
   });
 });

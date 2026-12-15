@@ -15,7 +15,7 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { isFullPageLocation, isRaillessLocation } from "./fullPageRoutes";
+import { isEdgeToEdgeLocation, isFullPageLocation, isRaillessLocation } from "./fullPageRoutes";
 
 describe("isFullPageLocation", () => {
   it("drops the shell for an entry read as an article", () => {
@@ -59,5 +59,17 @@ describe("isRaillessLocation", () => {
 
   it("keeps the shell itself: the search page is not a full page", () => {
     expect(isFullPageLocation({ pathname: "/search", search: "?q=legal" })).toBe(false);
+  });
+});
+
+describe("isEdgeToEdgeLocation", () => {
+  it("gives Novera the content area edge to edge, with or without an open chat", () => {
+    expect(isEdgeToEdgeLocation({ pathname: "/novera" })).toBe(true);
+  });
+
+  it("keeps the padding and scrolling for every other page", () => {
+    expect(isEdgeToEdgeLocation({ pathname: "/legal/nda" })).toBe(false);
+    expect(isEdgeToEdgeLocation({ pathname: "/novera-something" })).toBe(false);
+    expect(isEdgeToEdgeLocation({ pathname: "/search" })).toBe(false);
   });
 });

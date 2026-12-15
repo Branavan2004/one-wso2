@@ -111,12 +111,27 @@ beforeEach(() => {
 
 describe("RequestDetailPage", () => {
   it("offers to cancel a submitted or rejected request, and no other", () => {
-    for (const [status, offered] of [["submitted", true], ["rejected", true], ["approved", false], ["cancelled", false]] as const) {
+    for (const [status, offered] of [["draft", false], ["submitted", true], ["rejected", true], ["approved", false], ["cancelled", false]] as const) {
       state.requests = { "1": request("1", { status }) };
       const { unmount } = renderAt("/me/procurement/requests/1");
       expect(screen.queryByRole("button", { name: "Cancel request" }) !== null).toBe(offered);
       unmount();
     }
+  });
+
+  it("offers the requester of a draft to edit and submit it, and nobody else", async () => {
+    state.requests = { "1": request("1", { status: "draft", reference: null, submittedAt: null }) };
+    state.signedIn = { email: "Other@example.com" };
+    const { unmount } = renderAt("/me/procurement/requests/1");
+    expect(screen.queryByRole("button", { name: /^Edit and/ })).toBeNull();
+    unmount();
+    state.signedIn = me;
+    const user = userEvent.setup();
+    renderAt("/me/procurement/requests/1");
+    expect(screen.queryByText("This request is read-only in its current state.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit and resubmit" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Edit and submit" }));
+    expect(screen.getByRole("button", { name: "Cancel editing" })).toBeInTheDocument();
   });
 
   it("offers Cancel and Edit only to the requester, whatever the case of the email, and hides them when who you are is not known", () => {

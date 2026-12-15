@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { FlightDeckRoute } from "../api/flightDeckTypes";
-import { findRoute, findRouteOrNamed, flattenRoutes, normalPath, salesAssetRoutes, visibleChildren } from "./routeTree";
+import { findProductBySlug, findRoute, findRouteOrNamed, flattenRoutes, isProductPage, normalPath, salesAssetRoutes, visibleChildren } from "./routeTree";
 
 const route = (routeId: number, path: string, over: Partial<FlightDeckRoute> = {}): FlightDeckRoute => ({ routeId, path, menuItem: `Page ${routeId}`, routeOrder: routeId, children: [], isRouteVisible: true, ...over });
 
@@ -152,5 +152,55 @@ describe("a tree with entries that aren't pages", () => {
   it("answers with nothing for a tree that isn't a list", () => {
     expect(findRoute("x" as unknown as FlightDeckRoute[], "/ok")).toBeUndefined();
     expect(flattenRoutes({} as unknown as FlightDeckRoute[])).toEqual([]);
+  });
+});
+
+describe("isProductPage", () => {
+  const products: FlightDeckRoute[] = [
+    route(3, "/products", { children: [route(31, "/products/api", { children: [route(311, "/products/api/deep")] }), route(32, "/products/old", { isRouteVisible: false })] }),
+    route(4, "/essential"),
+  ];
+
+  it("is true for a page directly under Products, hidden or not", () => {
+    expect(isProductPage(products, 31)).toBe(true);
+    expect(isProductPage(products, 32)).toBe(true);
+  });
+
+  it("is false for Products itself, a page under a product, any other page, and a page that is not there", () => {
+    for (const id of [3, 311, 4, 999]) expect(isProductPage(products, id)).toBe(false);
+  });
+
+  it("is false when there is no tree or no Products page", () => {
+    expect(isProductPage(undefined, 31)).toBe(false);
+    expect(isProductPage([route(4, "/essential")], 4)).toBe(false);
+  });
+
+  it("finds Products by its name when its address is different", () => {
+    expect(isProductPage([route(3, "/other", { menuItem: "Products", children: [route(31, "/other/a")] })], 31)).toBe(true);
+  });
+});
+
+describe("findProductBySlug", () => {
+  const products: FlightDeckRoute[] = [
+    route(3, "/products", { children: [route(31, "/products/api-manager", { children: [route(311, "/products/api-manager/deep")] }), route(32, "/products/Old-One", { isRouteVisible: false })] }),
+    route(4, "/essential", { children: [route(41, "/essential/api-manager")] }),
+  ];
+
+  it("finds a product by the last part of its page's path, whatever the case, hidden or not", () => {
+    expect(findProductBySlug(products, "api-manager")?.routeId).toBe(31);
+    expect(findProductBySlug(products, "API-Manager")?.routeId).toBe(31);
+    expect(findProductBySlug(products, "old-one")?.routeId).toBe(32);
+  });
+
+  it("finds only pages directly under Products, not a page under a product or under another page", () => {
+    expect(findProductBySlug(products, "deep")).toBeUndefined();
+    expect(findProductBySlug(products, "essential")).toBeUndefined();
+    expect(findProductBySlug(products, "products")).toBeUndefined();
+  });
+
+  it("finds nothing for an empty name, an unknown one, no tree or no Products page", () => {
+    for (const slug of ["", "  ", "nope"]) expect(findProductBySlug(products, slug)).toBeUndefined();
+    expect(findProductBySlug(undefined, "api-manager")).toBeUndefined();
+    expect(findProductBySlug([route(4, "/essential", { children: [route(41, "/essential/a")] })], "a")).toBeUndefined();
   });
 });

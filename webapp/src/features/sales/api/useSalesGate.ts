@@ -71,9 +71,13 @@ export interface SalesRailGate {
  * Shows the rows only once meet-app has let the caller in, exactly like useMarketingOpsGate
  * and useSecurityGate: hidden while the answer is in flight (so they never flash in for
  * someone refused), hidden on a 403 (no access), and hidden when the check itself failed --
- * failing closed, as those gates do. A failure is also reported through isError, so it is
- * surfaced as "couldn't check" rather than read as "no access". With no backend URL configured
- * the rows stay: there is nothing to ask, and the page explains what is missing.
+ * failing closed, as those gates do, when there is no answer to fall back on. Once meet-app
+ * has let the caller in -- earlier in this tab, or on a visit this browser remembers -- a
+ * check that got no answer (held, timed out, a network failure or a 5xx) keeps the rows; a
+ * 403, 401 or other 4xx still hides them. See useSalesUserInfo. A failure is also reported
+ * through isError, so it is surfaced as "couldn't check" rather than read as "no access". With
+ * no backend URL configured the rows stay: there is nothing to ask, and the page explains what
+ * is missing.
  *
  * `enabled` so the request is only made while Sales is the open perspective.
  *

@@ -15,7 +15,7 @@
 // under the License.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { leaveServiceUrls, parServiceUrls, promotionServiceUrls } from "@config/apiConfig";
+import { isacServiceUrls, leaveServiceUrls, parServiceUrls, promotionServiceUrls } from "@config/apiConfig";
 
 // statusArray's comma must stay unencoded, or the backend won't split it.
 // These pin the exact query string so a switch back to URLSearchParams
@@ -208,5 +208,12 @@ describe("leaveServiceUrls.handoverAvailability", () => {
     expect(leaveServiceUrls.handoverAvailability(["john+cover@example.com"], "2027-01-04", "2027-01-08")).toContain(
       "emails=john%2Bcover%40example.com",
     );
+  });
+});
+
+describe("isacServiceUrls industry mapping", () => {
+  it("encodes the prefix and the search term", () => {
+    expect(isacServiceUrls.industryPrefix("33/1")).toMatch(/\/admin\/industry-mapping\/prefixes\/33%2F1$/);
+    expect(isacServiceUrls.industryNaics("food & drink")).toMatch(/\/admin\/industry-mapping\/naics\?q=food\+%26\+drink$/);
   });
 });

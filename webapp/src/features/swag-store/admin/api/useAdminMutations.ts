@@ -15,13 +15,22 @@
 // under the License.
 
 import { hashKey, useMutation, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
-import { authedDelete, authedPatch, authedPost, authedPostText, authedPut, fetchWithReauth, HttpError } from "@api/http";
+import {
+  authedDelete,
+  authedPatch,
+  authedPost,
+  authedPostText,
+  authedPostTextWithHeaders,
+  authedPut,
+  fetchWithReauth,
+  HttpError,
+} from "@api/http";
 import { swagStoreServiceUrls } from "@config/apiConfig";
 import { useSwagStoreBasis } from "../../api/swagStoreBasis";
 import type {
   SwagStoreAdminOffice,
   SwagStoreAdminProduct,
-  SwagStoreOfficeInput,
+  SwagStoreOfficePatch,
   SwagStoreOptionsInput,
   SwagStoreOrderPatch,
   SwagStorePhotoUpload,
@@ -92,23 +101,99 @@ export function useExportOrders(): UseMutationResult<void, Error, AdminOrdersVie
   });
 }
 
-/** Add an office (POST) or replace one (PATCH with the whole office). */
-export function useSaveOffice(): UseMutationResult<void, Error, { id?: string; office: SwagStoreOfficeInput }> {
+/** The CSV reports Fulfilment Ops can download. */
+export type SwagStoreReport = "product-sales" | "user-purchases" | "top-spenders";
+
+export interface SwagStoreReportRequest {
+  readonly report: SwagStoreReport;
+  readonly body: Readonly<Record<string, unknown>>;
+  readonly fileName: string;
+  /** Save no file when the report holds only its header row; the result says so. */
+  readonly skipEmpty?: boolean;
+}
+
+/** What a report download did. */
+export interface SwagStoreReportResult {
+  /** False when the report held only its header row and `skipEmpty` was asked for. */
+  readonly saved: boolean;
+  /**
+   * True when the backend says it left rows out (the user-purchases report keeps its newest 5,000 lines). False
+   * also when the header can't be read: the gateway must expose it through CORS too.
+   */
+  readonly truncated: boolean;
+}
+
+/** The backend's mark on a report it cut short. */
+const REPORT_TRUNCATED_HEADER = "X-Report-Truncated";
+
+/** True when the CSV has a row after its header row. */
+const hasRows = (csv: string) => {
+  const firstBreak = csv.indexOf("\n");
+  return firstBreak !== -1 && csv.slice(firstBreak + 1).trim() !== "";
+};
+
+/** Download a report: a POST asked for as `text/csv`, saved as a file. */
+export function useDownloadReport(): UseMutationResult<SwagStoreReportResult, Error, SwagStoreReportRequest> {
+  const { getToken } = useSwagStoreBasis();
+  return useMutation<SwagStoreReportResult, Error, SwagStoreReportRequest>({
+    mutationFn: async ({ report, body, fileName, skipEmpty }) => {
+      const { text, headers } = await authedPostTextWithHeaders(
+        swagStoreServiceUrls.admin.report(report),
+        await getToken(),
+        body,
+        { Accept: "text/csv" },
+      );
+      const truncated = headers.get(REPORT_TRUNCATED_HEADER) === "true";
+      if (skipEmpty && !hasRows(text)) return { saved: false, truncated };
+      saveCsv(fileName, text);
+      return { saved: true, truncated };
+    },
+  });
+}
+
+/**
+ * Office changes move the admin list, HR's list (which marks the picked ones) and shoppers' list. Only the store's
+ * own lists are waited for: HR's is read from HR, which can be slow or down, and nothing should wait on that.
+ */
+function useRefreshOffices(): () => Promise<void> {
+  const { key } = useSwagStoreBasis();
+  const queryClient = useQueryClient();
+  return async () => {
+    void queryClient.invalidateQueries({ queryKey: key(ADMIN_KEY, "hr-offices") });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: key(ADMIN_KEY, "offices") }),
+      queryClient.invalidateQueries({ queryKey: key("offices") }),
+    ]);
+  };
+}
+
+/**
+ * Make an HR office a pickup office (POST { hrOfficeId }). The first pick adds it, collected at Reception; picking
+ * one again opens it if it was closed and refreshes its name, address and country from HR. A failed pick reads HR's
+ * list again, since it may be what changed.
+ */
+export function usePickHROffice(): UseMutationResult<void, Error, number> {
   const { getToken, key } = useSwagStoreBasis();
   const queryClient = useQueryClient();
-  return useMutation<void, Error, { id?: string; office: SwagStoreOfficeInput }>({
-    mutationFn: async ({ id, office }) => {
-      const token = await getToken();
-      if (id) await authedPatch<SwagStoreAdminOffice>(swagStoreServiceUrls.admin.pickupOffice(id), token, office);
-      else await authedPost<SwagStoreAdminOffice>(swagStoreServiceUrls.admin.pickupOffices, token, office);
+  const refresh = useRefreshOffices();
+  return useMutation<void, Error, number>({
+    mutationFn: async (hrOfficeId) => {
+      await authedPost<SwagStoreAdminOffice>(swagStoreServiceUrls.admin.pickupOffices, await getToken(), { hrOfficeId });
     },
-    onSuccess: async () => {
-      // Shoppers' office list reads the same rows.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: key(ADMIN_KEY, "offices") }),
-        queryClient.invalidateQueries({ queryKey: key("offices") }),
-      ]);
+    onSuccess: refresh,
+    onError: () => void queryClient.invalidateQueries({ queryKey: key(ADMIN_KEY, "hr-offices") }),
+  });
+}
+
+/** Change an office's collection point, hours, lead time or sort order, or open or close it. */
+export function usePatchOffice(): UseMutationResult<void, Error, { id: string; patch: SwagStoreOfficePatch }> {
+  const { getToken } = useSwagStoreBasis();
+  const refresh = useRefreshOffices();
+  return useMutation<void, Error, { id: string; patch: SwagStoreOfficePatch }>({
+    mutationFn: async ({ id, patch }) => {
+      await authedPatch<SwagStoreAdminOffice>(swagStoreServiceUrls.admin.pickupOffice(id), await getToken(), patch);
     },
+    onSuccess: refresh,
   });
 }
 

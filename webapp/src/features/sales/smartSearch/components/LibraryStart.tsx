@@ -29,7 +29,7 @@ import {
   UsersIcon,
   type LucideIcon,
 } from "@wso2/oxygen-ui-icons-react";
-import PerspectiveHeader from "@components/perspective-header/PerspectiveHeader";
+import { PageHero } from "@features/sales/flight-deck/components/WingmanHero";
 import { usePinnedEntries, useTogglePin } from "@features/pinned/usePinned";
 import { LIBRARY_TOPICS, type LibraryTopic } from "../util/libraryTopics";
 import { belongsToSomethingElse } from "../util/libraryKeys";
@@ -83,10 +83,9 @@ export default function LibraryStart({ onSearch }: LibraryStartProps): JSX.Eleme
 
   return (
     <Box ref={page}>
-      <PerspectiveHeader
-        title="Ask Sales"
-        subtitle={`Ask a question in plain language. Ask Sales finds the exact page, slide, sheet or video moment in ${SMART_SEARCH_SOURCE_NAME} content that answers it.`}
-      />
+      <PageHero eyebrow="" label="AI Wingman on standby" title={<>AI Wingman{" "}<br />on standby</>} scene="hud">
+        <Typography sx={{ maxWidth: 560, color: "rgba(226,232,240,.82)" }}>{`Ask a question in plain language. AI Wingman finds the exact page, slide, sheet or video moment in ${SMART_SEARCH_SOURCE_NAME} content that answers it.`}</Typography>
+      </PageHero>
       <Box>
         <SearchBox
           autoFocus

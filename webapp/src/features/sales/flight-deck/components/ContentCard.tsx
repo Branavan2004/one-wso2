@@ -15,7 +15,7 @@
 
 import { useState } from "react";
 import { Box, Card, CardActionArea, Chip, IconButton, Stack, Tooltip, Typography } from "@wso2/oxygen-ui";
-import { HeartIcon, PlayIcon } from "@wso2/oxygen-ui-icons-react";
+import { HeartIcon, PinIcon, PlayIcon } from "@wso2/oxygen-ui-icons-react";
 import { FLIGHT, FlightScene } from "../flight/art";
 import { Reticle } from "../flight/bold";
 import { TagStripe, TypeBadge } from "../flight/kit";
@@ -30,7 +30,7 @@ import NoteHtml from "./NoteHtml";
 
 const REDUCED = "@media (prefers-reduced-motion: reduce)";
 
-function PinButton({ title, pinned, onToggle }: { title: string; pinned: boolean; onToggle: () => void }) {
+function PinButton({ title, pinned, onToggle, deck }: { title: string; pinned: boolean; onToggle: () => void; deck?: boolean }) {
   return (
     <Tooltip title={pinned ? "Unpin from My Board" : "Pin to My Board"}>
       <IconButton
@@ -41,9 +41,11 @@ function PinButton({ title, pinned, onToggle }: { title: string; pinned: boolean
           e.stopPropagation();
           onToggle();
         }}
-        sx={{ position: "absolute", right: 10, top: 10, width: 38, height: 38, bgcolor: pinned ? FLIGHT.flare : "rgba(255,255,255,.92)", color: pinned ? "#fff" : "#0D1A33", boxShadow: 2, "&:hover": { bgcolor: pinned ? FLIGHT.burner : "#fff" } }}
+        sx={deck
+          ? { position: "absolute", right: 10, top: 10, width: 44, height: 44, bgcolor: pinned ? "var(--fd-accent)" : "rgba(255,255,255,0.95)", color: pinned ? "var(--fd-accent-ink)" : "#0B1633", zIndex: 2, boxShadow: "0 0 0 1px rgba(11,22,51,0.45), 0 3px 10px rgba(0,0,0,0.45)", "&:hover": { bgcolor: pinned ? "var(--fd-accent-hover)" : "#FFFFFF" } }
+          : { position: "absolute", right: 10, top: 10, width: 38, height: 38, bgcolor: pinned ? FLIGHT.flare : "rgba(255,255,255,.92)", color: pinned ? "#fff" : "#0D1A33", boxShadow: 2, "&:hover": { bgcolor: pinned ? FLIGHT.burner : "#fff" } }}
       >
-        <Reticle on={pinned} />
+        {deck ? <PinIcon size={16} strokeWidth={1.8} /> : <Reticle on={pinned} />}
       </IconButton>
     </Tooltip>
   );
@@ -74,7 +76,10 @@ export default function ContentCard({
   onOpen,
   onTogglePin,
   onToggleLike,
+  deck = true,
 }: {
+  /** The Flight Deck design's look (Home): a rounded dark card, a type label and round buttons on the picture. */
+  deck?: boolean;
   item: FlightDeckContent;
   pinned: boolean;
   index?: number;
@@ -89,29 +94,37 @@ export default function ContentCard({
   const added = formatFlightDeckDate(item.createdOn);
   const richNote = isBlankNote(item.customContentTheme?.note?.htmlContent) ? null : (item.customContentTheme?.note?.htmlContent ?? null);
   const noteWords = richNote ? noteHtmlToPlain(richNote) : (item.note?.trim() ?? "");
-  const moreTags = (item.tags ?? []).map((t) => t.trim()).filter(Boolean).slice(1);
-  return (
-    <Card variant="outlined" sx={{ ...(retired ? { opacity: 0.75, borderStyle: "dashed" } : {}), borderRadius: "20px", overflow: "hidden", height: "100%", display: "flex", flexDirection: "column", transition: "transform 200ms ease, box-shadow 200ms ease", "&:hover": { transform: "translateY(-4px)", boxShadow: "0 22px 40px -24px rgba(13,26,51,.55)" }, ...riseIn(index), [REDUCED]: { animation: "none", "&:hover": { transform: "none" } } }}>
-      <Box sx={{ position: "relative", height: 170 }}>
+  const allTags = (item.tags ?? []).map((t) => t.trim()).filter(Boolean);
+  // The first tag is on the cover of a plain card; a deck card has no tag there, so all of them are listed below.
+  const moreTags = deck ? allTags : allTags.slice(1);
+  const rootSx = { ...(retired ? { opacity: 0.75, borderStyle: "dashed" } : {}), borderRadius: "20px", overflow: "hidden", height: "100%", display: "flex", flexDirection: "column", transition: "transform 200ms ease, box-shadow 200ms ease", "&:hover": { transform: "translateY(-4px)", boxShadow: "0 22px 40px -24px rgba(13,26,51,.55)" }, ...riseIn(index), [REDUCED]: { animation: "none", "&:hover": { transform: "none" } } };
+  const deckSx = { ...rootSx, borderRadius: "18px", bgcolor: "var(--fd-panel)", border: "1px solid var(--fd-line)", color: "var(--fd-ink)", boxShadow: "var(--fd-shadow)", "&:hover": { transform: "translateY(-3px)" } };
+  const inner = (
+    <>
+      <Box sx={{ position: "relative", height: deck ? 200 : 170 }}>
         <CardActionArea onClick={() => onOpen(item)} aria-label={`View ${title}`} sx={{ position: "absolute", inset: 0 }}>
           <Cover item={item} />
           {isVideo(item) && pictureOf(item).kind !== "embed" && (
-            <Box sx={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 54, height: 54, borderRadius: "50%", bgcolor: "rgba(255,255,255,.95)", color: "#0D1A33", display: "grid", placeItems: "center", boxShadow: 4 }}>
-              <PlayIcon size={20} fill="currentColor" />
+            <Box sx={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: deck ? 56 : 54, height: deck ? 56 : 54, borderRadius: "50%", bgcolor: "rgba(255,255,255,.95)", color: deck ? "#0B1633" : "#0D1A33", display: "grid", placeItems: "center", boxShadow: deck ? "0 4px 16px rgba(11,22,51,0.25)" : 4 }}>
+              <PlayIcon size={deck ? 22 : 20} fill="currentColor" />
             </Box>
           )}
         </CardActionArea>
-        <TypeBadge label={typeLabelOf(item)} />
+        {deck ? (
+          <Box component="span" sx={{ position: "absolute", top: 14, left: 14, zIndex: 2, p: "5px 10px", borderRadius: "6px", bgcolor: "rgba(255,255,255,0.95)", color: "#0B1633", fontSize: 10, fontWeight: 600, letterSpacing: "1.5px", textTransform: "uppercase", boxShadow: "0 0 0 1px rgba(11,22,51,0.45), 0 3px 10px rgba(0,0,0,0.45)" }}>{typeLabelOf(item)}</Box>
+        ) : (
+          <TypeBadge label={typeLabelOf(item)} />
+        )}
         {retired && <Chip size="small" label="Retired" title="Retired: people can't see it. Open it to restore it." sx={{ position: "absolute", right: 12, bottom: 18, zIndex: 3, height: 22, fontSize: "0.7rem", fontWeight: 700, bgcolor: "rgba(5, 10, 28, 0.82)", color: "#fca5a5", border: "1px solid #f87171", pointerEvents: "none" }} />}
-        <TagStripe color={typeColorOf(item)} label={tagOf(item)} />
-        <PinButton title={title} pinned={pinned} onToggle={() => onTogglePin(item, !pinned)} />
+        {!deck && <TagStripe color={typeColorOf(item)} label={tagOf(item)} />}
+        <PinButton title={title} pinned={pinned} onToggle={() => onTogglePin(item, !pinned)} deck={deck} />
       </Box>
-      <Stack direction="row" spacing={1} sx={{ p: 1.75, pt: 1.5, alignItems: "flex-start" }}>
+      <Stack direction="row" spacing={1} sx={deck ? { p: "14px 14px 12px 18px", alignItems: "center" } : { p: 1.75, pt: 1.5, alignItems: "flex-start" }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography
             component="button"
             onClick={() => onOpen(item)}
-            sx={{ display: "-webkit-box", textAlign: "left", border: 0, bgcolor: "transparent", p: 0, cursor: "pointer", color: "text.primary", font: "inherit", fontWeight: 600, fontSize: 15, lineHeight: 1.35, WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere", "&:hover": { textDecoration: "underline" } }}
+            sx={{ display: "-webkit-box", textAlign: "left", border: 0, bgcolor: "transparent", p: 0, cursor: "pointer", color: "text.primary", font: "inherit", fontWeight: deck ? 500 : 600, fontSize: 15, lineHeight: deck ? 1.4 : 1.35, WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere", "&:hover": { textDecoration: "underline" } }}
           >
             {title}
           </Typography>
@@ -119,7 +132,7 @@ export default function ContentCard({
         </Box>
         <Stack direction="row" spacing={0.25} sx={{ alignItems: "center", flexShrink: 0 }}>
           <Tooltip title={liked ? "Unlike" : "Like"}>
-            <IconButton size="small" aria-label={liked ? `Unlike ${title}` : `Like ${title}`} aria-pressed={liked} onClick={() => onToggleLike(item, !liked)} sx={{ color: liked ? "error.main" : "text.secondary", p: 0.5 }}>
+            <IconButton size="small" aria-label={liked ? `Unlike ${title}` : `Like ${title}`} aria-pressed={liked} onClick={() => onToggleLike(item, !liked)} sx={{ color: liked ? "error.main" : deck ? "var(--fd-muted)" : "text.secondary", p: 0.5 }}>
               <HeartIcon size={15} fill={liked ? "currentColor" : "none"} />
             </IconButton>
           </Tooltip>
@@ -147,6 +160,7 @@ export default function ContentCard({
         </Box>
       )}
       <ContentButtons contentId={item.contentId} compact />
-    </Card>
+    </>
   );
+  return deck ? <Box sx={deckSx}>{inner}</Box> : <Card variant="outlined" sx={rootSx}>{inner}</Card>;
 }

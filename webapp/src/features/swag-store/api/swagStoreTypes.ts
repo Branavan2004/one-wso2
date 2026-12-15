@@ -419,23 +419,51 @@ export interface SwagStoreOrderPatch {
   readonly note?: string;
 }
 
-/** A pickup office as the store team manages it. */
+/**
+ * A pickup office as the store team manages it. Name, address and country come from HR's office list (or were typed
+ * in, for an office added by hand); the rest is the store's own.
+ */
 export interface SwagStoreAdminOffice {
   readonly id: string;
+  /** The HR office it was picked from; null for an office added by hand before offices came from HR. */
+  readonly hrOfficeId: number | null;
   readonly name: string;
   readonly address: string;
   readonly country: string;
   readonly collectionPoint: string;
   readonly hours: string;
   readonly leadTimeDays: number;
-  /** HR location names whose people get this office by default. */
-  readonly hrLocations: readonly string[];
   readonly active: boolean;
   readonly sort: number;
 }
 
-/** POST /admin/pickup-offices and PATCH /admin/pickup-offices/{id} body. */
-export type SwagStoreOfficeInput = Omit<SwagStoreAdminOffice, "id">;
+/**
+ * PATCH /admin/pickup-offices/{id} body: any of the store's own fields, which HR doesn't supply. Name, address and
+ * country come from HR. Text is trimmed.
+ */
+export interface SwagStoreOfficePatch {
+  /** At most 200 characters. Empty becomes Reception. */
+  readonly collectionPoint?: string;
+  /** Opening hours as the store team writes them: at most 200 characters, and may be empty. */
+  readonly hours?: string;
+  /** Working days from payment to ready for pickup, 0 to 60. */
+  readonly leadTimeDays?: number;
+  /** Lower lists first, then by name. */
+  readonly sort?: number;
+  readonly active?: boolean;
+}
+
+/** One office on HR's office list (GET /admin/hr-offices), the only offices a pickup office can be made from. */
+export interface SwagStoreHROffice {
+  readonly hrOfficeId: number;
+  readonly name: string;
+  readonly country: string;
+  readonly addresses: readonly string[];
+  /** The pickup office picked from it, or null when it was never picked. */
+  readonly pickupOfficeId: string | null;
+  /** True while that pickup office is open for pickup. */
+  readonly active: boolean;
+}
 
 export type SwagStoreProductStatus = "DRAFT" | "ACTIVE" | "REMOVED";
 

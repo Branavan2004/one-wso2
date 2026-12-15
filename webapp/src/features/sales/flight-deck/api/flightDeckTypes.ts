@@ -143,6 +143,8 @@ export interface FlightDeckRoute {
   children: FlightDeckRoute[];
   /** False for a page that is hidden from most people. */
   isRouteVisible?: boolean;
+  /** The picture an admin chose for the page: "scene:" and a flight picture's name, or an https address. */
+  thumbnail?: string | null;
 }
 
 /** One page's own details, as GET /routes?routePath= returns them. */

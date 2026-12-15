@@ -15,7 +15,9 @@
 // under the License.
 
 import { useState } from "react";
-import { Button, Stack } from "@wso2/oxygen-ui";
+import { Box, Button } from "@wso2/oxygen-ui";
+import { useBalancedRow } from "../util/useBalancedRow";
+import { adminDangerPillSx, adminPillSx } from "./adminLook";
 import { ArrowDownUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "@wso2/oxygen-ui-icons-react";
 import type { FlightDeckSection } from "../api/flightDeckTypes";
 import ConfirmDelete from "./ConfirmDelete";
@@ -36,6 +38,7 @@ export interface SectionAdmin {
 
 /** What an admin can do to one section from the page: add a content to it, edit it, delete it. */
 export default function SectionAdminRow({ section, admin }: { section: FlightDeckSection; admin: SectionAdmin }) {
+  const { attach: rowRef, sx: rowSx } = useBalancedRow(section.sectionType !== "image" ? 4 : 2, 150, 220, 8, "center");
   const [dialog, setDialog] = useState<"content" | "order" | "edit" | "delete" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const remove = useDeleteSection();
@@ -55,17 +58,17 @@ export default function SectionAdminRow({ section, admin }: { section: FlightDec
   };
 
   return (
-    <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1.5, flexWrap: "wrap" }} data-testid="section-admin-row">
-      {section.sectionType !== "image" && <Button size="small" variant="outlined" startIcon={<PlusIcon size={14} aria-hidden />} onClick={() => setDialog("content")} aria-label={`Add content to ${title}`}>Add content</Button>}
-      {section.sectionType !== "image" && <Button size="small" startIcon={<ArrowDownUpIcon size={14} aria-hidden />} onClick={() => setDialog("order")} aria-label={`Reorder the contents of ${title}`}>Reorder contents</Button>}
-      <Button size="small" startIcon={<PencilIcon size={14} aria-hidden />} onClick={() => setDialog("edit")} aria-label={`Edit the section ${title}`}>Edit section</Button>
-      <Button size="small" color="error" startIcon={<Trash2Icon size={14} aria-hidden />} onClick={() => { setProblem(null); setDialog("delete"); }} aria-label={`Delete the section ${title}`}>Delete section</Button>
+    <Box ref={rowRef} sx={{ mb: 2.5, ...rowSx }} data-testid="section-admin-row">
+      {section.sectionType !== "image" && <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<PlusIcon size={14} aria-hidden />} onClick={() => setDialog("content")} aria-label={`Add content to ${title}`}>Add content</Button>}
+      {section.sectionType !== "image" && <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<ArrowDownUpIcon size={14} aria-hidden />} onClick={() => setDialog("order")} aria-label={`Reorder the contents of ${title}`}>Reorder contents</Button>}
+      <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<PencilIcon size={14} aria-hidden />} onClick={() => setDialog("edit")} aria-label={`Edit the section ${title}`}>Edit section</Button>
+      <Button size="small" variant="outlined" sx={adminDangerPillSx} startIcon={<Trash2Icon size={14} aria-hidden />} onClick={() => { setProblem(null); setDialog("delete"); }} aria-label={`Delete the section ${title}`}>Delete section</Button>
       {dialog === "content" && <ContentEditorDialog row={null} open fixedSection={{ id: section.sectionId, label: title }} onClose={() => setDialog(null)} onDone={done} />}
       {dialog === "order" && <SectionContentsOrder key={section.sectionId} section={section} onClose={() => setDialog(null)} />}
       {dialog === "edit" && <SectionDialog section={section} routeId={admin.routeId} pageName={admin.pageName} onClose={() => setDialog(null)} onDone={done} />}
       {dialog === "delete" && (
         <ConfirmDelete title="Delete this section?" text={`“${title}” will be deleted, with every content in it. This can't be undone.`} busy={remove.isPending} disabled={homeUsage.isPending} extra={<HomeUsageNote usage={homeUsage} />} problem={problem} onConfirm={() => void confirmDelete()} onCancel={() => setDialog(null)} />
       )}
-    </Stack>
+    </Box>
   );
 }

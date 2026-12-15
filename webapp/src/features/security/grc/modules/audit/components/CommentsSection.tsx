@@ -30,12 +30,45 @@ import {
   Typography,
 } from "@wso2/oxygen-ui";
 import { Lock, MessageSquare, Trash2 } from "@wso2/oxygen-ui-icons-react";
-import { useState, type JSX } from "react";
+import { useMemo, useState, type JSX } from "react";
 import { useAddComment, useDeleteComment, useGetComments } from "@features/security/grc/modules/audit/api/useComments";
+import { useGetTrailPage, type TrailEntry } from "@features/security/grc/modules/audit/api/useGetTrail";
 import { useCurrentUserId } from "@features/security/grc/modules/audit/hooks/useCurrentUserId";
 import { useAuditPrivileges } from "@features/security/grc/modules/audit/hooks/useAuditPrivileges";
 import { AuditPrivilege } from "@features/security/grc/modules/audit/privileges";
 import { formatTimestamp } from "@features/security/grc/modules/audit/utils/format";
+import { readDetails } from "@features/security/grc/modules/audit/utils/trailDetails";
+
+/** One row of the thread: a typed comment, or a rejection reason from the trail. */
+interface ThreadItem {
+  key: string;
+  at: string;
+  author: string;
+  content: string;
+  isInternal: boolean;
+  /** Set for rejection reasons — read-only (they live in the audit trail, so can't be deleted). */
+  rejectionLabel?: string;
+  /** Present only for typed comments (deletable). */
+  commentId?: number;
+  createdBy?: string;
+}
+
+/** Rejection reasons are recorded on the audit trail, not as comments — see ControlService.UpdateStatus. */
+function rejectionToItem(e: TrailEntry): ThreadItem | null {
+  if (e.action !== "REJECTED") return null;
+  const d = readDetails(e.details);
+  const content = typeof d.comment === "string" ? d.comment.trim() : "";
+  if (content === "") return null;
+  const to = typeof d.to === "string" ? d.to : "";
+  return {
+    key: `r-${e.id}`,
+    at: e.createdAt,
+    author: e.createdByName || e.createdBy || "Unknown",
+    content,
+    isInternal: false,
+    rejectionLabel: to.endsWith("NEED_CLARIFICATION") ? "Clarification requested" : "Sent back for changes",
+  };
+}
 
 /**
  * One comment thread per control, spanning both the population and evidence
@@ -53,15 +86,23 @@ export default function CommentsSection({
   canComment?: boolean;
 }): JSX.Element {
   const comments = useGetComments(auditId, controlId);
+  const { can } = useAuditPrivileges();
+  // Same query and gate as the History tab (shared cache): rejection reasons are
+  // written to the trail, which is internal-only, so only users who can view it
+  // request it and get the reasons merged in here.
+  const trail = useGetTrailPage(auditId, controlId, can(AuditPrivilege.ViewInternalComments));
   const addComment = useAddComment();
   const deleteComment = useDeleteComment();
   const currentUserId = useCurrentUserId();
-  const { can } = useAuditPrivileges();
   const isAdmin = can(AuditPrivilege.ManageControls);
   const canMarkInternal = can(AuditPrivilege.ViewInternalComments);
 
   const [text, setText] = useState("");
   const [internal, setInternal] = useState(false);
+  // The backend caps the trail at the newest N entries; older rejection reasons
+  // may be outside that window.
+  const trailTruncated = trail.data !== undefined && trail.data.total > trail.data.items.length;
+
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   function handleAdd() {
@@ -80,10 +121,39 @@ export default function CommentsSection({
     );
   }
 
-  const items = comments.data ?? [];
+  const items = useMemo<ThreadItem[]>(() => {
+    const out: ThreadItem[] = (comments.data ?? []).map((c) => ({
+      key: `c-${c.id}`,
+      at: c.createdAt,
+      author: c.createdByName || c.createdBy || "Unknown",
+      content: c.content,
+      isInternal: c.isInternal,
+      commentId: c.id,
+      createdBy: c.createdBy,
+    }));
+    for (const e of trail.data?.items ?? []) {
+      const r = rejectionToItem(e);
+      if (r) out.push(r);
+    }
+    // Oldest first, matching the existing comment order and the History tab.
+    return out.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+  }, [comments.data, trail.data]);
 
   return (
     <Box>
+      {trail.isError && !comments.isLoading && !comments.isError && (
+        <Alert severity="warning" sx={{ mb: 1.5, fontSize: "0.8rem" }}>
+          {trail.data === undefined
+            ? "Couldn't load rejection reasons. Only regular comments are shown."
+            : "Couldn't refresh rejection reasons. The latest one may be missing."}
+        </Alert>
+      )}
+      {trailTruncated && !comments.isLoading && !comments.isError && (
+        <Alert severity="info" sx={{ mb: 1.5, fontSize: "0.8rem" }}>
+          Only the most recent {trail.data?.items.length} history entries were checked, so older rejection
+          reasons may not appear here. See the History tab for the full record.
+        </Alert>
+      )}
       {comments.isLoading ? (
         <Skeleton variant="rectangular" height={56} sx={{ borderRadius: 1, mb: 2 }} />
       ) : comments.isError ? (
@@ -97,7 +167,7 @@ export default function CommentsSection({
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1, mb: 2 }}>
           {items.map((c) => (
             <Box
-              key={c.id}
+              key={c.key}
               sx={(theme) => ({
                 borderLeft: "3px solid",
                 // "rgba(59,130,246,0.6)" rather than a theme.palette.mode check:
@@ -105,15 +175,26 @@ export default function CommentsSection({
                 // inside a plain sx callback doesn't reflect the active color
                 // scheme (always resolves the light branch, even in dark mode —
                 // see ControlDrawer.tsx's SampleSelectionCard for the same fix).
-                borderColor: c.isInternal ? theme.palette.warning.main : "rgba(59,130,246,0.6)",
+                borderColor: c.rejectionLabel
+                  ? theme.palette.error.main
+                  : c.isInternal ? theme.palette.warning.main : "rgba(59,130,246,0.6)",
                 pl: 2, py: 0.75,
                 borderRadius: "0 4px 4px 0",
               })}
             >
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, flex: 1 }}>
-                  {c.createdByName || c.createdBy || "Unknown"} · {formatTimestamp(c.createdAt)}
+                  {c.author} · {formatTimestamp(c.at)}
                 </Typography>
+                {c.rejectionLabel && (
+                  <Chip
+                    size="small"
+                    label={c.rejectionLabel}
+                    sx={{ height: 18, fontSize: "0.65rem" }}
+                    color="error"
+                    variant="outlined"
+                  />
+                )}
                 {c.isInternal && (
                   <Chip
                     size="small"
@@ -124,21 +205,21 @@ export default function CommentsSection({
                     variant="outlined"
                   />
                 )}
-                {canComment && (isAdmin || c.createdBy === currentUserId) && (
+                {canComment && c.commentId !== undefined && (isAdmin || c.createdBy === currentUserId) && (
                   <IconButton
                     size="small"
                     aria-label="Delete comment"
                     disabled={deletingId !== null}
-                    onClick={() => handleDelete(c.id)}
+                    onClick={() => handleDelete(c.commentId!)}
                     sx={{ p: 0.5, color: "error.main", "&:hover": { bgcolor: "rgba(220,38,38,0.06)" } }}
                   >
-                    {deletingId === c.id
+                    {deletingId === c.commentId
                       ? <CircularProgress size={12} color="inherit" />
                       : <Trash2 size={13} />}
                   </IconButton>
                 )}
               </Box>
-              <Typography variant="body2" sx={{ lineHeight: 1.7 }}>{c.content}</Typography>
+              <Typography variant="body2" sx={{ lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{c.content}</Typography>
             </Box>
           ))}
         </Box>

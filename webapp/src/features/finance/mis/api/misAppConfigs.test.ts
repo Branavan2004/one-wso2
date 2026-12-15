@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_MIS_FILTER_OPTIONS,
   misFilterOptions,
+  misServiceTaxonomy,
   sortFilterOptions,
   type MisAppConfigs,
 } from "./misAppConfigs";
@@ -113,5 +114,34 @@ describe("a response with nothing in it", () => {
       accountOwners: [{ email: "ghost@example.com" }, { name: "", email: "" }, { name: "Ada Ames" }],
     });
     expect(options.accountOwners).toEqual(["Ada Ames"]);
+  });
+});
+
+// Top Line Analysis lays its rows out in the ARR service's own industry order,
+// where the filter menus sort theirs and add the client-side BFSI. The table
+// would otherwise grow a row for an industry no account has.
+describe("the service's own order", () => {
+  it("keeps the industries and sales regions as the service listed them", () => {
+    expect(
+      misServiceTaxonomy({
+        industries: ["Utilities", "Retail", "Finance and Insurance"],
+        salesRegions: ["NA", "EU"],
+      }),
+    ).toEqual({
+      industries: ["Utilities", "Retail", "Finance and Insurance"],
+      salesRegions: ["NA", "EU"],
+    });
+  });
+
+  it("adds nothing the service did not send", () => {
+    expect(misServiceTaxonomy({ industries: ["Retail"] }).industries).toEqual(["Retail"]);
+  });
+
+  it("is empty before the service has answered, or when it answered nonsense", () => {
+    expect(misServiceTaxonomy(undefined)).toEqual({ industries: [], salesRegions: [] });
+    expect(misServiceTaxonomy({ industries: "Retail" as unknown as string[] })).toEqual({
+      industries: [],
+      salesRegions: [],
+    });
   });
 });

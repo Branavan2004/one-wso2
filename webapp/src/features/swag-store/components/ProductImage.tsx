@@ -17,6 +17,7 @@
 import { useState, type JSX } from "react";
 import { Box } from "@wso2/oxygen-ui";
 import { ShoppingBagIcon } from "@wso2/oxygen-ui-icons-react";
+import { loadablePhoto } from "../util/photos";
 
 interface ProductImageProps {
   readonly src: string | null;
@@ -24,19 +25,8 @@ interface ProductImageProps {
   readonly alt: string;
   /** A size, or one per breakpoint. */
   readonly height?: number | string | Partial<Record<"xs" | "sm" | "md" | "lg", number | string>>;
-}
-
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-/** https only; a dev build also takes http from this machine (the local Blob emulator). */
-function loadable(src: string | null): boolean {
-  if (!src) return false;
-  try {
-    const u = new URL(src);
-    return u.protocol === "https:" || (import.meta.env.DEV && u.protocol === "http:" && LOOPBACK.has(u.hostname));
-  } catch {
-    return false;
-  }
+  /** Told when the photo fails to load, so a caller can stop offering it as a photo (the gallery's zoom). */
+  readonly onFail?: (src: string) => void;
 }
 
 /**
@@ -44,10 +34,10 @@ function loadable(src: string | null): boolean {
  * or it fails to load (a signed URL can expire in a tab left open for days).
  * Photos come from Blob storage, which the CSP's img-src already allows.
  */
-export default function ProductImage({ src, alt, height = 180 }: ProductImageProps): JSX.Element {
+export default function ProductImage({ src, alt, height = 180, onFail }: ProductImageProps): JSX.Element {
   // The URL that failed, not a flag: when the gallery shows another photo, that one gets its chance.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const usable = loadable(src) && src !== failedSrc;
+  const usable = loadablePhoto(src) && src !== failedSrc;
   return (
     <Box
       sx={{
@@ -70,7 +60,10 @@ export default function ProductImage({ src, alt, height = 180 }: ProductImagePro
           src={src ?? undefined}
           alt={alt}
           loading="lazy"
-          onError={() => setFailedSrc(src)}
+          onError={() => {
+            setFailedSrc(src);
+            if (src) onFail?.(src);
+          }}
           sx={{ width: "100%", height: "100%", objectFit: "contain" }}
         />
       ) : (

@@ -15,7 +15,7 @@
 // under the License.
 
 import type { JSX } from "react";
-import { useLiveScheme } from "@components/charts/useLiveScheme";
+import { useFlightColors } from "../flight-deck/flight/palette";
 
 /** Props the rail hands an icon: Sidebar.ItemIcon sets `size` (20) on whatever it wraps. */
 export interface RailIconProps {
@@ -38,8 +38,21 @@ export const EchoLogoIcon = logoIcon("/echo-logo.png", "EchoLogoIcon");
 /** QuickQuote, the quote tool: two interlocking Qs (public/quickquote-logo.svg). */
 export const Cado2LogoIcon = logoIcon("/quickquote-logo.svg", "Cado2LogoIcon");
 
-/** Flight Deck as the Choreo Labs mark: black on a light theme (public/choreo-labs-icon.png), white on a dark one (public/choreo-labs-icon-white.png). */
+/**
+ * Flight Deck's own mark, drawn with the same colours as the mark at the top of every Flight Deck page: the top dot in the theme's main
+ * colour, the other five blue on the default light theme and white on the default dark one (the text colour on other themes), so the two always match. It is decorative:
+ * the row's label already names the product.
+ */
 export function SalesFlightDeckLogoIcon({ size = 20 }: RailIconProps): JSX.Element {
-  const dark = useLiveScheme() === "dark";
-  return <img src={dark ? "/choreo-labs-icon-white.png" : "/choreo-labs-icon.png"} alt="" width={size} height={size} style={{ display: "block", objectFit: "contain" }} />;
+  const colors = useFlightColors();
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 86" aria-hidden="true" focusable="false" style={{ display: "block" }}>
+      <ellipse cx="50" cy="24" rx="14" ry="7.2" fill={colors.accent} />
+      <ellipse cx="33" cy="43" rx="11.5" ry="6" fill={colors.mark} />
+      <ellipse cx="67" cy="43" rx="11.5" ry="6" fill={colors.mark} />
+      <ellipse cx="17" cy="62" rx="9" ry="4.8" fill={colors.mark} />
+      <ellipse cx="83" cy="62" rx="9" ry="4.8" fill={colors.mark} />
+      <ellipse cx="50" cy="58" rx="7" ry="3.8" fill={colors.mark} />
+    </svg>
+  );
 }

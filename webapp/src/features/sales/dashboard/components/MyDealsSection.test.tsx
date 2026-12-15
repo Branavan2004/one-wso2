@@ -84,6 +84,25 @@ describe("MyDealsSection", () => {
     expect(state.params).toEqual({ search: null, owner: null, stage: null, hideClosed: true, mine: true, region: null });
   });
 
+  it("opens the deals each number counts in Opportunities, and leaves a zero as plain text", () => {
+    state.query = {
+      data: { items: [deal("Alpha", { pendingCount: 1, closeDate: "2026-12-15" }), deal("Beta")] },
+      error: null,
+      isLoading: false,
+    };
+    renderSection();
+    expect(screen.getByRole("link", { name: /^2 Open deals/ })).toHaveAttribute("href", "/sales/deals?scope=mine");
+    expect(screen.getByRole("link", { name: /^1 With proposals to review/ })).toHaveAttribute(
+      "href",
+      "/sales/deals?scope=mine&show=proposals",
+    );
+    expect(screen.getByRole("link", { name: /^1 Closing in 30 days/ })).toHaveAttribute(
+      "href",
+      "/sales/deals?scope=mine&show=closing",
+    );
+    expect(screen.queryByRole("link", { name: /Need attention/ })).not.toBeInTheDocument();
+  });
+
   it("shows the headline numbers, the flagged deals with their next step, and the deals closing soon", () => {
     state.query = {
       data: {
@@ -124,7 +143,7 @@ describe("MyDealsSection", () => {
       isLoading: false,
     };
     renderSection();
-    expect(screen.getByRole("link", { name: "All 6 in Opportunities" })).toHaveAttribute("href", "/sales/deals");
+    expect(screen.getByRole("link", { name: "All 6 in Opportunities" })).toHaveAttribute("href", "/sales/deals?scope=mine&show=attention");
   });
 
   it("shows nothing when not configured or when the backend refuses", () => {

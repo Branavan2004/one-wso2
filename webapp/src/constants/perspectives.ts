@@ -59,6 +59,7 @@ import {
   SatelliteDishIcon,
   ScaleIcon,
   ShieldIcon,
+  SparklesIcon,
   TicketIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -70,6 +71,7 @@ import {
   ShoppingCartIcon,
   PackageIcon,
   BellIcon,
+  CoinsIcon,
   type LucideIcon,
 } from "@wso2/oxygen-ui-icons-react";
 import type { ComponentType } from "react";
@@ -92,12 +94,14 @@ import { ME_APPS } from "@constants/meApps";
 import { ME_PAR_APPS } from "@constants/parApps";
 import { ME_PROMOTION_APPS } from "@constants/promotionApps";
 import { INFRA_APPS } from "@constants/infraApps";
+import { NOVERA_NEW_CHAT_SECTION, NOVERA_PATH, NOVERA_PERSPECTIVE_KEY } from "@features/novera/noveraApp";
 import { UMT_PATH, umtPaths } from "@features/umt/lib/umtPaths";
 import { UMT_DOCUMENTATION_ITEM_ID, openUmtDocumentation } from "@features/umt/lib/umtDocumentation";
 import { SMART_SEARCH_LIBRARY_PATH } from "@features/sales/smartSearch/smartSearchPaths";
-import { ECHO_STATS_PATH, SALES_DASHBOARD_PATH } from "@features/sales/util/salesPaths";
+import { ECHO_STATS_PATH, SALES_OVERVIEW_PATH } from "@features/sales/util/salesPaths";
 import { SALES_FLIGHT_DECK_HOME_PATH, SALES_FLIGHT_DECK_LIBRARY_PATH } from "@features/sales/flight-deck/flightDeckPaths";
-import { FLIGHT_DECK_ADMIN_GROUP_ID, FLIGHT_DECK_EDITOR_ID, FLIGHT_DECK_INSIGHTS_ID, FLIGHT_DECK_SEARCH_INDEX_ID, SALES_ADMIN_EDITOR_PATH, SALES_ADMIN_INSIGHTS_PATH, SALES_ADMIN_SEARCH_INDEX_PATH } from "@features/sales/flight-deck/admin/adminPaths";
+import { FLIGHT_DECK_ADMIN_GROUP_ID, FLIGHT_DECK_ADMIN_ROW_ID, FLIGHT_DECK_EDITOR_ID, FLIGHT_DECK_INSIGHTS_ID, FLIGHT_DECK_SEARCH_INDEX_ID, SALES_ADMIN_EDITOR_PATH, SALES_ADMIN_INSIGHTS_PATH, SALES_ADMIN_PATH, SALES_ADMIN_SEARCH_INDEX_PATH } from "@features/sales/flight-deck/admin/adminPaths";
+import { REWARDS_ADMIN_GROUP_ID, REWARDS_ADMIN_SCREENS } from "@features/rewards/admin/rewardsAdminItems";
 import { rewardsPaths } from "@features/rewards/rewardsPaths";
 import { swagStorePaths } from "@features/swag-store/swagStorePaths";
 import { SWAG_STORE_ADMIN_GROUP_ID, SWAG_STORE_ADMIN_SCREENS } from "@features/swag-store/admin/swagStoreAdminItems";
@@ -233,6 +237,20 @@ const SWAG_STORE_ADMIN_SECTION: PerspectiveSection = {
   icon: ShoppingBagIcon,
   alwaysGroup: true,
   children: Object.values(SWAG_STORE_ADMIN_SCREENS).map(({ id, label, path }) => ({ id, label, path })),
+};
+
+// Rewards' admin screens, for the people who approve claims. Not a People Ops
+// admin screen: who sees each row is Rewards' own roles (people_ops,
+// house_organizer, catalog_manager) and whether a claim names the person as its
+// approver, all from its GET /users/me, decided by the rewards-admin rail gate,
+// never by the People Ops privileges from ONE_WSO2_PEOPLE_BACKEND_URL. The
+// rows come from Rewards' screens table, which also says who each one is for.
+const REWARDS_ADMIN_SECTION: PerspectiveSection = {
+  id: REWARDS_ADMIN_GROUP_ID,
+  label: "Rewards",
+  icon: AwardIcon,
+  alwaysGroup: true,
+  children: Object.values(REWARDS_ADMIN_SCREENS).map(({ id, label, path }) => ({ id, label, path })),
 };
 
 export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
@@ -449,6 +467,7 @@ export const PEOPLE_OPS_SECTIONS: PerspectiveSection[] = [
   },
   BANKING_ADMIN_SECTION,
   ...(isPreviewEnabled("swagStore") ? [SWAG_STORE_ADMIN_SECTION] : []),
+  ...(isPreviewEnabled("rewards") ? [REWARDS_ADMIN_SECTION] : []),
 ];
 
 /**
@@ -608,8 +627,7 @@ const ME_SECTIONS: PerspectiveSection[] = [
   // promotion-app's employee portal.
   ...appsToSections(ME_PROMOTION_APPS),
   // Procurement: raising a purchase request is something any employee does.
-  // With the flag off the group doesn't exist.
-  ...(isPreviewEnabled("procurement") ? appsToSections(PROCUREMENT_APPS) : []),
+  ...appsToSections(PROCUREMENT_APPS),
 ];
 
 // Amplify — employees share official WSO2 LinkedIn posts and earn points;
@@ -621,16 +639,20 @@ const ME_SECTIONS: PerspectiveSection[] = [
 // and AmplifyEditorRoute. Everyone else neither sees the rows nor opens the
 // routes.
 export const AMPLIFY_CELEBRATE_PATH = "/amplify/celebrate";
+// My points & Coins: every employee's own points, Coins and activity (open
+// like Celebrate; Points & corrections at /amplify/points is the PO team's).
+export const AMPLIFY_MY_POINTS_PATH = "/amplify/my-points";
+export const AMPLIFY_MY_POINTS_ITEM_ID = "amplify-my-points";
 export const AMPLIFY_NEW_POST_PATH = "/amplify/new-post";
 export const AMPLIFY_CURRENT_POSTS_PATH = "/amplify/current-posts";
 export const AMPLIFY_NEW_POST_ITEM_ID = "amplify-new-post";
 export const AMPLIFY_CURRENT_POSTS_ITEM_ID = "amplify-current-posts";
 // Past Leaderboards: a closed month's final company board, for the backend's
-// CAN_ADMIN grant only (GET /me) — see useAmplifyAdminAccess and
-// AmplifyAdminRoute. Everyone else neither sees the row nor opens the route.
+// CAN_ADMIN grant only (GET /me) — see useAmplifyCanAdminAccess and
+// AmplifyCanAdminRoute. Everyone else neither sees the row nor opens the route.
 export const AMPLIFY_PAST_LEADERBOARDS_PATH = "/amplify/past-leaderboards";
 export const AMPLIFY_PAST_LEADERBOARDS_ITEM_ID = "amplify-past-leaderboards";
-export const AMPLIFY_ADMIN_ITEM_IDS: ReadonlySet<string> = new Set([AMPLIFY_PAST_LEADERBOARDS_ITEM_ID]);
+export const AMPLIFY_CAN_ADMIN_ITEM_IDS: ReadonlySet<string> = new Set([AMPLIFY_PAST_LEADERBOARDS_ITEM_ID]);
 export const AMPLIFY_EDITOR_ITEM_IDS: ReadonlySet<string> = new Set([
   AMPLIFY_NEW_POST_ITEM_ID,
   AMPLIFY_CURRENT_POSTS_ITEM_ID,
@@ -646,6 +668,8 @@ export const AMPLIFY_DASHBOARD_OPERATIONS_PATH = `${AMPLIFY_DASHBOARDS_PATH}/ope
 export const AMPLIFY_DASHBOARD_POSTS_PATH = `${AMPLIFY_DASHBOARDS_PATH}/posts`;
 export const AMPLIFY_DASHBOARD_PARTICIPATION_PATH = `${AMPLIFY_DASHBOARDS_PATH}/participation`;
 export const AMPLIFY_DASHBOARD_SCORECARD_PATH = `${AMPLIFY_DASHBOARDS_PATH}/scorecard`;
+export const AMPLIFY_DASHBOARD_INFLUENCE_PATH = `${AMPLIFY_DASHBOARDS_PATH}/influence`;
+const AMPLIFY_DASHBOARD_INFLUENCE_ID = "amplify-dashboard-influence";
 export const AMPLIFY_DASHBOARDING_GROUP_ID = "amplify-dashboarding";
 
 const AMPLIFY_DASHBOARD_SECTIONS: PerspectiveSection[] = [
@@ -654,15 +678,44 @@ const AMPLIFY_DASHBOARD_SECTIONS: PerspectiveSection[] = [
   { id: "amplify-dashboard-posts", label: "Post Performance", icon: ChartColumnIcon, path: AMPLIFY_DASHBOARD_POSTS_PATH },
   { id: "amplify-dashboard-participation", label: "Participation", icon: UsersIcon, path: AMPLIFY_DASHBOARD_PARTICIPATION_PATH },
   { id: "amplify-dashboard-scorecard", label: "Scorecard", icon: GaugeIcon, path: AMPLIFY_DASHBOARD_SCORECARD_PATH },
+  // How people heard about Amplify (#2576); phase 2-4, behind the `amplifyPhase3` flag.
+  ...amplifyPhase3Rows([
+    { id: AMPLIFY_DASHBOARD_INFLUENCE_ID, label: "Influence", icon: UserPlusIcon, path: AMPLIFY_DASHBOARD_INFLUENCE_PATH },
+  ]),
 ];
-export const AMPLIFY_DASHBOARD_ITEM_IDS: ReadonlySet<string> = new Set(AMPLIFY_DASHBOARD_SECTIONS.map((s) => s.id));
+export const AMPLIFY_DASHBOARD_ITEM_IDS: ReadonlySet<string> = new Set([
+  ...AMPLIFY_DASHBOARD_SECTIONS.map((s) => s.id),
+  AMPLIFY_DASHBOARD_INFLUENCE_ID,
+]);
+
+// The PO team's screens, each behind its own amplify-api grant (GET /me) — see
+// useAmplifyPointsAccess, useAmplifyAdminAccess and AmplifyGrantRoute. Points &
+// corrections needs CAN_ADJUST_POINTS, and Amplify Admin CAN_POINT_RULES or
+// CAN_ADMIN (each of its sections checks its own).
+export const AMPLIFY_POINTS_PATH = "/amplify/points";
+export const AMPLIFY_ADMIN_PATH = "/amplify/admin";
+export const AMPLIFY_POINTS_ITEM_ID = "amplify-points";
+export const AMPLIFY_ADMIN_ITEM_ID = "amplify-admin";
+
+// The phase 2-4 rows, held behind the `amplifyPhase3` preview flag until their
+// go-live: without it Amplify's rail is phase 1's. App.tsx holds their routes
+// back the same way.
+function amplifyPhase3Rows(rows: PerspectiveSection[]): PerspectiveSection[] {
+  return isPreviewEnabled("amplifyPhase3") ? rows : [];
+}
 
 // Celebrate and the editor rows stay flat, like Knowledge: the rail is always
 // open on Amplify's screens. Dashboarding is the one collapsible group.
 const AMPLIFY_SECTIONS: PerspectiveSection[] = [
   { id: "amplify-celebrate", label: "Celebrate", icon: TrophyIcon, path: AMPLIFY_CELEBRATE_PATH },
+  ...amplifyPhase3Rows([
+    { id: AMPLIFY_MY_POINTS_ITEM_ID, label: "My points & Coins", icon: WalletIcon, path: AMPLIFY_MY_POINTS_PATH },
+  ]),
   { id: AMPLIFY_NEW_POST_ITEM_ID, label: "New Post", icon: CirclePlusIcon, path: AMPLIFY_NEW_POST_PATH },
   { id: AMPLIFY_CURRENT_POSTS_ITEM_ID, label: "Current Posts", icon: Volume2Icon, path: AMPLIFY_CURRENT_POSTS_PATH },
+  ...amplifyPhase3Rows([
+    { id: AMPLIFY_POINTS_ITEM_ID, label: "Points & corrections", icon: CoinsIcon, path: AMPLIFY_POINTS_PATH },
+  ]),
   {
     id: AMPLIFY_PAST_LEADERBOARDS_ITEM_ID,
     label: "Past Leaderboards",
@@ -676,6 +729,7 @@ const AMPLIFY_SECTIONS: PerspectiveSection[] = [
     alwaysGroup: true,
     children: AMPLIFY_DASHBOARD_SECTIONS,
   },
+  ...amplifyPhase3Rows([{ id: AMPLIFY_ADMIN_ITEM_ID, label: "Amplify Admin", icon: SettingsIcon, path: AMPLIFY_ADMIN_PATH }]),
 ];
 
 // Swag Store's shop rows: flat leaves, open to every employee. Categories are
@@ -805,24 +859,23 @@ const SALES_DASHBOARD_ROW: PerspectiveSection = {
   id: "sales-dashboard",
   label: "Overview",
   icon: LayoutDashboardIcon,
-  path: SALES_DASHBOARD_PATH,
+  path: SALES_OVERVIEW_PATH,
 };
 
-// Opportunities and Echo's screens under one group, while the `salesDashboard` flag is on: the
-// day-to-day sales work, apart from Flight Deck's content. Gated like the Echo group it replaces.
-const SALES_OPERATIONS_SECTION: PerspectiveSection = {
-  id: "sales-operations",
-  label: "Operations",
-  icon: ActivityIcon,
-  alwaysGroup: true,
-  children: [SALES_OPPORTUNITIES_ROW, SALES_CALLS_ROW, SALES_ECHO_STATS_ROW],
+// Echo's group while the `salesDashboard` flag is on: Calls and, for admins, its numbers, which
+// this menu calls Insights. Opportunities is a row of its own above it. The ids are the ones the
+// group and its rows always had, so the Sales gate still decides all of them.
+const SALES_ECHO_INSIGHTS_ROW: PerspectiveSection = { ...SALES_ECHO_STATS_ROW, label: "Insights" };
+const SALES_ECHO_GROUP: PerspectiveSection = {
+  ...SALES_ECHO_SECTION,
+  children: [SALES_CALLS_ROW, SALES_ECHO_INSIGHTS_ROW],
 };
 
 // Flight Deck's Library: Smart Search over Flight Deck's content. No `requires`, and not in
 // SALES_ITEM_IDS: it is not gated by the ONE_WSO2_REVOPS_BACKEND_URL backend that gates Calls and
 // Deals. The ONE_WSO2_SMART_SEARCH_BACKEND_URL backend decides what each caller may see. A group even
 // with one screen, so the rail names both the product and the screen.
-const SALES_FLIGHT_DECK_SECTION: PerspectiveSection = {
+const SALES_FLIGHT_DECK_BASE: PerspectiveSection = {
   id: "sales-flight-deck",
   label: "Flight Deck",
   icon: SalesFlightDeckLogoIcon,
@@ -830,18 +883,30 @@ const SALES_FLIGHT_DECK_SECTION: PerspectiveSection = {
   children: [
     { id: "sales-flight-deck-home", label: "Home", icon: HouseIcon, path: SALES_FLIGHT_DECK_HOME_PATH },
     { id: "sales-flight-deck-library", label: "Library", icon: LibraryIcon, path: SALES_FLIGHT_DECK_LIBRARY_PATH },
-    { id: "sales-library", label: "Ask Sales", icon: BookOpenIcon, path: SMART_SEARCH_LIBRARY_PATH },
+    { id: "sales-library", label: "AI Wingman", icon: BookOpenIcon, path: SMART_SEARCH_LIBRARY_PATH },
   ],
 };
 
-// Sales Pitstop's Library, as it was before Flight Deck: Ask Sales alone in a group. Shown while the `flightDeck` flag is off.
+// With the `salesDashboard` flag on, Flight Deck's Insights and Admin are rows of its own group
+// rather than a separate Admin Panel group. Admin opens the editor; the editor and the Smart
+// Search index are screens beneath its address. Who sees each is still the Flight Deck admin gate.
+const SALES_FLIGHT_DECK_WITH_ADMIN: PerspectiveSection = {
+  ...SALES_FLIGHT_DECK_BASE,
+  children: [
+    ...(SALES_FLIGHT_DECK_BASE.children ?? []),
+    { id: FLIGHT_DECK_INSIGHTS_ID, label: "Insights", icon: ChartColumnIcon, path: SALES_ADMIN_INSIGHTS_PATH },
+    { id: FLIGHT_DECK_ADMIN_ROW_ID, label: "Admin", icon: SettingsIcon, path: SALES_ADMIN_PATH },
+  ],
+};
+
+// Sales Pitstop's Library, as it was before Flight Deck: AI Wingman in a group, with a row for the Sales Pitstop app when its address is set. Shown while the `flightDeck` flag is off.
 const SALES_PITSTOP_SECTION: PerspectiveSection = {
   id: "sales-pitstop",
   label: "Sales Pitstop",
   icon: SalesFlightDeckLogoIcon,
   alwaysGroup: true,
   children: [
-    { id: "sales-library", label: "Ask Sales", icon: BookOpenIcon, path: SMART_SEARCH_LIBRARY_PATH },
+    { id: "sales-library", label: "AI Wingman", icon: BookOpenIcon, path: SMART_SEARCH_LIBRARY_PATH },
     ...otherAppRow("sales-pitstop"),
   ],
 };
@@ -859,16 +924,27 @@ const SALES_ENABLEMENT_SECTION: PerspectiveSection = {
   ],
 };
 
-const SALES_SECTIONS: PerspectiveSection[] = [
-  ...(isPreviewEnabled("salesDashboard")
-    ? [SALES_DASHBOARD_ROW, SALES_OPERATIONS_SECTION]
-    : [SALES_OPPORTUNITIES_ROW, SALES_ECHO_SECTION]),
-  ...(isPreviewEnabled("flightDeck") ? [SALES_FLIGHT_DECK_SECTION, SALES_ENABLEMENT_SECTION] : [SALES_PITSTOP_SECTION]),
-  // CadO2 answers to its own backend (CADO2_ITEM_IDS, the `cado2` adapter).
-  // With the flag off the group doesn't exist, so nothing asks that backend.
-  // Its group shows CADO2's own logo, as Echo's does (D101).
-  ...(isPreviewEnabled("quickquote") ? appsToSections(CADO2_APPS).map((s) => ({ ...s, icon: Cado2LogoIcon })) : []),
-];
+// CadO2 answers to its own backend (CADO2_ITEM_IDS, the `cado2` adapter).
+// With the flag off the group doesn't exist, so nothing asks that backend.
+// Its group shows CADO2's own logo, as Echo's does (D101).
+const cado2Sections = (): PerspectiveSection[] =>
+  isPreviewEnabled("quickquote") ? appsToSections(CADO2_APPS).map((s) => ({ ...s, icon: Cado2LogoIcon })) : [];
+
+const SALES_SECTIONS: PerspectiveSection[] = isPreviewEnabled("salesDashboard")
+  ? [
+      // Overview, Opportunities, Echo, Flight Deck, then CadO2 (below).
+      SALES_DASHBOARD_ROW,
+      SALES_OPPORTUNITIES_ROW,
+      SALES_ECHO_GROUP,
+      ...(isPreviewEnabled("flightDeck") ? [SALES_FLIGHT_DECK_WITH_ADMIN] : [SALES_PITSTOP_SECTION]),
+      ...cado2Sections(),
+    ]
+  : [
+      SALES_OPPORTUNITIES_ROW,
+      SALES_ECHO_SECTION,
+      ...(isPreviewEnabled("flightDeck") ? [SALES_FLIGHT_DECK_BASE, SALES_ENABLEMENT_SECTION] : [SALES_PITSTOP_SECTION]),
+      ...cado2Sections(),
+    ];
 
 /**
  * Sales rail ids, which the rail must route through useSalesRailGate rather than `requires`
@@ -880,18 +956,14 @@ const SALES_SECTIONS: PerspectiveSection[] = [
  * id no adapter claims falls through to the capability check, and a group with no `requires`
  * would pass it for everyone.
  *
- * Opportunities and Echo's rows (the Operations group and its rows, with the `salesDashboard` flag on): CadO2's rows sit in the same perspective but belong to its
+ * Opportunities and Echo's rows (the same ids whichever shape the rail has): CadO2's rows sit in the same perspective but belong to its
  * own adapter, and two adapters claiming one id is a test failure (claimConflicts).
  */
-export const SALES_ITEM_IDS: ReadonlySet<string> = new Set(
-  isPreviewEnabled("salesDashboard")
-    ? [SALES_OPERATIONS_SECTION.id, ...(SALES_OPERATIONS_SECTION.children ?? []).map((child) => child.id)]
-    : [
-        SALES_OPPORTUNITIES_ROW.id,
-        SALES_ECHO_SECTION.id,
-        ...(SALES_ECHO_SECTION.children ?? []).map((child) => child.id),
-      ],
-);
+export const SALES_ITEM_IDS: ReadonlySet<string> = new Set([
+  SALES_OPPORTUNITIES_ROW.id,
+  SALES_ECHO_SECTION.id,
+  ...(SALES_ECHO_SECTION.children ?? []).map((child) => child.id),
+]);
 
 export interface PerspectiveDef {
   key: string;
@@ -1015,21 +1087,17 @@ export const PERSPECTIVES: readonly PerspectiveDef[] = [
   // Procurement: the team that assigns and handles approved purchase requests.
   // Everyone else raises and tracks requests under Me. `externallyGated`
   // because who belongs to the team is the backend's own role, read from its
-  // /me -- see useProcurementRailGate. Held behind the `procurement` flag.
-  ...(isPreviewEnabled("procurement")
-    ? [
-        {
-          key: "procurement",
-          label: "Procurement",
-          icon: PackageIcon,
-          access: true,
-          externallyGated: true,
-          forwardsToFirstItem: true,
-          path: "/procurement",
-          sections: appsToSections(PROCUREMENT_TEAM_APPS),
-        },
-      ]
-    : []),
+  // /me -- see useProcurementRailGate.
+  {
+    key: "procurement",
+    label: "Procurement",
+    icon: PackageIcon,
+    access: true,
+    externallyGated: true,
+    forwardsToFirstItem: true,
+    path: "/procurement",
+    sections: appsToSections(PROCUREMENT_TEAM_APPS),
+  },
   {
     key: "legal",
     label: "Legal",
@@ -1051,6 +1119,19 @@ export const PERSPECTIVES: readonly PerspectiveDef[] = [
         : []),
       ...appsToSections(DUE_DILIGENCE_APPS),
     ],
+  },
+  // Novera, the digital assistant, as an app like Legal or People Ops. Only New
+  // chat is listed here: while Novera is open, the rail shows New chat and this
+  // account's saved chats grouped by day instead, built at runtime by
+  // useNoveraRail (features/novera/useNoveraRail.ts).
+  {
+    key: NOVERA_PERSPECTIVE_KEY,
+    label: "Novera",
+    icon: SparklesIcon,
+    access: true,
+    path: NOVERA_PATH,
+    forwardsToFirstItem: true,
+    sections: [NOVERA_NEW_CHAT_SECTION],
   },
   // Customer Success — the CSM portal and the CS team's own sites, all of which
   // live outside One WSO2 (the CSM portal used to be a launcher tile of its own).

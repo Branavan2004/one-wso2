@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { demandRow } from "../testing/fixtures";
-import { groupDemand, restockDate } from "./demand";
+import { demandCsv, groupDemand, restockDate } from "./demand";
 
 describe("groupDemand", () => {
   it("groups variants by product, most wanted first, with the earliest ask and the next restock date", () => {
@@ -84,5 +84,35 @@ describe("groupDemand's times", () => {
       demandRow({ productId: "p-b", pendingAlerts: 2, firstAlertAt: "2026-11-10T05:00:00+05:30" }),
     ]);
     expect(groups.map((g) => g.productId)).toEqual(["p-b", "p-a"]);
+  });
+});
+
+describe("demandCsv", () => {
+  it("escapes admin-entered names, options and SKUs: formulas get a leading quote, commas and quotes get quoted", () => {
+    const csv = demandCsv(
+      groupDemand([
+        demandRow({ productName: '=HYPERLINK("x")', options: "Black, M", sku: "+HOODIE-M", pendingAlerts: 2, free: 4 }),
+        demandRow({
+          productId: "p-mug",
+          productName: 'The "big" mug',
+          variantId: "v-mug",
+          options: "",
+          sku: "@MUG",
+          pendingAlerts: 1,
+          firstAlertAt: "2026-11-12T05:00:00Z",
+          restockEta: "2026-12-12T00:00:00Z",
+        }),
+        demandRow({ productId: "p-cap", productName: "-Cap", options: "", sku: "CAP", pendingAlerts: 1, firstAlertAt: "2026-11-13T05:00:00Z" }),
+      ]),
+    );
+    expect(csv).toBe(
+      [
+        "product,option,sku,waiting,firstAskedAt,restockDate,free",
+        `"'=HYPERLINK(""x"")","Black, M",'+HOODIE-M,2,2026-11-10T05:00:00Z,,4`,
+        `"The ""big"" mug",,'@MUG,1,2026-11-12T05:00:00Z,2026-12-12,0`,
+        "'-Cap,,CAP,1,2026-11-13T05:00:00Z,,0",
+        "",
+      ].join("\r\n"),
+    );
   });
 });

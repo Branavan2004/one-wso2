@@ -33,6 +33,7 @@ const AlertsPage = lazy(() => import("./shop/pages/AlertsPage"));
 const DashboardPage = lazy(() => import("./admin/pages/DashboardPage"));
 const AdminOrdersPage = lazy(() => import("./admin/pages/AdminOrdersPage"));
 const OfficesPage = lazy(() => import("./admin/pages/OfficesPage"));
+const ReportsPage = lazy(() => import("./admin/pages/ReportsPage"));
 const ProductsPage = lazy(() => import("./admin/pages/ProductsPage"));
 const ProductEditorPage = lazy(() => import("./admin/pages/ProductEditorPage"));
 const DemandPage = lazy(() => import("./admin/pages/DemandPage"));
@@ -104,8 +105,12 @@ export const swagStoreAdminRoutes = (
         />
       ))}
       <Route
-        path="settings/offices"
-        element={<SwagStoreAdminRequires screen="settings">{deferred(<OfficesPage />)}</SwagStoreAdminRequires>}
+        path="locations"
+        element={<SwagStoreAdminRequires screen="locations">{deferred(<OfficesPage />)}</SwagStoreAdminRequires>}
+      />
+      <Route
+        path="reports"
+        element={<SwagStoreAdminRequires screen="reports">{deferred(<ReportsPage />)}</SwagStoreAdminRequires>}
       />
     </Route>
   </Route>

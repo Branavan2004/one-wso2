@@ -14,15 +14,16 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { JSX } from "react";
+import { useEffect, type JSX } from "react";
 import { Outlet } from "react-router";
 import { Alert, Box, CircularProgress, Stack, Typography } from "@wso2/oxygen-ui";
 import { AwardIcon } from "@wso2/oxygen-ui-icons-react";
+import { HttpError } from "@api/http";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { NothingHere, PageTitle } from "@components/perspective-landing/PerspectiveLanding";
 import { isRewardsBackendConfigured } from "@config/apiConfig";
 import { useRewardsUserInfo } from "../api/useRewardsUserInfo";
-import { isOutsideWso2 } from "../util/rewardsError";
+import { errorCodeOf, isOutsideWso2 } from "../util/rewardsError";
 
 const NAME = "Rewards";
 
@@ -57,6 +58,19 @@ function NotConnected(): JSX.Element {
 function RewardsAccessGate(): JSX.Element {
   const me = useRewardsUserInfo();
 
+  // A check that fails while an answer is held is not shown (below), so this line is the only trace of it. Its
+  // status and error code say what failed; the body and the request are left out, as they can carry more than that.
+  const heldFailure = me.isError && me.data !== undefined ? me.error : null;
+  useEffect(() => {
+    if (heldFailure === null) return;
+    const code = errorCodeOf(heldFailure);
+    console.warn(
+      "[rewards] Couldn't refresh the access check, so the answer already held stands:",
+      heldFailure instanceof HttpError ? `HTTP ${heldFailure.status}` : heldFailure.name,
+      ...(code === undefined ? [] : [`(${code})`]),
+    );
+  }, [heldFailure]);
+
   // isPending covers a disabled query too: while the caller's identity is still
   // resolving the query is disabled, so it is pending without ever loading.
   if (me.isPending) {
@@ -86,7 +100,9 @@ function RewardsAccessGate(): JSX.Element {
     );
   }
 
-  if (me.isError) {
+  // A check that fails while an answer is held (a later refresh, which the admin screens ask for) leaves the page as
+  // that answer has it (and is logged above): the error is for when there is no answer at all.
+  if (me.isError && !me.data) {
     return (
       <Box>
         <PageTitle label={NAME} />

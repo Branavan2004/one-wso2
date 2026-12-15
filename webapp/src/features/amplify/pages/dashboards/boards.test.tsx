@@ -19,17 +19,20 @@ import type {
   DashboardGlance,
   DashboardOperations,
   DashboardParticipation,
+  DashboardCampaignMember,
   DashboardCampaigns,
   DashboardScorecard,
+  DashboardInfluence,
   GroupBoard,
 } from "../../api/amplifyTypes";
 import { exportRange, exportRangeProblem, nextSort } from "../../util/dashboardFormat";
 import { GlanceBoard } from "./GlanceBoard";
 import { OperationsBoard } from "./OperationsBoard";
-import { ExportPanel, Funnel, HouseTable, TeamTable } from "./ParticipationBoard";
+import { ExportPanel, Funnel, HouseTable, LocationTable, TeamTable } from "./ParticipationBoard";
 import { PostPerformanceBoard } from "./PostPerformanceBoard";
 import PersonDetailDialog from "./PersonDetailDialog";
 import { ScorecardBoard } from "./ScorecardBoard";
+import { InfluenceBoard } from "./InfluenceBoard";
 
 const showError = vi.fn();
 vi.mock("@context/notifications/NotificationsContext", () => ({
@@ -39,6 +42,9 @@ vi.mock("@context/notifications/NotificationsContext", () => ({
 vi.mock("../../api/useAmplifyData", () => ({
   useAmplifyConfig: () => ({ linkedinOrgUrn: "urn:li:organization:1", privacyNoticeUrl: "https://example.test/privacy", campaignLinkOrigins: ["https://www.linkedin.com", "https://linkedin.com"] }),
 }));
+// The `amplifyPhase3` preview flag: on, except where a test turns it off.
+const flag = vi.hoisted(() => ({ phase3: true }));
+vi.mock("../../util/phase3", () => ({ isAmplifyPhase3Enabled: () => flag.phase3 }));
 const grants = vi.hoisted(() => ({ admin: false }));
 const retryMutate = vi.hoisted(() => vi.fn());
 const sendMutate = vi.hoisted(() => vi.fn());
@@ -61,6 +67,11 @@ vi.mock("../../api/useAmplifyDashboards", () => ({
       reposts: 1,
       repostsWithCommentary: 1,
       pointsThisMonth: 40,
+      ownPostCount: 2,
+      ownPosts: [
+        { publishedAt: "2026-12-11T06:22:36Z", linkedinUrl: "https://www.linkedin.com/feed/update/urn:li:share:7400000000000000001", photoCount: 3 },
+        { publishedAt: "2026-12-01T09:00:00Z", linkedinUrl: "javascript:alert(1)", photoCount: 0 },
+      ],
       campaigns: [{ campaignId: "c1", title: "Launch", categoryCode: "PRODUCT", categoryLabel: "Product", isPriority: true, opensAt: "2026-10-19T00:00:00Z", closesAt: "2026-11-18T00:00:00Z", reposts: 1, repostsWithCommentary: 1, points: 25 }],
       byCategory: [{ code: "PRODUCT", label: "Product", reposts: 1, repostsWithCommentary: 1, points: 25 }],
     },
@@ -310,11 +321,13 @@ describe("PostPerformanceBoard", () => {
     expect(within(dialog).getByText("75%")).toBeTruthy();
     expect(within(dialog).getByText("Novera: Sent")).toBeTruthy();
     expect(within(dialog).getByRole("img", { name: /Reposts per day/ })).toBeTruthy();
-    const reposts = within(dialog).getByRole("region", { name: "Reposts" });
-    expect(within(reposts).getByText("Ada Lovelace")).toBeTruthy();
-    expect(within(reposts).getByText("Unknown employee")).toBeTruthy();
-    expect(within(reposts).queryByText("Grace Hopper")).toBeNull();
-    expect(within(within(dialog).getByRole("region", { name: "With comments" })).getByText("Grace Hopper")).toBeTruthy();
+    // An older API sends only the two name lists: the table still lists them, with no numbers.
+    const table = within(dialog).getByRole("table", { name: "People on this post" });
+    expect(within(table).getByText("Ada Lovelace")).toBeTruthy();
+    expect(within(table).getByText("Unknown employee")).toBeTruthy();
+    const grace = within(table).getByText("Grace Hopper").closest("tr") as HTMLElement;
+    expect(within(grace).getByLabelText("With comments")).toBeTruthy();
+    expect(within(dialog).getByText("3 reposted, 1 with comments")).toBeTruthy();
     for (const c of within(dialog).getAllByRole("button", { name: "Close" })) fireEvent.click(c);
     expect(onClose).toHaveBeenCalledTimes(2);
   });
@@ -346,11 +359,118 @@ describe("PostPerformanceBoard", () => {
     expect(within(postRow).getByText("25")).toBeTruthy();
     const categoryRow = within(screen.getByRole("table", { name: "Reposts by category by this person" })).getByText("Product").closest('[role="row"]') as HTMLElement;
     expect(within(categoryRow).getByText("25")).toBeTruthy();
+    // Own posts written in Amplify: counted, listed with a LinkedIn link, never a script link.
+    expect(screen.getByText("Own posts")).toBeTruthy();
+    const own = screen.getByRole("table", { name: "Own posts by this person" });
+    expect(within(own).getAllByText("Own post")).toHaveLength(2);
+    const links = within(own).getAllByRole("link", { name: "Open on LinkedIn" });
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute("href")).toBe("https://www.linkedin.com/feed/update/urn:li:share:7400000000000000001");
+    expect(within(own).getByText("3")).toBeTruthy();
   });
 
   it("says nobody yet when no one reposted", () => {
     render(<PostPerformanceBoard data={{ ...campaigns, selected: { ...campaigns.selected!, people: { reposts: [], withComments: [] } } }} onSelect={() => undefined} detailOpen />);
-    expect(screen.getAllByText("Nobody yet.")).toHaveLength(2);
+    expect(screen.getAllByText("Nobody yet.")).toHaveLength(1);
+    expect(screen.queryByRole("table", { name: "People on this post" })).toBeNull();
+  });
+
+  const member = (i: number, over: Partial<DashboardCampaignMember> = {}): DashboardCampaignMember => ({
+    employeeId: `m${i}`,
+    displayName: `Member ${String(i).padStart(2, "0")}`,
+    email: `member${i}@example.com`,
+    action: "REPOST",
+    withComments: false,
+    reacted: false,
+    commented: false,
+    linkedinUrl: null,
+    ...over,
+  });
+
+  it("shows each person's comment, reaction and comment on the post, by name, with no per-person reach", () => {
+    const members = [
+      member(1, { reacted: true, linkedinUrl: "https://www.linkedin.com/feed/update/urn:li:share:9" }),
+      member(2, { action: "REPOST_COMMENTARY", withComments: true, commented: true }),
+      member(3),
+      member(4, { action: null, reacted: true, commented: true }),
+    ];
+    render(<PostPerformanceBoard data={{ ...withPeople, selected: { ...withPeople.selected!, members } }} onSelect={() => undefined} detailOpen />);
+    const table = screen.getByRole("table", { name: "People on this post" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Member 01", "Member 02", "Member 03", "Member 04Did not repost"]);
+    expect(within(rows[0]).getAllByRole("cell")).toHaveLength(4);
+    expect(within(table).queryByRole("button", { name: /Reach/ })).toBeNull();
+    expect(within(rows[0]).getByLabelText("Reacted")).toBeTruthy();
+    expect(within(rows[0]).getByLabelText("Not commented")).toBeTruthy();
+    expect((within(rows[0]).getByRole("link", { name: "Member 01's repost on LinkedIn" }) as HTMLAnchorElement).href).toBe("https://www.linkedin.com/feed/update/urn:li:share:9");
+    expect(within(rows[1]).getByLabelText("With comments")).toBeTruthy();
+    expect(within(rows[1]).getByLabelText("Commented")).toBeTruthy();
+    expect(screen.getByText("3 reposted, 1 with comments")).toBeTruthy();
+    expect(screen.getByText(/Reach isn.t shown per person/)).toBeTruthy();
+    expect(screen.queryByText(/Showing the first 2,000 people/)).toBeNull();
+
+    fireEvent.click(within(table).getByRole("button", { name: "Name" }));
+    expect(within(within(table).getAllByRole("row")[1]).getByText("Member 04")).toBeTruthy();
+    fireEvent.click(within(table).getByRole("button", { name: "Reacted" }));
+    expect(within(table).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent?.slice(0, 9))).toEqual(["Member 01", "Member 04", "Member 02", "Member 03"]);
+  });
+
+  it("pages ten at a time and searches by name or email", () => {
+    const members = Array.from({ length: 23 }, (_, i) => member(i + 1));
+    render(<PostPerformanceBoard data={{ ...withPeople, selected: { ...withPeople.selected!, members } }} onSelect={() => undefined} detailOpen />);
+    const table = screen.getByRole("table", { name: "People on this post" });
+    expect(within(table).getAllByRole("row")).toHaveLength(11);
+    expect(screen.getByText("1–10 of 23")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /next page/i }));
+    expect(within(table).getByText("Member 11")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search people on this post" }), { target: { value: "member22@" } });
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByText("Member 22")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search people on this post" }), { target: { value: "nobody" } });
+    expect(within(table).getByText(/No one matches/)).toBeTruthy();
+  });
+
+  it("sorts names by locale, so accented names sit with their letter", () => {
+    const members = [member(1, { displayName: "Zoe Park" }), member(2, { displayName: "Émile Durand" }), member(3, { displayName: "Adam Cole" })];
+    render(<PostPerformanceBoard data={{ ...withPeople, selected: { ...withPeople.selected!, members } }} onSelect={() => undefined} detailOpen />);
+    const table = screen.getByRole("table", { name: "People on this post" });
+    const names = () => within(table).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent);
+    expect(names()).toEqual(["Adam Cole", "Émile Durand", "Zoe Park"]);
+  });
+
+  it("links only to LinkedIn repost URLs", () => {
+    const members = [
+      member(1, { linkedinUrl: "javascript:alert(1)" }),
+      member(2, { linkedinUrl: "https://evil.example.com/x" }),
+      member(3, { linkedinUrl: "https://www.linkedin.com/feed/update/urn:li:share:3" }),
+    ];
+    render(<PostPerformanceBoard data={{ ...withPeople, selected: { ...withPeople.selected!, members } }} onSelect={() => undefined} detailOpen />);
+    expect(screen.queryByRole("link", { name: "Member 01's repost on LinkedIn" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Member 02's repost on LinkedIn" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Member 03's repost on LinkedIn" })).toBeTruthy();
+  });
+
+  it("lists a person once when an older API puts them in both repost lists, as a repost with comments", () => {
+    const ada = { employeeId: "e1", displayName: "Ada Lovelace", email: "ada@example.com" };
+    render(
+      <PostPerformanceBoard
+        data={{ ...withPeople, selected: { ...withPeople.selected!, members: undefined, people: { reposts: [ada], withComments: [ada] } } }}
+        onSelect={() => undefined}
+        detailOpen
+      />,
+    );
+    const table = screen.getByRole("table", { name: "People on this post" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByLabelText("With comments")).toBeTruthy();
+    expect(screen.getByText("1 reposted, 1 with comments")).toBeTruthy();
+  });
+
+  it("says when the API cut the list at 2,000 people", () => {
+    render(
+      <PostPerformanceBoard data={{ ...withPeople, selected: { ...withPeople.selected!, members: [member(1)], membersTruncated: true } }} onSelect={() => undefined} detailOpen />,
+    );
+    expect(screen.getByText(/Showing the first 2,000 people/)).toBeTruthy();
   });
 
   it("gives each category a Reposts and a With comments column", () => {
@@ -488,9 +608,9 @@ describe("GlanceBoard", () => {
       <GlanceBoard
         data={glance}
         people={[
-          { employeeId: "a", displayName: "A", email: "a@wso2.com", points: 30, rank: 1 },
-          { employeeId: "b", displayName: "B", email: "b@wso2.com", points: 20, rank: 2 },
-          { employeeId: "c", displayName: "C", email: "c@wso2.com", points: 10, rank: 3 },
+          { employeeId: "a", displayName: "A", email: "a@example.com", points: 30, rank: 1 },
+          { employeeId: "b", displayName: "B", email: "b@example.com", points: 20, rank: 2 },
+          { employeeId: "c", displayName: "C", email: "c@example.com", points: 10, rank: 3 },
         ]}
         teams={[{ rank: 4, key: "k", name: "Fourth", points: 1, participants: 1, headcount: 2, participationRate: 0.5 }]}
       />,
@@ -623,5 +743,124 @@ describe("Export", () => {
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-10-22" } });
     fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
     await waitFor(() => expect(showError).toHaveBeenCalledWith("boom"));
+  });
+});
+
+describe("reach, reactions and comments", () => {
+  const reach = (impressions: number) => ({ impressions, membersReached: Math.round(impressions / 3), measuredReposts: 4, approximate: true as const });
+  const withReach: DashboardCampaigns = {
+    ...campaigns,
+    campaigns: [
+      { ...campaigns.campaigns[0], reactions: 640, comments: 88, reach: reach(168_000) },
+      { ...campaigns.campaigns[1], reactions: 0, comments: 0 },
+    ],
+    monthTotals: { month: "2026-10", reposts: 613, reactions: 1535, comments: 192, reach: reach(412_000), reachConsenting: 188 },
+  };
+
+  it("shows this month's reposts, reactions, comments and reach", () => {
+    render(<PostPerformanceBoard data={withReach} onSelect={() => {}} />);
+    expect(within(screen.getByRole("region", { name: "Reposts" })).getByText("613")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Reactions" })).getByText("1,535")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Comments" })).getByText("192")).toBeTruthy();
+    const tile = screen.getByRole("region", { name: "Reach" });
+    expect(within(tile).getByText("412k")).toBeTruthy();
+    expect(within(tile).getByText("Impressions on employee reposts")).toBeTruthy();
+  });
+
+  it("lists each post's reposts, reactions, comments and reach, approximate with the consenting count", () => {
+    const onSelect = vi.fn();
+    render(<PostPerformanceBoard data={withReach} onSelect={onSelect} />);
+    const table = screen.getByRole("table", { name: "Reactions, comments and reach per post" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0].textContent).toBe("Launch11264088168k");
+    expect(rows[1].textContent).toBe("Hiring2200—");
+    expect(
+      screen.getByText("Reach is approximate: it counts only employees who allowed it in My points & Coins (188 this month)."),
+    ).toBeTruthy();
+    fireEvent.click(within(rows[1]).getByRole("button", { name: "Hiring" }));
+    expect(onSelect).toHaveBeenCalledWith("c2");
+  });
+
+  it("leaves the tiles and the table out while the amplifyPhase3 preview flag is off, whatever the API sends", () => {
+    flag.phase3 = false;
+    try {
+      render(<PostPerformanceBoard data={withReach} onSelect={() => {}} />);
+      expect(screen.queryByRole("region", { name: "Reach" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Reactions" })).toBeNull();
+      expect(screen.queryByRole("table", { name: "Reactions, comments and reach per post" })).toBeNull();
+    } finally {
+      flag.phase3 = true;
+    }
+  });
+
+  it("leaves the tiles and the table out while the API sends none of it", () => {
+    render(<PostPerformanceBoard data={campaigns} onSelect={() => {}} />);
+    expect(screen.queryByRole("region", { name: "Reach" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Reactions, comments and reach per post" })).toBeNull();
+  });
+
+  it("shows participation by location, with the group size note", () => {
+    const data: DashboardParticipation = {
+      asOf: "2026-10-22T09:15:00Z",
+      funnel: { employees: 830, connected: 150, reposted: 128, active30Days: 104, expired: 4 },
+      minGroupSize: 5,
+      reachConsenting: 40,
+      byLocation: [
+        { location: "Colombo", size: 540, connected: 400, reposted: 356, active30Days: 300, pointsThisMonth: 900, reach: { membersReached: 1000, approximate: true } },
+        { location: "Other", size: 12, connected: 4, reposted: 0, active30Days: 0, pointsThisMonth: 0, reach: { membersReached: 0, approximate: true } },
+      ],
+    };
+    render(<LocationTable data={data} />);
+    const rows = within(screen.getByRole("table", { name: "Participation by location" })).getAllByRole("row");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "LocationHeadcountParticipantsParticipation",
+      "Colombo54035666%",
+      "Other1200%",
+    ]);
+    expect(screen.getByText(/Locations under 5 people are grouped into Other\./)).toBeTruthy();
+  });
+
+  it("leaves the location board out without locations", () => {
+    const { container } = render(
+      <LocationTable data={{ asOf: "x", funnel: { connected: 1, reposted: 1, active30Days: 1, expired: 0 } }} />,
+    );
+    expect(container.textContent).toBe("");
+  });
+});
+
+describe("InfluenceBoard", () => {
+  const board: DashboardInfluence = {
+    days: 30,
+    asOf: "2026-12-15T06:00:00Z",
+    newUsers: 48,
+    answered: 36,
+    skipped: 4,
+    namedColleague: 21,
+    channels: [
+      { channel: "COLLEAGUE", count: 21, pct: 58.3 },
+      { channel: "NOVERA", count: 7, pct: 19.4 },
+      { channel: "GOOGLE_CHAT", count: 4, pct: 11.1 },
+      { channel: "MANAGER", count: 3, pct: 8.3 },
+      { channel: "OTHER", count: 1, pct: 2.8 },
+    ],
+    influencers: [{ employeeId: "e-jordan", displayName: "Jordan Lee", team: "Marketing", namedBy: 6, shares: 11 }],
+  };
+
+  it("shows the totals, every channel with its count, and who was named", () => {
+    render(<InfluenceBoard data={board} />);
+    expect(screen.getByRole("region", { name: "New Amplify users" }).textContent).toContain("48");
+    expect(screen.getByRole("region", { name: "Answered the question" }).textContent).toContain("4 skipped");
+    expect(screen.getByRole("img", { name: "A colleague: 21 of 36" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Novera notification: 7 of 36" })).toBeTruthy();
+    const row = screen.getByRole("row", { name: /Jordan Lee/ });
+    expect(within(row).getByText("Marketing")).toBeTruthy();
+    expect(within(row).getByText("6")).toBeTruthy();
+    expect(within(row).getByText("11")).toBeTruthy();
+  });
+
+  it("says so when nobody has answered yet", () => {
+    render(<InfluenceBoard data={{ ...board, answered: 0, skipped: 0, namedColleague: 0, influencers: [] }} />);
+    expect(screen.getByText("No answers in this period yet.")).toBeTruthy();
+    expect(screen.getByText("Nobody has been named in this period yet.")).toBeTruthy();
   });
 });

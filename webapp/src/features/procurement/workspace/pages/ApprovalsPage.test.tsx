@@ -16,7 +16,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ApprovalItem } from "../../types";
 import ApprovalsPage from "./ApprovalsPage";
@@ -33,10 +33,12 @@ const item = (id: string): ApprovalItem => ({
 });
 
 const asked = vi.hoisted(() => vi.fn());
+const searched = vi.hoisted(() => vi.fn());
 const pages = vi.hoisted(() => ({ asked: vi.fn(), hasMore: false, fail: false }));
 vi.mock("../../api/useProcurement", () => ({
-  useApprovals: (page: unknown, status?: string) => {
+  useApprovals: (page: unknown, status?: string, search?: string) => {
     asked(status);
+    searched(search);
     pages.asked(page);
     if (pages.fail && (page as { offset: number }).offset > 0) {
       return { data: undefined, isPending: false, isError: true, error: new Error("Page failed."), isPlaceholderData: false, refetch: vi.fn() };
@@ -68,6 +70,15 @@ describe("ApprovalsPage", () => {
     expect(asked).toHaveBeenCalledWith(undefined);
     expect(screen.getAllByText("Alex Morgan")).toHaveLength(2);
     expect(screen.getByText("PR-2026-00001")).toBeInTheDocument();
+  });
+
+  it("asks for the requests that match the text typed in the search box, from the first page", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByRole("textbox", { name: "Search" }), " Alex ");
+    await waitFor(() => expect(searched).toHaveBeenLastCalledWith("Alex"));
+    await user.clear(screen.getByRole("textbox", { name: "Search" }));
+    await waitFor(() => expect(searched).toHaveBeenLastCalledWith(undefined));
   });
 
   it("opens the review page from a click anywhere on the row", async () => {

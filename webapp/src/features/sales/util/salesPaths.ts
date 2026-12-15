@@ -46,7 +46,7 @@ export function startSecondOf(params: URLSearchParams): number | null {
 }
 
 /** The Sales Overview, where Sales opens while the `salesDashboard` flag is on. */
-export const SALES_DASHBOARD_PATH = "/sales/dashboard";
+export const SALES_OVERVIEW_PATH = "/sales/overview";
 
 /** Echo stats, for Sales admins. `?days=` picks the range (7, 30 or 90). */
 export const ECHO_STATS_PATH = "/sales/echo-stats";

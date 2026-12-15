@@ -86,13 +86,28 @@ export function toMatrix(rows: AssigneeRow[], statuses: readonly string[]): Assi
   });
 }
 
-// Dropdown value meaning "no audit-program filter".
-export const ALL_PROGRAMS = "all";
+// No audit-program filter: an empty selection means "All programs".
+export const ALL_PROGRAMS: string[] = [];
 
-// auditIdsFor converts the dropdown value into the hook's auditIds argument.
-// Anything that isn't a positive integer (the "all" sentinel, an empty value)
-// means no filter — never audit 0.
-export function auditIdsFor(value: string): number[] {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? [id] : [];
+// auditIdsFor converts the dropdown selection into the hook's auditIds
+// argument. Anything that isn't a positive integer is dropped, so an empty or
+// unusable selection means no filter — never audit 0.
+export function auditIdsFor(value: string[]): number[] {
+  return value.map(Number).filter((id) => Number.isInteger(id) && id > 0);
+}
+
+// pruneSelection drops selected ids that are no longer among the active audits
+// (e.g. the audit was completed or archived while the page was open).
+export function pruneSelection(value: string[], activeIds: string[]): string[] {
+  const active = new Set(activeIds);
+  return value.filter((id) => active.has(id));
+}
+
+// normalizeSelection turns a staged selection into the value to apply: stale ids
+// are dropped, ids are sorted so the same set always yields the same query key,
+// and selecting every active audit collapses to [] ("All programs").
+export function normalizeSelection(draft: string[], activeIds: string[]): string[] {
+  const picked = pruneSelection(draft, activeIds);
+  if (activeIds.length > 0 && activeIds.every((id) => picked.includes(id))) return [];
+  return [...new Set(picked)].sort((a, b) => Number(a) - Number(b));
 }

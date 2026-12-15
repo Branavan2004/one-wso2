@@ -114,7 +114,22 @@ describe("the checkout page", () => {
     expect(await screen.findByText("Pickup · Free")).toBeInTheDocument();
     expect(screen.getByTestId("quote-total")).toHaveTextContent("180 O2C");
     expect(screen.getByRole("button", { name: "Place order" })).toBeEnabled();
-    expect(screen.getAllByText(/Paid orders are final/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Paid orders are final/)).toHaveTextContent(
+      "Note: Paid orders are final. There are no cancellations, returns or refunds.",
+    );
+  });
+
+  it("leaves out an office's hours, separator and all, when it has none", async () => {
+    backend();
+    const answer = http.authedGet.getMockImplementation();
+    http.authedGet.mockImplementation(async (url: string) =>
+      url === "/pickup-offices" ? { items: [office({ hours: " " }), KANDY], defaultOfficeId: "office-colombo" } : answer?.(url),
+    );
+    renderPage();
+    expect(await screen.findByRole("radio", { name: /Colombo/ })).toBeChecked();
+    expect(screen.getByText("Collect from Reception, level 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show all 2 offices" }));
+    expect(screen.getByText("Collect from Reception, level 2 · Mon–Fri, 9:00–17:00")).toBeInTheDocument();
   });
 
   it("re-prices when the shopper picks another office, and keeps it in the address", async () => {
@@ -143,6 +158,7 @@ describe("the checkout page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Place order" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/You'll pay 180 O2C from Default wallet/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Paid orders are final/)).toHaveTextContent(/^Note: Paid orders are final\./);
     expect(orderCalls()).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole("button", { name: "Place order" }));
     await waitFor(() => expect(orderCalls()).toHaveLength(1));

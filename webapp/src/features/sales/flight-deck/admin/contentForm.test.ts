@@ -43,6 +43,21 @@ const row = (over: Partial<AdminContentRow> = {}): AdminContentRow => ({
 });
 const filled = (over: Partial<ContentForm> = {}): ContentForm => ({ ...BLANK_FORM, pagePath: "/products", where: "9", description: "Title", contentLink: "https://example.com/a", ...over });
 
+describe("the picture of a content", () => {
+  const old = "https://a b.com/old.png";
+  const original = { contentLink: "https://example.com/a", transcriptLink: "", thumbnail: old };
+
+  it("refuses a malformed picture address that is new or changed", () => {
+    expect(validateForm(filled({ thumbnail: "https://" }), "add")).toHaveProperty("thumbnail");
+    expect(validateForm(filled({ thumbnail: "https://[bad]" }), "edit", false, false, original)).toHaveProperty("thumbnail");
+  });
+
+  it("does not block an edit when the picture is the one the content already had", () => {
+    expect(validateForm(filled({ thumbnail: old }), "edit", false, false, original)).not.toHaveProperty("thumbnail");
+    expect(validateForm(filled({ thumbnail: ` ${old} ` }), "edit", false, false, original)).not.toHaveProperty("thumbnail");
+  });
+});
+
 describe("links", () => {
   it("accepts the addresses the backend accepts, and nothing else", () => {
     expect(isValidLink("https://example.com/path?x=1")).toBe(true);

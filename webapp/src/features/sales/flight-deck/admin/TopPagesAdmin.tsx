@@ -18,6 +18,7 @@ import { useState } from "react";
 import { Button, Stack } from "@wso2/oxygen-ui";
 import { ArrowDownUpIcon, PlusIcon } from "@wso2/oxygen-ui-icons-react";
 import { useRoutes } from "../api/useFlightDeckPages";
+import { adminPillSx } from "./adminLook";
 import PageDialog from "./PageDialog";
 import { childrenUnder, HOME_ROUTE_ID } from "./pageAdmin";
 import ReorderDialog from "./ReorderDialog";
@@ -33,8 +34,8 @@ export default function TopPagesAdmin({ onDone }: { onDone: (message: string) =>
   return (
     <>
       <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-        <Button size="small" variant="outlined" startIcon={<ArrowDownUpIcon size={14} aria-hidden />} disabled={pages.length < 2} onClick={() => setDialog("order")}>Reorder pages</Button>
-        <Button size="small" variant="outlined" startIcon={<PlusIcon size={14} aria-hidden />} onClick={() => setDialog("add")}>Add page</Button>
+        <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<ArrowDownUpIcon size={14} aria-hidden />} disabled={pages.length < 2} onClick={() => setDialog("order")}>Reorder pages</Button>
+        <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<PlusIcon size={14} aria-hidden />} onClick={() => setDialog("add")}>Add page</Button>
       </Stack>
       {dialog === "add" && <PageDialog mode="add" parentId={HOME_ROUTE_ID} tree={routes.data} onClose={() => setDialog(null)} onDone={onDone} />}
       {dialog === "order" && (

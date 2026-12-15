@@ -17,6 +17,7 @@
 import { useId, type JSX } from "react";
 import { alpha, Box, ButtonBase, Typography } from "@wso2/oxygen-ui";
 import type { RewardsCatalogCategory } from "../api/rewardsTypes";
+import CategoryIcon from "./CategoryIcon";
 
 interface CategoryPickerProps {
   readonly categories: readonly RewardsCatalogCategory[];
@@ -25,7 +26,10 @@ interface CategoryPickerProps {
   readonly onSelect: (id: string) => void;
 }
 
-/** One toggle card per category, each with its caption. The selected one is pressed. */
+/**
+ * One toggle card per category: its icon beside its name, and its caption below. The selected one is pressed. The
+ * icon is decoration: the card is named by its words alone.
+ */
 export default function CategoryPicker({ categories, selectedId, onSelect }: CategoryPickerProps): JSX.Element {
   const labelId = useId();
   return (
@@ -42,10 +46,14 @@ export default function CategoryPicker({ categories, selectedId, onSelect }: Cat
               aria-pressed={pressed}
               onClick={() => onSelect(c.id)}
               sx={(theme) => ({
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "flex-start",
-                gap: 0.25,
+                // The icon and the name on the first line, the caption under both: a grid, so no box wraps the name.
+                display: "grid",
+                gridTemplateColumns: "auto 1fr",
+                alignItems: "center",
+                // Centred in the card's height, as before the icon (a card with no caption is shorter than its box).
+                alignContent: "center",
+                columnGap: 0.75,
+                rowGap: 0.25,
                 minWidth: 150,
                 minHeight: 56,
                 px: 1.75,
@@ -58,12 +66,14 @@ export default function CategoryPicker({ categories, selectedId, onSelect }: Cat
                 bgcolor: pressed ? alpha(theme.palette.primary.main, 0.1) : "background.paper",
                 textAlign: "left",
                 "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+                "& > svg": { color: pressed ? "primary.main" : "text.secondary" },
               })}
             >
+              <CategoryIcon name={c.icon} />
               <Typography component="span" variant="subtitle2" sx={{ fontWeight: 600 }}>
                 {c.name}
               </Typography>
-              <Typography component="span" variant="caption" color="text.secondary">
+              <Typography component="span" variant="caption" color="text.secondary" sx={{ gridColumn: "1 / -1" }}>
                 {c.caption}
               </Typography>
             </ButtonBase>

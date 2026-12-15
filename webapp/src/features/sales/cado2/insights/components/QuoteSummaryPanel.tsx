@@ -26,6 +26,7 @@ import { STATUS_COLOR, STATUS_LABEL } from "@features/sales/cado2/quotes/lifecyc
 import { formatDate } from "@features/sales/cado2/quotes/form/draftForm";
 import { formatMoney } from "@features/sales/cado2/utils/money";
 import { useQuoteSummary } from "../api/useInsights";
+import { useCanOpenQuotes } from "../api/useCanOpenQuotes";
 import type { QuoteSummary } from "../api/insightsTypes";
 import { dealLabel } from "../utils/reportFilters";
 import { formatHours, waitingSince } from "../utils/format";
@@ -46,6 +47,7 @@ const whole = (v: string) => formatMoney(String(Math.round(Number(v))));
 export default function QuoteSummaryPanel({ quoteId, onClose }: { readonly quoteId: number | null; readonly onClose: () => void }): JSX.Element {
   const summary = useQuoteSummary(quoteId);
   const location = useLocation();
+  const canOpen = useCanOpenQuotes();
   // Esc closes it; the panel has no backdrop, so the results stay usable.
   useEffect(() => {
     if (quoteId === null) return undefined;
@@ -85,16 +87,19 @@ export default function QuoteSummaryPanel({ quoteId, onClose }: { readonly quote
           </Box>
           {/* Always in reach, however long the quote. */}
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", px: 3.25, py: 1.75, borderTop: 1, borderColor: "divider" }}>
-            <Button
-              variant="contained"
-              color="inherit"
-              component={RouterLink}
-              to={cado2Paths.quoteFromInsights(quoteId, `${location.pathname}${location.search}`)}
-              endIcon={<ArrowRightIcon size={16} />}
-              sx={{ textTransform: "none", fontWeight: 600, bgcolor: "text.primary", color: "background.paper", "&:hover": { bgcolor: "text.primary" } }}
-            >
-              Open full quote
-            </Button>
+            {/* D199: hidden from someone with Insights only, who can't open the quote. */}
+            {canOpen ? (
+              <Button
+                variant="contained"
+                color="inherit"
+                component={RouterLink}
+                to={cado2Paths.quoteFromInsights(quoteId, `${location.pathname}${location.search}`)}
+                endIcon={<ArrowRightIcon size={16} />}
+                sx={{ textTransform: "none", fontWeight: 600, bgcolor: "text.primary", color: "background.paper", "&:hover": { bgcolor: "text.primary" } }}
+              >
+                Open full quote
+              </Button>
+            ) : null}
             <Typography variant="caption" color="text.secondary" sx={{ ml: "auto" }}>
               Esc to close
             </Typography>

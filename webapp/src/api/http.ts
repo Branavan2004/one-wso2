@@ -351,6 +351,18 @@ export async function authedPostForm<T>(url: string, accessToken: string, form: 
   return readJsonOrNull<T>(res, url);
 }
 
+// Authed POST whose body is a file's raw bytes (an image), sent with that
+// file's own Content-Type. Same response and error semantics as authedPost.
+export async function authedPostBlob<T>(url: string, accessToken: string, body: Blob, contentType: string): Promise<T | null> {
+  const res = await fetchWithReauth(
+    url,
+    { method: "POST", headers: buildHeaders({ "Content-Type": contentType }), body },
+    accessToken,
+  );
+  if (!res.ok) await throwFromError(url, res, "authedPostBlob");
+  return readJsonOrNull<T>(res, url);
+}
+
 // Authed POST with a JSON body whose RESPONSE is plain text, not JSON —
 // currently the People Ops CSV report generator, which streams a whole
 // filtered dataset back as text/csv. Kept separate from authedPost rather
@@ -373,6 +385,28 @@ export async function authedPostText(
   );
   if (!res.ok) await throwFromError(url, res, "authedPostText");
   return res.text();
+}
+
+// authedPostText, with the response's headers too, for a text answer that
+// says something about itself in a header (the Swag Store marks a report it
+// cut short). Kept as its own function so authedPostText's callers are
+// untouched. Cross-origin, a browser shows only the headers that the server
+// and any gateway in front of it expose through CORS; the rest read as absent
+// (`headers.get` gives null), so a caller must treat a missing header as
+// "not said", never as a "no".
+export async function authedPostTextWithHeaders(
+  url: string,
+  accessToken: string,
+  body: unknown,
+  extraHeaders?: Record<string, string>,
+): Promise<{ readonly text: string; readonly headers: Headers }> {
+  const res = await fetchWithReauth(
+    url,
+    { method: "POST", headers: buildHeaders(extraHeaders, true), body: JSON.stringify(body) },
+    accessToken,
+  );
+  if (!res.ok) await throwFromError(url, res, "authedPostTextWithHeaders");
+  return { text: await res.text(), headers: res.headers };
 }
 
 // Authed PATCH whose RESPONSE is plain text, not JSON. Same reason

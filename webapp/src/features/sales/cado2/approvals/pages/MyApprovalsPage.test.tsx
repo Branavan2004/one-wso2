@@ -18,15 +18,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import type { ApprovalInboxItem } from "@features/sales/cado2/approvals/api/approvalTypes";
+import type { ApprovalInboxItem, DecidedApproval } from "@features/sales/cado2/approvals/api/approvalTypes";
 import MyApprovalsPage from "./MyApprovalsPage";
 
 const inbox = { data: [] as ApprovalInboxItem[], isPending: false, error: null, isFetching: false, refetch: vi.fn() };
-vi.mock("@features/sales/cado2/approvals/api/useApprovalApi", () => ({ useApprovalInbox: () => inbox }));
+// D195: "Decided by you", one page; the last query asked for is kept.
+const decided = { data: { items: [] as DecidedApproval[], total: 0 }, isPending: false, error: null, isFetching: false, refetch: vi.fn() };
+const decidedQueries: Record<string, string>[] = [];
+vi.mock("@features/sales/cado2/approvals/api/useApprovalApi", () => ({
+  useApprovalInbox: () => inbox,
+  useDecidedApprovals: (q: Record<string, string>) => {
+    decidedQueries.push(q);
+    return decided;
+  },
+}));
 
-function renderPage() {
+function renderPage(path = "/") {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <MyApprovalsPage />
     </MemoryRouter>,
   );
@@ -137,5 +146,71 @@ describe("MyApprovalsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Collapse Harborview" }));
     expect(within(table).queryByText("API Platform 2027")).not.toBeInTheDocument();
+  });
+});
+
+// D195: what the caller decided, a page at a time from the server.
+describe("MyApprovalsPage — Decided by you", () => {
+  const decision = (o: Partial<DecidedApproval> & { stepId: number }): DecidedApproval => ({
+    roleLabel: "Regional Director · NA", decision: "APPROVED", decidedAt: "2026-12-03T10:00:00Z", onBehalf: false, comment: null,
+    quoteId: o.stepId, quoteNumber: `Q-26-0004${o.stepId}`, versionNumber: 2, accountName: "Acme Corp", opportunityName: "Acme FY27",
+    accountSalesRegion: "NA", currencyIsoCode: "USD", tcv: "600000.00", submittedByEmail: "rep@wso2.com", quoteStatus: "APPROVED",
+    latestVersion: 2, ...o,
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+    decidedQueries.length = 0;
+    decided.data = { items: [], total: 0 };
+  });
+
+  it("is a tab beside what's waiting, kept in the address", async () => {
+    inbox.data = [item({ stepId: 1, accountName: "Acme" })];
+    renderPage();
+    expect(screen.getByRole("tab", { name: "Waiting for you (1)" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Decided by you" }));
+    expect(screen.getByRole("tab", { name: "Decided by you" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("No decisions in this period")).toBeInTheDocument();
+  });
+
+  it("lists each decision with the role, the date and the quote now, and opens on the last 90 days", () => {
+    decided.data = {
+      items: [
+        decision({ stepId: 1 }),
+        decision({ stepId: 2, decision: "RETURNED", versionNumber: 1, latestVersion: 2, quoteStatus: "SUBMITTED" }),
+        decision({ stepId: 3, roleLabel: "CFO", onBehalf: true }),
+      ],
+      total: 3,
+    };
+    renderPage("/?tab=decided");
+    const table = within(screen.getByRole("table", { name: "Decided by you" }));
+    expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Quote", "Account", "Your decision", "Decided", "Value (TCV)", "Quote now",
+    ]);
+    const rows = table.getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("Q-26-00041v2Acme CorpAcme FY27Approvedas Regional Director · NA3 Dec 2026USD 600,000.00Approved");
+    expect(rows[1]).toHaveTextContent("Returned");
+    expect(rows[1]).toHaveTextContent("In approvalVersion 2"); // the quote has moved on since
+    expect(rows[2]).toHaveTextContent("on behalf of CFO");
+    expect(screen.getByText("1–3 of 3")).toBeInTheDocument();
+    const q = decidedQueries.at(-1)!;
+    expect(q).toMatchObject({ sort: "decided", order: "desc", limit: "50", offset: "0", decision: "", region: "" });
+    expect(q.since).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("filters and pages on the server", async () => {
+    decided.data = { items: [decision({ stepId: 1 })], total: 120 };
+    renderPage("/?tab=decided");
+    const user = userEvent.setup();
+    expect(screen.getByText("1–50 of 120")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(decidedQueries.at(-1)).toMatchObject({ offset: "50" });
+    // A new filter starts again at the first page.
+    await user.click(screen.getByRole("combobox", { name: "Decision" }));
+    await user.click(screen.getByRole("option", { name: "Returned" }));
+    expect(decidedQueries.at(-1)).toMatchObject({ decision: "RETURNED", offset: "0" });
+    await user.click(screen.getByRole("combobox", { name: "Period" }));
+    await user.click(screen.getByRole("option", { name: "Any time" }));
+    expect(decidedQueries.at(-1)).toMatchObject({ since: "" });
   });
 });

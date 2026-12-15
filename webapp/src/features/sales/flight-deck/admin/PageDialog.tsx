@@ -19,6 +19,7 @@ import { Alert, Autocomplete, Box, Button, Dialog, DialogActions, DialogContent,
 import { usePageDetails } from "../api/useFlightDeckPages";
 import type { FlightDeckRoute } from "../api/flightDeckTypes";
 import { flattenRoutes } from "../util/routeTree";
+import PicturePicker from "./PicturePicker";
 import StyleControls from "./StyleControls";
 import { BLANK_PAGE_FORM, childrenUnder, createPagePayload, HOME_ROUTE_ID, labelFromMenuItem, matchLabels, PAGE_LABEL_MAX, PAGE_TITLE_MAX, pageRows, pathUnder, updatePagePayload, validatePageForm, type PageForm, type PageOriginal, type PageRow } from "./pageAdmin";
 import { pickStyle } from "../util/pageStyle";
@@ -39,7 +40,7 @@ export default function PageDialog(props: Common & ({ mode: "add"; parentId: num
 function EditLoader(props: Common & { mode: "edit"; row: PageRow }) {
   const details = usePageDetails(props.row.route.path);
   if (details.data) {
-    const original: PageOriginal = { menuItem: props.row.route.menuItem, title: details.data.title ?? "", description: details.data.description ?? "", subpageCards: details.data.isVisible !== false, theme: details.data.customPageTheme ?? {} };
+    const original: PageOriginal = { menuItem: props.row.route.menuItem, title: details.data.title ?? "", description: details.data.description ?? "", subpageCards: details.data.isVisible !== false, picture: details.data.thumbnail ?? "", theme: details.data.customPageTheme ?? {} };
     return <PageFormDialog {...props} original={original} />;
   }
   return (
@@ -49,7 +50,7 @@ function EditLoader(props: Common & { mode: "edit"; row: PageRow }) {
         {details.isError || details.data === null ? (
           <Alert severity="warning" action={details.isError ? <Button color="inherit" size="small" onClick={() => void details.refetch()}>Retry</Button> : undefined}>Couldn&apos;t load this page&apos;s details.</Alert>
         ) : (
-          <Box aria-busy="true" aria-label="Loading the page"><Skeleton variant="rectangular" height={160} sx={{ borderRadius: 1 }} /></Box>
+          <Box aria-busy="true" aria-label="Loading the page"><Skeleton variant="rectangular" height={160} sx={{ borderRadius: "12px" }} /></Box>
         )}
       </DialogContent>
       <DialogActions><Button onClick={props.onClose}>Close</Button></DialogActions>
@@ -62,7 +63,7 @@ function PageFormDialog(props: Common & ({ mode: "add"; parentId: number } | { m
   // The page as it was when the form opened: a refetch while it is open must not make an untouched field look edited.
   const [original] = useState(props.original);
   const mode = props.mode;
-  const [form, setForm] = useState<PageForm>(original ? { menuItem: original.menuItem, title: original.title, description: original.description, subpageCards: original.subpageCards, titleStyle: pickStyle(original.theme.title), descriptionStyle: pickStyle(original.theme.description) } : BLANK_PAGE_FORM);
+  const [form, setForm] = useState<PageForm>(original ? { menuItem: original.menuItem, title: original.title, description: original.description, subpageCards: original.subpageCards, titleStyle: pickStyle(original.theme.title), descriptionStyle: pickStyle(original.theme.description), picture: original.picture } : BLANK_PAGE_FORM);
   const [parentId, setParentId] = useState<number>(props.mode === "add" ? props.parentId : props.row.parentId);
   const [showErrors, setShowErrors] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -73,7 +74,7 @@ function PageFormDialog(props: Common & ({ mode: "add"; parentId: number } | { m
   const parentOptions = [{ routeId: HOME_ROUTE_ID, label: "Top level (the menu)" }, ...options];
   const parentPath = parentId === HOME_ROUTE_ID ? "" : (pageRows(tree).find((r) => r.route.routeId === parentId)?.route.path ?? "");
   const siblings = childrenUnder(tree, parentId).filter((s) => props.mode === "add" || s.routeId !== props.row.route.routeId);
-  const errors = showErrors ? validatePageForm(form, siblings, original?.menuItem) : {};
+  const errors = showErrors ? validatePageForm(form, siblings, original?.menuItem, original?.picture) : {};
   const change = mode === "edit" && original ? updatePagePayload(original, form, props.mode === "edit" ? props.row.parentPath : "") : null;
   const renaming = mode === "edit" && original !== null && form.menuItem.trim() !== original.menuItem.trim() && form.menuItem.trim() !== "";
   const busy = create.isPending || update.isPending;
@@ -84,7 +85,7 @@ function PageFormDialog(props: Common & ({ mode: "add"; parentId: number } | { m
   const save = async () => {
     setShowErrors(true);
     setProblem(null);
-    if (Object.keys(validatePageForm(form, siblings, original?.menuItem)).length > 0) return;
+    if (Object.keys(validatePageForm(form, siblings, original?.menuItem, original?.picture)).length > 0) return;
     try {
       if (props.mode === "add") {
         await create.mutateAsync(createPagePayload(form, parentId));
@@ -128,6 +129,7 @@ function PageFormDialog(props: Common & ({ mode: "add"; parentId: number } | { m
           )}
           <TextField size="small" label="Title" value={form.title} onChange={(e) => set({ title: e.target.value })} error={Boolean(errors.title)} helperText={errors.title ?? `${form.title.trim().length}/${PAGE_TITLE_MAX} · the heading on the page`} required />
           <TextField size="small" label="Description (optional)" value={form.description} onChange={(e) => set({ description: e.target.value })} error={Boolean(errors.description)} helperText={errors.description} multiline minRows={2} maxRows={5} />
+          <PicturePicker value={form.picture} error={errors.picture} onChange={(picture) => set({ picture })} autoText="A flight picture is picked for the page. Choose one from the image library, or give a picture address, to set it yourself." />
           <StyleControls label="Title style" sample={form.title.trim() || "Page title"} value={form.titleStyle} onChange={(titleStyle) => set({ titleStyle })} />
           <StyleControls label="Description style" sample={form.description.trim() || "Page description"} value={form.descriptionStyle} onChange={(descriptionStyle) => set({ descriptionStyle })} />
           {mode === "edit" && (

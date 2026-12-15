@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Theme } from "@mui/material/styles";
-import { CHIP_INK, applySx, chipSx, underlineTabSx } from "./misLookTokens";
+import { CHIP_INK, applySx, chipSx, negativeFigureSx, summaryPalette, totalRowSx, underlineTabSx } from "./misLookTokens";
 
 function theme(): Theme {
   return {
@@ -61,5 +61,27 @@ describe("MIS chrome contrast", () => {
     };
     expect(resting.opacity).toBe(1);
     expect(resting["@light"].color).toBe("#475569");
+  });
+  it("paints a fall red, unless a fall is the good outcome", () => {
+    expect(negativeFigureSx(-5)).toEqual({ color: "error.main" });
+    expect(negativeFigureSx(5)).toBeUndefined();
+    expect(negativeFigureSx(-5, { fallIsGood: true })).toBeUndefined();
+    expect(negativeFigureSx(5, { fallIsGood: true })).toEqual({ color: "error.main" });
+    expect(negativeFigureSx(0, { fallIsGood: true })).toBeUndefined();
+    expect(negativeFigureSx(null)).toBeUndefined();
+  });
+
+  it("keeps every Summary hue of the dark palette at 3:1 against the dark card surface", () => {
+    const surface = [30, 30, 30];
+    for (const hex of summaryPalette("dark")) {
+      const rgb = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+      expect(contrast(rgb, surface)).toBeGreaterThanOrEqual(3);
+    }
+    expect(summaryPalette("dark")).toHaveLength(summaryPalette("light").length);
+  });
+
+  it("sets a total row in bold on a wash of the shell's orange", () => {
+    expect(totalRowSx.fontWeight).toBe(700);
+    expect(totalRowSx.backgroundImage).toMatch(/^linear-gradient\(.+\)$/);
   });
 });

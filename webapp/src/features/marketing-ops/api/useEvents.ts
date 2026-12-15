@@ -74,6 +74,7 @@ const KEY = {
   reference: ["marketing-ops", "events", "reference"] as const,
   geography: ["marketing-ops", "events", "geography"] as const,
   picklists: ["marketing-ops", "events", "picklists"] as const,
+  touchSources: ["marketing-ops", "events", "touch-sources"] as const,
   flaggedTitles: (q: string) => ["marketing-ops", "events", "flagged-titles", q] as const,
   push: (id: string, admin: boolean) => ["marketing-ops", "events", "push", id, admin] as const,
   queue: ["marketing-ops", "events", "review", "queue"] as const,
@@ -176,9 +177,20 @@ export function usePicklistStatus() {
   });
 }
 
-// Sync from Salesforce: copy Salesforce's values onto those columns on every status. On
-// success the column definitions are reloaded, so the editor and this session's checks
-// use the new values straight away.
+// The values a lead type's Salesforce source may take, as last synced from Salesforce.
+export function useTouchSources() {
+  const { getAccessToken, ready } = useBase();
+  return useQuery<string[]>({
+    queryKey: KEY.touchSources,
+    enabled: ready,
+    queryFn: async () => authedGet<string[]>(urls.eventsTouchSources, await getAccessToken()),
+    retry: httpRetry,
+  });
+}
+
+// Sync from Salesforce: copy Salesforce's values onto those columns on every status, and
+// the values a lead type's Salesforce source may take. On success both are reloaded, so
+// the editor and this session's checks use the new values straight away.
 export function useSyncPicklists() {
   const { getAccessToken } = useBase();
   const qc = useQueryClient();
@@ -187,7 +199,10 @@ export function useSyncPicklists() {
       authedPost<PicklistSyncStatus[]>(urls.eventsPicklistsSync, await getAccessToken(), {}),
     onSuccess: (data) => {
       qc.setQueryData(KEY.picklists, data);
-      return qc.invalidateQueries({ queryKey: KEY.fields });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: KEY.fields }),
+        qc.invalidateQueries({ queryKey: KEY.touchSources }),
+      ]);
     },
     // A failure is recorded server-side; show it in the status too.
     onError: () => qc.invalidateQueries({ queryKey: KEY.picklists }),

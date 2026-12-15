@@ -19,7 +19,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { orderDetail, placedOrder } from "../../testing/fixtures";
+import { office, orderDetail, placedOrder } from "../../testing/fixtures";
 
 const http = vi.hoisted(() => ({ authedGet: vi.fn(), authedPost: vi.fn() }));
 
@@ -84,6 +84,28 @@ describe("the order page", () => {
     expect(progress.getByText("Ready for pickup").closest("li")).toHaveTextContent("Not yet");
     expect(screen.getByText(/Reception, level 2/)).toBeInTheDocument();
     expect(http.authedGet).toHaveBeenCalledWith("/orders/SS-10482", "token");
+  });
+
+  it("leaves out the hours line for an office that has none", async () => {
+    http.authedGet.mockResolvedValue(orderDetail({ pickupOffice: office({ hours: "" }) }));
+    renderPage();
+    const card = (await screen.findByRole("heading", { level: 2, name: "Pick up at" })).closest(".MuiCard-root");
+    expect(card).not.toBeNull();
+    expect(card).toHaveTextContent("Collect from Reception, level 2");
+    const lines = Array.from(card?.querySelectorAll("p") ?? []).map((p) => p.textContent?.trim());
+    expect(lines).not.toContain("");
+  });
+
+  it("lets the order-placed note go after about three seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    http.authedGet.mockResolvedValue(orderDetail());
+    renderPage("/store/orders/SS-10482?placed=1");
+    expect(await screen.findByText(/Order placed\. We'll email you/)).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(screen.queryByText(/Order placed/)).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Order SS-10482" })).toBeInTheDocument();
   });
 
   it("tells the shopper to bring their ID once the order is ready", async () => {

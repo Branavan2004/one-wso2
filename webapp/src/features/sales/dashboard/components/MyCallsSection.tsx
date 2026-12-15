@@ -28,6 +28,8 @@ import OverviewCard from "./OverviewCard";
 /** The days a "this week" list covers, today included. */
 const CALLS_WINDOW_DAYS = 7;
 const CALLS_PATH = "/sales/meetings";
+/** The Echo backend refuses a page smaller than 10 (it accepts 10 to 100); the list shows the first few. */
+const CALLS_PAGE_SIZE = 10;
 
 /**
  * The signed-in person's Echo calls from the last seven days: how many, and the latest few.
@@ -43,7 +45,7 @@ export default function MyCallsSection({ now }: { now: Date }) {
   const query = useEchoCalls(
     {
       page: 0,
-      pageSize: OVERVIEW_LIST_LIMIT,
+      pageSize: CALLS_PAGE_SIZE,
       q: null,
       owners: email ? [email] : [],
       regions: [],
@@ -95,7 +97,7 @@ export default function MyCallsSection({ now }: { now: Date }) {
             {total === 1 ? "1 call" : `${total} calls`}, latest first.
           </Typography>
           <Box component="ul" sx={{ listStyle: "none", p: 0, m: 0, display: "flex", flexDirection: "column", gap: 1.5 }}>
-            {query.data.calls.map(({ meeting, context }) => (
+            {query.data.calls.slice(0, OVERVIEW_LIST_LIMIT).map(({ meeting, context }) => (
               <Box component="li" key={meeting.meetingId}>
                 <Link component={RouterLink} to={meetingPath(meeting.meetingId)} underline="hover" sx={{ fontWeight: 600 }}>
                   {meeting.title}

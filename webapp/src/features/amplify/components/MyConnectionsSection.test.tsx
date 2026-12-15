@@ -19,6 +19,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 let me: { isPending: boolean; isError: boolean; data?: unknown } = { isPending: false, isError: false };
 vi.mock("../api/useAmplifyData", () => ({ useAmplifyMe: () => me }));
+vi.mock("./ReachPanels", () => ({ ReachCard: () => <div>reach card</div>, ReachConnectionRow: () => <div>reach row</div> }));
+vi.mock("./TaggingConsentRow", () => ({
+  TaggingConsentRow: ({ linkedInConnected }: { linkedInConnected: boolean }) => (
+    <div>tagging row {linkedInConnected ? "usable" : "needs LinkedIn"}</div>
+  ),
+}));
 vi.mock("./LinkLinkedInDialog", () => ({
   default: ({ open, returnTo }: { open: boolean; returnTo: string }) =>
     open ? <div>link dialog returns to {returnTo}</div> : null,
@@ -27,6 +33,10 @@ vi.mock("./RemoveLinkedInDialog", () => ({
   default: ({ open }: { open: boolean }) => (open ? <div>remove dialog</div> : null),
 }));
 
+// The `amplifyPhase3` preview flag, which shows the Reach row.
+const flag = vi.hoisted(() => ({ phase3: false }));
+vi.mock("../util/phase3", () => ({ isAmplifyPhase3Enabled: () => flag.phase3 }));
+
 import MyConnectionsSection from "./MyConnectionsSection";
 
 const withStatus = (status: string, expiresAt: string | null = null) => {
@@ -34,7 +44,35 @@ const withStatus = (status: string, expiresAt: string | null = null) => {
 };
 
 describe("MyConnectionsSection", () => {
-  beforeEach(() => withStatus("NOT_CONNECTED"));
+  beforeEach(() => {
+    withStatus("NOT_CONNECTED");
+    flag.phase3 = false;
+  });
+
+  it("shows the Reach row only with the amplifyPhase3 preview flag on", () => {
+    const off = render(<MyConnectionsSection />);
+    expect(screen.queryByText("reach row")).toBeNull();
+    off.unmount();
+    flag.phase3 = true;
+    render(<MyConnectionsSection />);
+    expect(screen.getByText("reach row")).toBeTruthy();
+  });
+
+  it("hides the Tagging row with the amplifyPhase3 preview flag off", () => {
+    withStatus("ACTIVE");
+    render(<MyConnectionsSection />);
+    expect(screen.queryByText(/tagging row/)).toBeNull();
+  });
+
+  it("shows the Tagging row with the flag on, usable only while LinkedIn is connected", () => {
+    flag.phase3 = true;
+    const off = render(<MyConnectionsSection />);
+    expect(screen.getByText("tagging row needs LinkedIn")).toBeTruthy();
+    off.unmount();
+    withStatus("ACTIVE");
+    render(<MyConnectionsSection />);
+    expect(screen.getByText("tagging row usable")).toBeTruthy();
+  });
 
   it("offers Link me when not connected, returning to Settings after LinkedIn", () => {
     render(<MyConnectionsSection />);
@@ -57,7 +95,7 @@ describe("MyConnectionsSection", () => {
     withStatus("NEEDS_RECONNECT");
     render(<MyConnectionsSection />);
     expect(screen.getByRole("button", { name: "Link again" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove connection" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove connection" }).className).toContain("MuiButton-outlined");
   });
 
   it("says so when the status can't be loaded", () => {

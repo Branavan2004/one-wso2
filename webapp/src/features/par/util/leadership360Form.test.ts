@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { FormDefinition } from "../api/leadership360Types";
-import { cleanAnswers, headerSections, missingRequired, stepSections } from "./leadership360Form";
+import { anyTextAnswerRefused, cleanAnswers, headerSections, missingRequired, stepSections } from "./leadership360Form";
 
 const definition: FormDefinition = {
   kind: "LEADERSHIP_360",
@@ -47,6 +47,13 @@ const definition: FormDefinition = {
 };
 
 describe("leadership360Form", () => {
+  it("refuses a written answer over its limit, but not a blank one, which isn't sent", () => {
+    const textId = definition.sections.flatMap((s) => s.questions).find((q) => q.type === "TEXT")!.id;
+    expect(anyTextAnswerRefused(definition, { [textId]: "x".repeat(10001) })).toBe(true);
+    expect(anyTextAnswerRefused(definition, { [textId]: "x".repeat(10000) })).toBe(false);
+    expect(anyTextAnswerRefused(definition, { [textId]: " ".repeat(10001) })).toBe(false);
+  });
+
   it("splits header sections from steps", () => {
     expect(headerSections(definition).map((s) => s.id)).toEqual(["relationship"]);
     expect(stepSections(definition).map((s) => s.id)).toEqual(["traits", "other"]);

@@ -17,14 +17,17 @@ import { Link, useSearchParams } from "react-router";
 import { Box, Button, Typography } from "@wso2/oxygen-ui";
 import { ArrowLeftIcon } from "@wso2/oxygen-ui-icons-react";
 import { Eyebrow } from "../flight/kit";
+import BrandBar from "../components/BrandBar";
 import { NIGHT_CANVAS_SX } from "../flight/bold";
 import { SALES_FLIGHT_DECK_HOME_PATH, soonPageName } from "../flightDeckPaths";
+import { withFlightScope } from "../flight/FlightScope";
 
-export default function FlightDeckSoonPage() {
+function FlightDeckSoonPage() {
   const [params] = useSearchParams();
   const name = soonPageName(params.get("page"));
   return (
     <Box sx={{ flex: "1 0 auto", m: -3, p: 3, minWidth: 0, ...NIGHT_CANVAS_SX }}>
+      <BrandBar />
       <Box sx={{ maxWidth: 560, mx: "auto", mt: 10, textAlign: "center" }}>
         <Eyebrow>Flight Deck</Eyebrow>
         <Typography component="h1" sx={{ fontSize: { xs: 30, md: 44 }, mt: 1 }}>{name ?? "This page"}</Typography>
@@ -36,3 +39,5 @@ export default function FlightDeckSoonPage() {
     </Box>
   );
 }
+
+export default withFlightScope(FlightDeckSoonPage);

@@ -38,6 +38,7 @@ export default function MisSegmentedControl<T extends string>({
   value,
   options,
   onChange,
+  flush = false,
 }: {
   /** The words beside the control. Hidden from assistive tech — see below. */
   label: string;
@@ -50,9 +51,11 @@ export default function MisSegmentedControl<T extends string>({
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
+  /** No space below, for a control that shares a row with others and would otherwise sit high. */
+  flush?: boolean;
 }) {
   return (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
+    <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: flush ? 0 : 1.5, flexWrap: "wrap" }}>
       {/* Hidden from assistive tech, because the group below carries the same
           words as its accessible name. */}
       <Typography

@@ -105,12 +105,14 @@ naming the key and makes no requests.
 | Marketing Ops | `ONE_WSO2_MARKETINGOPS_BACKEND_URL`, `ONE_WSO2_MARKETINGOPS_ISAC_URL`, `ONE_WSO2_PARDOT_BASE_URL`, `ONE_WSO2_SALESFORCE_BASE_URL` |
 | ISAC (under Marketing Ops) | `ONE_WSO2_ISAC_BACKEND_URL`, including `/api/v1` (also needs `isac` in `ONE_WSO2_PREVIEW_FEATURES`) |
 | Due Diligence | `ONE_WSO2_DUE_DILIGENCE_BACKEND_URL` |
-| Procurement | `ONE_WSO2_PROCUREMENT_BACKEND_URL` (also needs `procurement` in `ONE_WSO2_PREVIEW_FEATURES`) |
+| Procurement | `ONE_WSO2_PROCUREMENT_BACKEND_URL` |
 | Finance MIS | `ONE_WSO2_MIS_ARR_BACKEND_URL` |
 | Infra Portal | `ONE_WSO2_INFRA_BACKEND_URL` |
 | Sales Library (Smart Search over Pitstop content) | `ONE_WSO2_SMART_SEARCH_BACKEND_URL` |
 | Sales Overview (Overview row and the Operations group: Opportunities, Calls, Stats) | None of its own. Needs `salesDashboard` in `ONE_WSO2_PREVIEW_FEATURES`; its Operations section uses `ONE_WSO2_ECHO_BACKEND_URL` and `ONE_WSO2_REVOPS_BACKEND_URL`, its Flight Deck section needs `flightDeck` as well |
 | Flight Deck (Home, Library and Admin Panel, with Ask Sales under it) | `ONE_WSO2_SMART_SEARCH_BACKEND_URL` (also needs `flightDeck` in `ONE_WSO2_PREVIEW_FEATURES`; without it Sales shows the Sales Pitstop group with Ask Sales, as before) |
+| Sales journeys (each product's journey page, the Library's Sales journeys row, and Sales Admin editing in place) | `ONE_WSO2_SMART_SEARCH_BACKEND_URL`, and both `flightDeck` and `salesJourney` in `ONE_WSO2_PREVIEW_FEATURES`. Off by default |
+| AI Sales Journey (the journeys list and each product's journey page where admins have the AI write sections or add contents only; the Home "Sales journeys" quick link and card; the "Sales journey \| All content" switch on a product page) | `ONE_WSO2_SMART_SEARCH_BACKEND_URL`, and both `flightDeck` and `aiSalesJourney` in `ONE_WSO2_PREVIEW_FEATURES`. Off by default, separate from `salesJourney` |
 | CSM portal (linked from Customer Success, opened in a new tab) | `ONE_WSO2_CSM_URL` |
 | Other apps (WSO2 tools linked from the rail and found by Ask Novera search, opened in a new tab; an app with no address is not shown) | `ONE_WSO2_OTHER_APP_URLS` |
 | Who sees each of those apps (Asgardeo groups by app id; an app with none is shown to everyone) | `ONE_WSO2_OTHER_APP_GROUPS` |

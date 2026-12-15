@@ -34,7 +34,7 @@ export default function OldAddressRedirect({ landing }: { landing: string }) {
   const candidate = configured ? pagePathFrom(pathname) : null;
   // Without knowing who is signed in the page list can't be read, so there is nothing to wait for.
   if (candidate === null || subState.status === "error") return <Navigate to={landing} replace />;
-  if (routes.isPending) return <Skeleton variant="rectangular" height={160} aria-label="Opening the link" sx={{ borderRadius: 1.5 }} />;
+  if (routes.isPending) return <Skeleton variant="rectangular" height={160} aria-label="Opening the link" sx={{ borderRadius: "14px" }} />;
   if (routes.data && findRoute(routes.data, candidate)) return <Navigate to={oldPageTarget(candidate, search)} replace />;
   return <Navigate to={landing} replace />;
 }

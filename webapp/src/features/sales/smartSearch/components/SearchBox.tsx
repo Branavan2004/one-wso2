@@ -81,9 +81,10 @@ export default function SearchBox({
         autoComplete="off"
         inputRef={inputRef}
         sx={(theme) => ({
-          "& .MuiOutlinedInput-root": {
+          "&&&& .MuiOutlinedInput-root": {
             height,
             borderRadius: `${height / 2}px`,
+            "& .MuiOutlinedInput-notchedOutline": { borderRadius: `${height / 2}px` },
             ...(large && {
               transition: "box-shadow 220ms ease, border-color 220ms ease",
               "&.Mui-focused": {
@@ -97,7 +98,7 @@ export default function SearchBox({
             boxSizing: "border-box",
             ...(large && { fontSize: "1.0625rem" }),
           },
-          ...(large && { "@media (prefers-reduced-motion: reduce)": { "& .MuiOutlinedInput-root": { transition: "none" } } }),
+          ...(large && { "@media (prefers-reduced-motion: reduce)": { "&&&& .MuiOutlinedInput-root": { transition: "none" } } }),
         })}
         slotProps={{
           htmlInput: { "aria-label": "Ask a question", maxLength: LIBRARY_MAX_QUERY_LENGTH },
@@ -140,14 +141,19 @@ export default function SearchBox({
                   variant="contained"
                   size="small"
                   disabled={draft.trim() === ""}
+                  // Repeats its class so the Flight Deck button rules (a minimum height and wider padding) don't make it bigger than the box.
                   sx={{
-                    height: height - 2 * inset,
-                    minHeight: 0,
-                    boxSizing: "border-box",
-                    py: 0,
-                    px: large ? 2.5 : 2,
-                    borderRadius: `${height / 2 - inset}px`,
-                    lineHeight: 1.2,
+                    "&&&": {
+                      height: height - 2 * inset,
+                      minHeight: 0,
+                      boxSizing: "border-box",
+                      paddingTop: 0,
+                      paddingBottom: 0,
+                      paddingLeft: large ? "20px" : "16px",
+                      paddingRight: large ? "20px" : "16px",
+                      borderRadius: `${height / 2 - inset}px`,
+                      lineHeight: 1.2,
+                    },
                   }}
                 >
                   Search

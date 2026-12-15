@@ -86,4 +86,19 @@ describe("saveMisPdf", () => {
     expect(written).toContain("Page 1 of 2");
     expect(written).toContain("Page 2 of 2");
   });
+
+  it("captions the units by default, and leaves the caption off a table with no money in it", async () => {
+    written.length = 0;
+    await saveMisPdf(spec, { title: "ARR", lines: ["Annually"], scale: MIS_SCALES.UNITS }, "arr.pdf");
+    expect(written).toContain("All amounts in USD");
+
+    written.length = 0;
+    await saveMisPdf(
+      spec,
+      { title: "Accounts", lines: ["Annually"], scale: MIS_SCALES.UNITS, unitCaption: false },
+      "accounts.pdf",
+    );
+    expect(written).not.toContain("All amounts in USD");
+    expect(written).toContain("Annually");
+  });
 });

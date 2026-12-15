@@ -63,7 +63,9 @@ export default function OfficePicker({ offices, chosenId, onChoose }: OfficePick
                   {o.address}
                 </Typography>
                 <Typography component="span" variant="body2" color="text.secondary">
-                  Collect from {o.collectionPoint} · {o.hours}
+                  Collect from {o.collectionPoint}
+                  {/* An office picked from HR has no hours until the store team adds them. */}
+                  {o.hours.trim() && ` · ${o.hours}`}
                 </Typography>
                 <Typography component="span" variant="body2">
                   Ready about {days(o.leadTimeDays)} after you pay

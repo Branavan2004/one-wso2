@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authedGet, HttpError } from "@api/http";
 import { cado2Send } from "@features/sales/cado2/api/cado2Http";
 import { httpRetry } from "@api/errors";
@@ -28,6 +28,7 @@ import type {
   ApprovalPreviewInput,
   ApprovalWorkflow,
   CatalogProduct,
+  DecidedApprovals,
   MatrixChange,
   MatrixSaveResult,
   Review,
@@ -142,6 +143,21 @@ export function useApprovalInbox(enabled = true) {
     queryKey: key("approvals", "inbox"),
     queryFn: async () => authedGet<ApprovalInboxItem[]>(cado2ServiceUrls.approvalInbox, await getToken()),
     enabled: ready && enabled,
+    ...live,
+    retry: httpRetry,
+  });
+}
+
+/** The caller's own decisions, a page at a time ("Decided by you", D195). */
+export function useDecidedApprovals(params: Record<string, string>, enabled = true) {
+  const { getToken, ready, key } = useCado2Basis();
+  const url = cado2ServiceUrls.approvalDecided(params);
+  return useQuery<DecidedApprovals, Error>({
+    queryKey: key("approvals", "decided", url),
+    queryFn: async () => authedGet<DecidedApprovals>(url, await getToken()),
+    enabled: ready && enabled,
+    // The page shown stays while the next loads.
+    placeholderData: keepPreviousData,
     ...live,
     retry: httpRetry,
   });

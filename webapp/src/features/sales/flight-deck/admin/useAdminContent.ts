@@ -91,7 +91,7 @@ export function useAdminContentPicker(search: string, enabled: boolean) {
   });
 }
 
-const EVERY_LIST = ["admin-contents", "feed", "board", "section", "recent", "must-reads", "stats", "library-search", "page-sections", "page", "routes", "home-layout", "testimonials", "buttons", "tags"] as const;
+const EVERY_LIST = ["admin-contents", "feed", "board", "section", "recent", "must-reads", "stats", "library-search", "page-sections", "page", "routes", "home-layout", "journey", "testimonials", "buttons", "tags"] as const;
 
 /** "all" also refetches lists of screens that aren't open: the app never re-reads a list when its screen opens again. */
 function refresh(queryClient: QueryClient, userSub: string | undefined, lists: readonly string[]) {

@@ -72,7 +72,7 @@ export default function RichNoteField({ label, value, onChange, helperText, minH
         role="group"
         aria-label={label}
         sx={{
-          "& .quill": { border, borderRadius: 1, display: "flex", flexDirection: "column" },
+          "& .quill": { border, borderRadius: "12px", display: "flex", flexDirection: "column" },
           "& .ql-container.ql-snow, & .ql-toolbar.ql-snow": { border: "none" },
           "& .ql-toolbar.ql-snow": { borderBottom: border },
           "& .ql-container": { fontSize: "inherit", fontFamily: "inherit" },

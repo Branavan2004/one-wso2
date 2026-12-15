@@ -126,7 +126,7 @@ export default function IndexExistingTab() {
       {retryingFailed && !previewing && <Alert severity="info" sx={{ mb: 2 }}>&quot;Index everything&quot; will retry every failed item matching the type and subtype filters. Anything that still can&apos;t be indexed fails again with its reason.</Alert>}
 
       {query.isPending && !off ? (
-        <Box aria-busy="true" aria-label="Loading the list">{[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={64} sx={{ mb: 1, borderRadius: 1.5 }} />)}</Box>
+        <Box aria-busy="true" aria-label="Loading the list">{[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={64} sx={{ mb: 1, borderRadius: "14px" }} />)}</Box>
       ) : data && data.items.length === 0 && !query.isError && !off ? (
         <Stack sx={{ alignItems: "center", textAlign: "center", py: 6, gap: 1 }}>
           <Typography variant="h6" sx={{ fontWeight: 600 }}>Nothing matches these filters</Typography>
@@ -147,7 +147,7 @@ export default function IndexExistingTab() {
                 <Box key={item.contentId}>
                   {i > 0 && <Divider />}
                   <Stack direction={{ xs: "column", sm: "row" }} sx={{ p: 2, gap: 2, alignItems: { sm: "center" } }}>
-                    <Box sx={{ width: 36, height: 36, borderRadius: 1.5, display: "grid", placeItems: "center", bgcolor: "action.hover", flexShrink: 0 }}><Icon size={18} aria-hidden /></Box>
+                    <Box sx={{ width: 36, height: 36, borderRadius: "14px", display: "grid", placeItems: "center", bgcolor: "action.hover", flexShrink: 0 }}><Icon size={18} aria-hidden /></Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{item.description || "(No title)"}</Typography>
                       <Stack direction="row" sx={{ gap: 0.75, flexWrap: "wrap", mt: 0.5 }}>

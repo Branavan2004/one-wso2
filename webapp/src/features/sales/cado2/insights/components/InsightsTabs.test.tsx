@@ -42,6 +42,12 @@ vi.mock("../utils/reportExport", async (importOriginal) => ({
   saveReport: (...args: unknown[]) => saveReport(...args),
 }));
 vi.mock("@features/sales/cado2/components/toast/toastContext", () => ({ useCado2Toast: () => notify }));
+// D199: who is looking, for the links to quotes; SALES unless a test says otherwise.
+const me = { data: { sub: "u1", email: "u1@example.com", roles: ["SALES"] as string[], approverRoles: [] as string[], canViewInsights: true } };
+vi.mock("@features/sales/cado2/api/useCado2Me", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@features/sales/cado2/api/useCado2Me")>()),
+  useCado2Me: () => me,
+}));
 
 const meta = { currency: "USD", ratesAvailable: true, ratesAsOf: "2026-10-19T00:00:00Z", unconverted: [{ currency: "KES", quotes: 1 }] };
 
@@ -77,8 +83,8 @@ const reportData: QuoteReport = {
   ...meta, total: 120, page: 1, pageSize: 50, truncated: false,
   rows: [{
     quoteId: 31, quoteNumber: "Q-26-00031", versionNumber: 2, status: "SUBMITTED", accountName: "Northwind", opportunityName: "Renewal",
-    region: "NA", partnerName: null, channel: "DIRECT", dealKind: "RENEWAL", recordTypeName: "Renewal", currency: "EUR", tcv: "738000.00", tcvConverted: "820000.00",
-    arrConverted: "273333.33", maxDiscretionaryPercent: "12.50", ownerEmail: "rep@wso2.com", createdAt: "2026-10-01T09:00:00Z",
+    region: "NA", partnerName: null, channel: "DIRECT", dealKind: "RENEWAL", recordTypeName: "Renewal", currency: "EUR", years: 3, startDate: "2027-01-01", endDate: "2029-12-31", isPrimary: true, tcv: "738000.00", tcvConverted: "820000.00",
+    arrConverted: "273333.33", maxDiscretionaryPercent: "12.50", ownerEmail: "rep@example.com", createdAt: "2026-10-01T09:00:00Z",
     submittedAt: "2026-10-18T09:00:00Z", approvedAt: null, daysInApproval: 4, waitingOn: ["CFO"],
   }],
 };
@@ -86,14 +92,14 @@ const reportData: QuoteReport = {
 const summaryData: QuoteSummary = {
   ...meta, quoteId: 31, quoteNumber: "Q-26-00031", versionNumber: 2, status: "SUBMITTED", accountName: "Northwind",
   opportunityName: "Northwind Renewal 2027", region: "NA", dealKind: "RENEWAL", recordTypeName: "Renewal", channel: "PARTNER",
-  partnerName: "Meridian IT", ownerEmail: "rep@wso2.com", quoteCurrency: "EUR", tcv: "738000.00", tcvConverted: "820000.00",
+  partnerName: "Meridian IT", ownerEmail: "rep@example.com", quoteCurrency: "EUR", tcv: "738000.00", tcvConverted: "820000.00",
   arr: "246000.00", arrConverted: "273333.33", termYears: 3, startDate: "2027-01-01", endDate: "2029-12-31",
   createdAt: "2026-10-01T09:00:00Z", submittedAt: "2026-10-18T09:00:00Z", approvedAt: null,
   lines: [{ lineNumber: 1, productName: "WSO2 API Manager", productCode: "APIM", quantity: 20, volumeDiscountPercent: "5.00",
     discretionaryDiscountPercent: "12.50", tcv: "700000.00" }],
   approvals: [
     { role: "DEAL_DESK", label: "Deal Desk", status: "APPROVED", slaState: null, requestedAt: "2026-10-18T09:00:00Z",
-      dueAt: "2026-10-19T09:00:00Z", actedAt: "2026-10-18T15:00:00Z", actedBy: "dd@wso2.com", comment: "Pricing checked" },
+      dueAt: "2026-10-19T09:00:00Z", actedAt: "2026-10-18T15:00:00Z", actedBy: "dd@example.com", comment: "Pricing checked" },
     { role: "CFO", label: "CFO", status: "PENDING", slaState: "BREACHED", requestedAt: "2026-10-18T15:00:00Z",
       dueAt: "2026-10-19T15:00:00Z", actedAt: null, actedBy: null, comment: null },
     { role: "CEO", label: "CEO", status: "WAITING", slaState: null, requestedAt: null, dueAt: null, actedAt: null, actedBy: null, comment: null },
@@ -102,6 +108,7 @@ const summaryData: QuoteSummary = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  Object.assign(me.data, { roles: ["SALES"], approverRoles: [] });
   Object.assign(summary, { data: summaryData, isPending: false, error: null });
   Object.assign(ops, { data: opsData, isPending: false, error: null });
   Object.assign(report, { data: reportData, isPending: false, error: null });
@@ -156,6 +163,39 @@ describe("Approval Operations (D106, v2)", () => {
   });
 });
 
+describe("Insights only (D199)", () => {
+  beforeEach(() => Object.assign(me.data, { roles: ["INSIGHTS"], approverRoles: [] }));
+
+  it("shows the quote numbers without links to quotes", () => {
+    render(<MemoryRouter><ApprovalOperationsTab region="" onRegionChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.queryByRole("link", { name: "Q-26-90032" })).toBeNull();
+    expect(screen.getByText("Q-26-90032")).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Approvals that need attention" });
+    expect(within(table).queryAllByRole("link")).toHaveLength(0);
+    expect(within(table).getByText("Q-26-00031")).toBeInTheDocument();
+  });
+
+  it("opens the summary panel, without Open full quote", async () => {
+    render(<MemoryRouter><QuoteReportTab filters={DEFAULT_FILTERS} onChange={vi.fn()} /></MemoryRouter>);
+    await userEvent.setup().click(screen.getByRole("row", { name: /Show Q-26-00031 in the side panel/ }));
+    const panel = within(screen.getByRole("complementary", { name: "Quote summary" }));
+    expect(panel.getByRole("heading", { name: "Northwind" })).toBeInTheDocument();
+    expect(panel.queryByRole("link", { name: "Open full quote" })).toBeNull();
+  });
+
+  it("keeps the links for an approver", () => {
+    Object.assign(me.data, { roles: [], approverRoles: ["REGIONAL_DIRECTOR"] });
+    render(<MemoryRouter><ApprovalOperationsTab region="" onRegionChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Q-26-90032" })).toBeInTheDocument();
+  });
+
+  it("hides the links from Legal with Insights, who opens only quotes with a Legal step", () => {
+    Object.assign(me.data, { roles: ["INSIGHTS"], approverRoles: ["LEGAL"] });
+    render(<MemoryRouter><ApprovalOperationsTab region="" onRegionChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.queryByRole("link", { name: "Q-26-90032" })).toBeNull();
+  });
+});
+
 describe("Quote Report (D106)", () => {
   it("lists quotes with their count, and sorts from the headings", async () => {
     const onChange = vi.fn();
@@ -167,6 +207,11 @@ describe("Quote Report (D106)", () => {
     expect(within(table).getByText("In approval")).toBeInTheDocument();
     await userEvent.setup().click(within(table).getByRole("button", { name: "TCV (USD)" }));
     expect(onChange).toHaveBeenCalledWith({ sort: "VALUE", order: "desc", page: 1 });
+    // D200: by the subscription dates too.
+    await userEvent.setup().click(within(table).getByRole("button", { name: "Start" }));
+    expect(onChange).toHaveBeenCalledWith({ sort: "START_DATE", order: "desc", page: 1 });
+    await userEvent.setup().click(within(table).getByRole("button", { name: "End" }));
+    expect(onChange).toHaveBeenCalledWith({ sort: "END_DATE", order: "desc", page: 1 });
   });
 
   it("exports every matching row, and says when the cap cut it short", async () => {
@@ -189,10 +234,26 @@ describe("Quote Report (D106)", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "More filters" }));
     const panel = within(screen.getByRole("region", { name: "More filters" }));
-    expect(panel.getByText("Deal")).toBeInTheDocument();
+    // Every control labelled above it, one per cell (2026-12-08).
+    expect(panel.getByRole("combobox", { name: /^Deal type/ })).toBeInTheDocument();
+    expect(panel.getByRole("combobox", { name: /^Waiting on/ })).toBeInTheDocument();
+    expect(panel.getByRole("combobox", { name: /^Total contract value \(USD\)/ })).toBeInTheDocument();
     expect(panel.getByRole("group", { name: "Channel" })).toBeInTheDocument();
     await user.click(panel.getByRole("button", { name: "Partner" }));
     expect(onChange).toHaveBeenCalledWith({ page: 1, channel: "PARTNER" });
+    // D191: one year or multi-year, a toggle beside Channel.
+    const length = within(panel.getByRole("group", { name: "Contract length" }));
+    expect(length.getAllByRole("button").map((b) => b.textContent)).toEqual(["Any", "One year", "Multi-year"]);
+    await user.click(length.getByRole("button", { name: "Multi-year" }));
+    expect(onChange).toHaveBeenCalledWith({ page: 1, contractLength: "MULTI_YEAR" });
+    // D192: primary quotes only, or the others.
+    const primary = within(panel.getByRole("group", { name: "Primary quote" }));
+    expect(primary.getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "Primary", "Not primary"]);
+    await user.click(primary.getByRole("button", { name: "Primary" }));
+    expect(onChange).toHaveBeenCalledWith({ page: 1, primary: "true" });
+    // Reset these filters clears them too.
+    await user.click(panel.getByRole("button", { name: "Reset these filters" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ contractLength: "", primary: "", channel: "", page: 1 }));
     await user.click(screen.getByRole("button", { name: "Clear all" }));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ status: "", dealKind: "", size: "", page: 1 }));
   });
@@ -206,12 +267,19 @@ describe("Quote Report (D106)", () => {
     expect(screen.getByText("Submitted 1 Aug 2026 – today")).toBeInTheDocument();
   });
 
-  it("keeps the grid to 7 columns, combining related facts", () => {
+  it("shows the report's columns, combining related facts", () => {
     const { rerender } = render(<MemoryRouter><QuoteReportTab filters={DEFAULT_FILTERS} onChange={vi.fn()} /></MemoryRouter>);
     const table = within(screen.getByRole("table", { name: "Quote report" }));
     expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Quote", "Account", "Status", "Deal", "TCV (USD)", "Submitted", "Days in approval",
+      "Quote", "Account", "Status", "Deal", "Years", "Start", "End", "TCV (USD)", "Submitted", "Days in approval",
     ]);
+    // D200: the subscription dates.
+    expect(table.getByText("1 Jan 2027")).toBeInTheDocument();
+    expect(table.getByText("31 Dec 2029")).toBeInTheDocument();
+    // D191: the contract years.
+    expect(table.getAllByRole("row")[1]).toHaveTextContent(/Direct3/);
+    // D192: the primary quote, under its number.
+    expect(table.getAllByRole("row")[1]).toHaveTextContent(/^Q-26-00031Version 2Primary/);
     expect(table.getByText("Version 2")).toBeInTheDocument();
     expect(table.getByText("Waiting on CFO")).toBeInTheDocument();
     expect(table.getAllByText("Renewal")).toHaveLength(2); // the deal type, and this test opportunity's name
@@ -239,7 +307,7 @@ describe("Quote Report (D106)", () => {
     expect(panel.getByText("Waiting on CFO")).toBeInTheDocument();
     expect(panel.getByText("1 of 3 approvals done")).toBeInTheDocument();
     expect(panel.getByText(/Overdue by/)).toBeInTheDocument();
-    expect(panel.queryByText(/dd@wso2.com/)).toBeNull();
+    expect(panel.queryByText(/dd@example.com/)).toBeNull();
     expect(panel.queryByText("CEO")).toBeNull();
     expect(panel.getByText("WSO2 API Manager")).toBeInTheDocument();
     expect(panel.getByText("12.5% discretionary")).toBeInTheDocument();

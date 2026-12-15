@@ -63,7 +63,15 @@ import {
   useUpdateSubmissionMeta,
   useWithdrawSubmission,
 } from "../../api/useEvents";
-import type { Comment, Problem, ReviewResult, SubmissionFull, SubmitResult, Tab } from "../eventsTypes";
+import type {
+  Comment,
+  MemberStatus,
+  Problem,
+  ReviewResult,
+  SubmissionFull,
+  SubmitResult,
+  Tab,
+} from "../eventsTypes";
 import ReviewDialog, { type ReviewState, type ReviewStep } from "./ReviewDialog";
 import { toReference, type Reference } from "../rules/reference";
 import { WorkbookError, parseWorkbook, type ParsedWorkbook } from "../rules/workbook";
@@ -101,6 +109,8 @@ import {
   keyOf,
   labelOf,
   listAreaOptions,
+  listTouches,
+  tabsWithRows,
   liveStatuses,
   OPT_IN_STATUS_VALUES,
   picklistOf,
@@ -187,6 +197,8 @@ export default function SubmissionWorkspace({
 }) {
   const reference = useEventsReference();
   const statuses = useMemberStatuses();
+  // Retired lead types too: a list can still hold one, and its Salesforce source stands.
+  const allStatuses = useMemberStatuses(true);
   const fields = useFieldDefs();
   const submission = useSubmission(id);
   const comments = useSubmissionComments(id);
@@ -209,6 +221,7 @@ export default function SubmissionWorkspace({
       submission={submission.data}
       reference={toReference(reference.data)}
       config={{ statuses: statuses.data, fields: fields.data }}
+      allStatuses={allStatuses.data}
       comments={comments.data ?? []}
       assisted={reference.data.assisted}
     />
@@ -222,6 +235,7 @@ function Workspace({
   submission,
   reference: ref,
   config,
+  allStatuses,
   comments,
   assisted,
 }: {
@@ -231,6 +245,8 @@ function Workspace({
   submission: SubmissionFull;
   reference: Reference;
   config: EventsConfig;
+  /** Every lead type, retired ones included; undefined until loaded. */
+  allStatuses?: MemberStatus[];
   comments: Comment[];
   assisted: boolean;
 }) {
@@ -306,10 +322,18 @@ function Workspace({
   const [editingOwner, setEditingOwner] = useState(false);
   const ownerProblem = leadOwnersProblems(leadOwners)[0] ?? null;
   /** The Area of Interest values valid for every lead type this list holds (listAreaOptions). */
-  const areaTabs = Object.keys(model?.tabs ?? {}).filter((t) => model?.tabs[t]?.length).join("|");
+  const areaTabs = tabsWithRows(model?.tabs).join("|");
   const areaOptions = useMemo(
     () => listAreaOptions(areaTabs ? areaTabs.split("|") : [], config),
     [config, areaTabs],
+  );
+  /** What Salesforce gets as these leads' Source, from each lead type's setting. */
+  const touches = useMemo(
+    () =>
+      allStatuses
+        ? listTouches({ ...config, statuses: allStatuses }, areaTabs ? areaTabs.split("|") : [])
+        : "",
+    [config, allStatuses, areaTabs],
   );
   /** The areas the list gives rows now. */
   const listAreas = splitMulti(model?.listFill?.[AREA_OF_INTEREST] ?? "");
@@ -1304,6 +1328,17 @@ function Workspace({
             </>
           )}
         </Box>
+      )}
+
+      {/* What Salesforce will get as these leads' Source: each lead type's setting, not
+          the file's own source columns, which only go to the Pardot import. */}
+      {model && touches && (
+        <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 1.5, mt: -0.75 }}>
+          Salesforce Source{" "}
+          <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
+            {touches}
+          </Box>
+        </Typography>
       )}
 
       {status === "ChangesRequested" && comments.length > 0 && (

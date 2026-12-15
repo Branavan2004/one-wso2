@@ -84,6 +84,27 @@ describe("sheetFromVersion", () => {
   });
 });
 
+// D196: a partner deal stored "same as bill to" (a clone or refresh of a
+// direct deal) doesn't read as "Same as bill to" on the sheet.
+describe("sheetFromVersion — partner ship-to", () => {
+  const withShipTo = (dealType: "PARTNER" | "DIRECT") => ({
+    ...fullPartnerQuote,
+    version: {
+      ...fullPartnerQuote.version,
+      dealType,
+      addresses: fullPartnerQuote.version.addresses.map((a) => (a.type === "SHIP_TO" ? { ...a, source: "SAME_AS_BILL_TO" as const } : a)),
+    },
+  });
+
+  it("never shows a partner deal's ship-to as the bill-to", () => {
+    expect(sheetFromVersion(withShipTo("PARTNER")).shipToSameAsBillTo).toBe(false);
+  });
+
+  it("still does for a direct deal", () => {
+    expect(sheetFromVersion(withShipTo("DIRECT")).shipToSameAsBillTo).toBe(true);
+  });
+});
+
 describe("sheetFromForm", () => {
   it("shows the unsaved form the same way as the saved version", () => {
     const form = fromVersion(fullPartnerQuote);

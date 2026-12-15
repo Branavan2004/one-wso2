@@ -96,10 +96,10 @@ const MARKETING_CALENDAR_APP: MenuApp = {
 // `isac` preview flag keeps it out of the rail. While the flag is off the rail
 // shows the outbound ISAC link instead (see perspectives.ts), never both.
 //
-// No `requires` on its items, deliberately. ISAC has no capability in Marketing
-// Ops' access map; its own backend decides admin or user (GET /users/me, read by
-// IsacShell). So in the rail an ISAC item is open to any authorized Marketing Ops
-// caller, like the Utilities, and IsacShell asks ISAC itself before a page loads.
+// No `requires` on its items, deliberately. ISAC is open to every employee, not
+// only Marketing Ops members: its own backend decides admin or user (GET
+// /users/me, read by IsacShell), so the Marketing Ops gate lets these items
+// through for anyone (ISAC_ITEM_IDS, read by useMarketingOpsGate).
 const ISAC_APP: MenuApp = {
   key: "isac",
   name: "ISAC",
@@ -165,6 +165,9 @@ const ISAC_APP: MenuApp = {
     },
   ],
 };
+
+/** ISAC's rail items, which the Marketing Ops gate shows to every employee. */
+export const ISAC_ITEM_IDS: ReadonlySet<string> = new Set(ISAC_APP.items.map((it) => it.id));
 
 export const MARKETING_OPS_APPS: readonly MenuApp[] = [
   // First, above ISAC too in the rail (see perspectives.ts). Hidden until the
@@ -278,19 +281,14 @@ export const MARKETING_OPS_APPS: readonly MenuApp[] = [
       // operation's router is gated on `events`. See access_map.yaml.
       // First, because it is the first step: a raw lead file is mapped onto the
       // template columns here, and the RMM uploads the result to My Submissions. Same
-      // `events` capability as My Submissions. Hidden until the
-      // `eventsLeadImport` preview flag is on.
-      ...(isPreviewEnabled("eventsLeadImport")
-        ? [
-            {
-              id: "mops-events-lead-import",
-              label: "Lead Import",
-              desc: "Map a raw event lead file — any layout, any language — onto the List Import Template columns.",
-              requires: ["admin" as const],
-              path: "/marketing-ops/events/lead-import",
-            },
-          ]
-        : []),
+      // `events` capability as My Submissions.
+      {
+        id: "mops-events-lead-import",
+        label: "Lead Import",
+        desc: "Map a raw event lead file — any layout, any language — onto the List Import Template columns.",
+        requires: ["admin"],
+        path: "/marketing-ops/events/lead-import",
+      },
       {
         id: "mops-events-mine",
         label: "My Submissions",
@@ -514,6 +512,13 @@ export const MARKETING_OPS_APPS: readonly MenuApp[] = [
               desc: "Who uses ISAC, for what and how much, with each person's actions.",
               requires: ["admin" as const],
               path: "/marketing-ops/admin/isac-activity",
+            },
+            {
+              id: "mops-admin-isac-industry-mapping",
+              label: "ISAC Industry Mapping",
+              desc: "Which Salesforce Industry a company gets from its NAICS code.",
+              requires: ["admin" as const],
+              path: "/marketing-ops/admin/isac-industry-mapping",
             },
           ]
         : []),

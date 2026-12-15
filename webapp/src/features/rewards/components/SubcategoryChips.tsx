@@ -15,9 +15,10 @@
 // under the License.
 
 import { useId, type JSX } from "react";
-import { alpha, Box, Chip, Typography } from "@wso2/oxygen-ui";
+import { Box, Typography } from "@wso2/oxygen-ui";
 import type { RewardsCatalogCategory } from "../api/rewardsTypes";
 import { coinRange, coinsLabel } from "../util/catalogView";
+import FilterChips from "./FilterChips";
 
 interface SubcategoryChipsProps {
   /** The category whose sub-categories are offered. */
@@ -30,11 +31,12 @@ interface SubcategoryChipsProps {
 /** "All" and one chip per sub-category with its coin range ("8–10 coins"). The selected one is pressed. */
 export default function SubcategoryChips({ category, selectedId, onSelect }: SubcategoryChipsProps): JSX.Element {
   const labelId = useId();
+  // Keyed by id, and All by a key no id can be: names repeat, and a sub-category may be named "All" (id "all").
   const options = [
-    { id: "", name: "All", range: "" },
+    { key: "all", value: "", label: "All", badge: undefined },
     ...category.subcategories.map((s) => {
       const range = coinRange(s.activities);
-      return { id: s.id, name: s.name, range: range ? coinsLabel(range) : "" };
+      return { key: `sub:${s.id}`, value: s.id, label: s.name, badge: range ? coinsLabel(range) : undefined };
     }),
   ];
   return (
@@ -42,52 +44,7 @@ export default function SubcategoryChips({ category, selectedId, onSelect }: Sub
       <Typography id={labelId} component="div" variant="overline" color="text.secondary" sx={{ lineHeight: 1.5 }}>
         Sub-category in {category.name}
       </Typography>
-      <Box role="group" aria-labelledby={labelId} sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-        {options.map((o) => {
-          const pressed = o.id === selectedId;
-          return (
-            <Chip
-              key={o.id || "all"}
-              variant="outlined"
-              color={pressed ? "primary" : "default"}
-              aria-pressed={pressed}
-              onClick={() => onSelect(o.id)}
-              label={
-                <>
-                  {o.name}
-                  {o.range ? (
-                    <>
-                      {" "}
-                      <Box
-                        component="span"
-                        sx={(theme) => ({
-                          ml: 0.5,
-                          px: 0.75,
-                          py: 0.125,
-                          borderRadius: 1,
-                          border: 1,
-                          borderColor: "divider",
-                          bgcolor: alpha(theme.palette.primary.main, 0.1),
-                          fontSize: "0.75rem",
-                          fontWeight: 600,
-                        })}
-                      >
-                        {o.range}
-                      </Box>
-                    </>
-                  ) : null}
-                </>
-              }
-              sx={(theme) => ({
-                bgcolor: pressed ? alpha(theme.palette.primary.main, 0.1) : "transparent",
-                // Primary on its own tint is too faint for text; the border carries the colour.
-                color: "text.primary",
-                fontWeight: pressed ? 600 : 400,
-              })}
-            />
-          );
-        })}
-      </Box>
+      <FilterChips aria-labelledby={labelId} options={options} selected={selectedId} onSelect={onSelect} />
     </Box>
   );
 }

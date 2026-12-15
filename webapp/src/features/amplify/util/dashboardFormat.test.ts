@@ -13,10 +13,12 @@
 // KIND, either express or implied.  See the License for the
 // specific language governing permissions and limitations
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ScorecardMeasure } from "../api/amplifyTypes";
 import {
   agoText,
+  compactNum,
+  reachNote,
   announcementLabel,
   commentedReposts,
   seenText,
@@ -26,6 +28,9 @@ import {
   changePercent,
   deltaText,
   fraction,
+  fullDate,
+  localShortDate,
+  initialsOf,
   measureValue,
   num,
   percentOf,
@@ -187,5 +192,44 @@ describe("scoreBar", () => {
     expect(scoreBar(m({ value: 250, target: 25 })).fill).toBe(1);
     expect(scoreBar(m({ value: Number.NaN, target: 25 })).fill).toBe(0);
     expect(scoreBar(m({ value: 10, target: -5 })).tick).toBe(0);
+  });
+});
+
+describe("fullDate and initialsOf", () => {
+  it("writes a date with its year, and nothing for a missing or bad one", () => {
+    expect(fullDate("2026-11-20T10:00:00Z")).toMatch(/2026/);
+    expect(fullDate(null)).toBe("");
+    expect(fullDate("not a date")).toBe("");
+    vi.stubEnv("TZ", "Pacific/Kiritimati");
+    try {
+      // 10:00 UTC on Nov 20 is already Nov 21 at UTC+14.
+      expect(localShortDate("2026-11-20T10:00:00Z")).toBe("Nov 21");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(localShortDate(null)).toBe("");
+    expect(localShortDate("not a date")).toBe("");
+  });
+
+  it("takes the first and last initials", () => {
+    expect(initialsOf("Jane van Doe")).toBe("JD");
+    expect(initialsOf("  cher ")).toBe("C");
+    expect(initialsOf("")).toBe("?");
+  });
+});
+
+describe("compactNum and reachNote", () => {
+  it("shortens large counts, and keeps small ones in full", () => {
+    expect(compactNum(412_000)).toBe("412k");
+    expect(compactNum(168_499)).toBe("168k");
+    expect(compactNum(1_250_000)).toBe("1.3M");
+    expect(compactNum(9_850)).toBe("9,850");
+    expect(compactNum(undefined)).toBe("0");
+  });
+
+  it("says reach is approximate, with who it counts", () => {
+    expect(reachNote(188)).toBe(
+      "Reach is approximate: it counts only employees who allowed it in My points & Coins (188 this month).",
+    );
   });
 });

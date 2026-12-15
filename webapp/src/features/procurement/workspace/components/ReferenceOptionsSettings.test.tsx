@@ -165,6 +165,26 @@ describe("ReferenceOptionsSettings", () => {
     expect(state.change.mutate).toHaveBeenCalledWith({ id: "2", change: { label: "Equipment", isActive: true } }, expect.anything());
   });
 
+  it("has no Add option button on the business units list, and keeps it on the other lists", () => {
+    renderScreen("/procurement/settings/options?list=business-units");
+    expect(screen.queryByRole("button", { name: "Add option" })).not.toBeInTheDocument();
+    renderScreen("/procurement/settings/options?list=regions");
+    expect(screen.getByRole("button", { name: "Add option" })).toBeInTheDocument();
+  });
+
+  it("keeps the name of a business unit as it is, and still lets the admin switch it off", async () => {
+    const user = userEvent.setup();
+    state.settings = { ...state.settings, data: [option({ id: "5", kind: "BUSINESS_UNIT", code: "CHOREO", label: "Choreo" })] };
+    renderScreen("/procurement/settings/options?list=business-units");
+    await user.click(screen.getByRole("button", { name: "Change Choreo" }));
+    const dialog = screen.getByRole("dialog", { name: "Change Choreo" });
+    expect(within(dialog).getByRole("textbox", { name: "Label" })).toBeDisabled();
+    expect(within(dialog).getByText("The name of a business unit cannot be changed.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("switch", { name: "Offered to requesters" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(state.change.mutate).toHaveBeenCalledWith({ id: "5", change: { label: "Choreo", isActive: false } }, expect.anything());
+  });
+
   it("shows what the backend refused in the add pop-up", async () => {
     const user = userEvent.setup();
     state.add.error = new Error("That code is in the list already.");

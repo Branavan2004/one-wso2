@@ -15,6 +15,7 @@
 // under the License.
 
 import type { FormAnswers, FormDefinition, FormQuestion, FormSection } from "../api/leadership360Types";
+import { DEFAULT_TEXT_MAX_LENGTH, isTextRefused } from "./textLimit";
 
 /** Sections shown above the rest (the template marks them `display: "HEADER"`). */
 export function headerSections(definition: FormDefinition): FormSection[] {
@@ -38,6 +39,22 @@ export function allQuestions(definition: FormDefinition): FormQuestion[] {
 /** Required questions without an answer, in template order. */
 export function missingRequired(definition: FormDefinition, answers: FormAnswers): FormQuestion[] {
   return allQuestions(definition).filter((q) => q.required && !isAnswered(answers[q.id]));
+}
+
+/** A text question's limit: the backend's, which it sends with the form. */
+export function textQuestionLimit(question: FormQuestion): number {
+  return question.maxLength ?? DEFAULT_TEXT_MAX_LENGTH;
+}
+
+/** Whether the backend would refuse any written answer as it is (over its limit, or with too much formatting), so
+ * nothing is saved or submitted until it's fixed. A blank one isn't sent (cleanAnswers), so it's never refused. */
+export function anyTextAnswerRefused(definition: FormDefinition, answers: FormAnswers): boolean {
+  return allQuestions(definition).some((q) => {
+    const value = answers[q.id];
+    return (
+      q.type === "TEXT" && typeof value === "string" && isAnswered(value) && isTextRefused(value, textQuestionLimit(q))
+    );
+  });
 }
 
 /** Answers with empty strings and nulls removed — what gets sent to the backend. */

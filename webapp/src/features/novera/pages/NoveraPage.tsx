@@ -16,8 +16,10 @@
 
 import { useEffect, useRef, useState, type JSX } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { Box } from "@wso2/oxygen-ui";
 import { useDocumentTitle } from "@hooks/useDocumentTitle";
 import NoveraChatWindow from "../NoveraChatWindow";
+import { NOVERA_PERSPECTIVE_KEY } from "../noveraApp";
 
 /** The URL query parameter holding the open chat: /novera?chat=<id>. */
 const CHAT_PARAM = "chat";
@@ -37,10 +39,12 @@ export interface NoveraPageState {
 }
 
 /**
- * Novera full screen (/novera): the chat covers the whole window; closing it
- * (✕ or Esc) goes back to where you were. Reached from the Novera button in the
- * top bar, or from the search, which hands over its question in router state
- * (see NoveraPageState); that question is asked in a new chat, once.
+ * Novera as an app (/novera): the chat fills the content area, beside the side
+ * rail, which lists New chat and the saved chats (useNoveraRail). Like any other
+ * app, you leave it from the rail or the app switcher. Reached from the Novera
+ * button in the top bar, the app switcher, or the search, which hands over its
+ * question in router state (see NoveraPageState); that question is asked in a
+ * new chat, once.
  */
 export default function NoveraPage(): JSX.Element {
   const navigate = useNavigate();
@@ -57,6 +61,18 @@ export default function NoveraPage(): JSX.Element {
   if (q && seenKey !== location.key) {
     setSeenKey(location.key);
     setInitial((prev) => ({ question: q, nonce: (prev?.nonce ?? 0) + 1 }));
+  }
+
+  // The side rail's New chat navigates here (to /novera, with the rail's
+  // fromPerspective state). Each click is a new navigation, even when already
+  // here, and starts a new chat exactly as the header's New chat does, clearing
+  // an unsent draft. This page's own navigations carry no state, so they don't.
+  const [newChatRequest, setNewChatRequest] = useState(0);
+  const [railKey, setRailKey] = useState<string | null>(null);
+  const fromRail = (location.state as { fromPerspective?: unknown } | null)?.fromPerspective === NOVERA_PERSPECTIVE_KEY;
+  if (fromRail && !params.get(CHAT_PARAM) && railKey !== location.key) {
+    setRailKey(location.key);
+    setNewChatRequest((n) => n + 1);
   }
 
   // The open chat is in the URL (?chat=<id>), so Back from a page an answer
@@ -82,28 +98,11 @@ export default function NoveraPage(): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a question arrives
   }, [q]);
 
-  // Closing goes back to the One WSO2 page you came from, or to the One WSO2
-  // home when Novera was opened directly (no page to go back to).
-  //
-  // Whether it was opened directly is read once, on the first render, before
-  // the question is dropped from the entry: that replace gives the entry a new
-  // location key without adding a page behind it, so checking the key at close
-  // time would treat an entry opened directly as "came from a page", and
-  // navigate(-1) would have nowhere to go, leaving Novera open.
-  //
-  // After a sign-in the entry isn't the first by key either: AuthGuard replaces
-  // the sign-in callback ("/") with /novera, giving it a new key. React Router's
-  // position in the browser history (`idx`, kept on a replace) is still 0 then,
-  // and Back would lead into the sign-in provider's pages, so that counts as
-  // opened directly too.
-  const [openedDirectly] = useState(() => {
-    const idx = (window.history.state as { idx?: unknown } | null)?.idx;
-    return location.key === "default" || idx === 0;
-  });
-  const close = () => {
-    if (openedDirectly) navigate("/");
-    else navigate(-1);
-  };
-
-  return <NoveraChatWindow open initial={initial} onClose={close} chatId={urlChat} onChatChange={changeChat} />;
+  // AppLayout gives /novera the content area edge to edge, as the box the chat
+  // is laid out in (see isEdgeToEdgeLocation).
+  return (
+    <Box sx={{ position: "absolute", inset: 0 }}>
+      <NoveraChatWindow initial={initial} chatId={urlChat} onChatChange={changeChat} newChatRequest={newChatRequest} />
+    </Box>
+  );
 }

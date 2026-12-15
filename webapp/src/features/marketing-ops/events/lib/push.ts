@@ -21,9 +21,9 @@ import type { PushProgress, PushResult } from "../eventsTypes";
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "12 new leads, 30 already in Salesforce (5 as contacts). 40 added to the campaign, 2
- *  already there updated." — plus a line for rows merged as the same person. Someone
- *  already in Salesforce, as a lead or a contact, is never changed: only their
- *  campaign membership is. */
+ *  already there updated." — plus a line for the existing leads whose last touch is now
+ *  this list, and one for rows merged as the same person. Otherwise someone already in
+ *  Salesforce, as a lead or a contact, isn't changed: only their campaign membership is. */
 export function pushSummary(s: PushResult["summary"]): string {
   const created = s.leads_created ?? 0;
   const contacts = s.contacts_found ?? 0;
@@ -31,11 +31,17 @@ export function pushSummary(s: PushResult["summary"]): string {
   const added = s.members_added ?? 0;
   const updated = s.members_updated ?? 0;
   const kept = s.status_kept ?? 0;
+  const touched = s.last_touch_updated ?? 0;
   const parts = [
     `${plural(created, "new lead")}, ${found} already in Salesforce` +
       `${contacts ? ` (${contacts} as ${contacts === 1 ? "a contact" : "contacts"})` : ""}.`,
     `${added} added to the campaign${updated ? `, ${updated} already there updated` : ""}.`,
   ];
+  if (touched) {
+    parts.push(
+      `${plural(touched, "existing lead")} got this list as ${touched === 1 ? "its" : "their"} Most Recent Lead Source.`,
+    );
+  }
   if (kept) {
     parts.push(
       `${plural(kept, "person", "people")} kept a higher status they already had in the campaign.`,

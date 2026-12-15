@@ -35,6 +35,7 @@ import { HttpError } from "@api/http";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useDocumentTitle } from "@hooks/useDocumentTitle";
 import type { SwagStoreOrderDetail } from "../../api/swagStoreTypes";
+import FlashAlert, { FLASH_LONG_MS } from "../../components/FlashAlert";
 import OrderStatusChip from "../../components/OrderStatusChip";
 import { swagStorePaths } from "../../swagStorePaths";
 import { formatInstant } from "../../util/civilDate";
@@ -80,8 +81,18 @@ function NotFound(): JSX.Element {
 }
 
 function OrderBody({ orderNo }: { orderNo: string }): JSX.Element {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const justPlaced = searchParams.get("placed") === "1";
+  // "Order placed" shows once: dismissing it takes the flag out of the address.
+  const forgetPlaced = () =>
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params);
+        next.delete("placed");
+        return next;
+      },
+      { replace: true },
+    );
   // The payment is asked about for two minutes at most; after that the page
   // says it is taking longer instead of polling forever.
   const [pollExpired, setPollExpired] = useState(false);
@@ -126,9 +137,9 @@ function OrderBody({ orderNo }: { orderNo: string }): JSX.Element {
       </Box>
 
       {justPlaced && o.status === "CONFIRMED" && (
-        <Alert severity="success">
+        <FlashAlert onDismiss={forgetPlaced} ms={FLASH_LONG_MS}>
           Order placed. We&apos;ll email you when it&apos;s ready for pickup at {o.pickupOffice.name}.
-        </Alert>
+        </FlashAlert>
       )}
       {pending && <PendingPayment orderNo={o.orderNo} slow={pollExpired} onRetried={() => setPollExpired(false)} />}
       {o.status === "FAILED" && (
@@ -261,9 +272,11 @@ function PickupCard({ order }: { order: SwagStoreOrderDetail }): JSX.Element {
         {office.address}
       </Typography>
       <Typography variant="body2">Collect from {office.collectionPoint}</Typography>
-      <Typography variant="body2" color="text.secondary">
-        {office.hours}
-      </Typography>
+      {office.hours.trim() && (
+        <Typography variant="body2" color="text.secondary">
+          {office.hours}
+        </Typography>
+      )}
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
         Something wrong with this order? Contact the store team and mention {order.orderNo}.
       </Typography>

@@ -281,6 +281,13 @@ export interface SalesUserInfo {
 }
 
 /**
+ * The part of /user-info the screens act on: what this person may do, and the
+ * email that says which meetings are theirs. All useSalesUserInfo returns, and
+ * all that is remembered between visits (see salesAccessCache).
+ */
+export type SalesAccess = Pick<SalesUserInfo, "privileges" | "workEmail">;
+
+/**
  * meet-app's own privilege numbers, unrelated to the people-app numbers the
  * rest of One WSO2 uses for its four capabilities. 762 is the meet-app admin
  * and 987 an ordinary member of the team; a caller with neither is refused by

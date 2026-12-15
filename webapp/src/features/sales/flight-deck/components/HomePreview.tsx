@@ -15,16 +15,17 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box } from "@wso2/oxygen-ui";
-import { LIBRARY_MAX_QUERY_LENGTH } from "../../smartSearch/smartSearchPaths";
 import type { FlightDeckContent, FlightDeckTestimonial } from "../api/flightDeckTypes";
 import { NIGHT_CANVAS_SX } from "../flight/bold";
-import { AskBar, FlightHero } from "../flight/kit";
 import type { HomeLayout, HomeSectionId } from "../layout/homeLayout";
+import BrandBar from "./BrandBar";
 import ContentCard from "./ContentCard";
 import { FeedFrame, FeedRow } from "./ContentFeed";
 import { SpotlightFrame, SpotlightRow } from "./CustomerSpotlight";
 import QuickLinks from "./QuickLinks";
 import TodayBriefing from "./TodayBriefing";
+import WingmanHero from "./WingmanHero";
+import HeroBanner from "./HeroBanner";
 
 const HOME_WIDTH = 1200;
 
@@ -70,8 +71,8 @@ export default function HomePreview({ layout, today }: { layout: HomeLayout; tod
     today: <TodayBriefing cards={layout.today} onOpen={nothing} today={today} />,
     feed: (
       <Box component="section" aria-label="Content feed" sx={{ mb: 5 }}>
-        <FeedFrame tab="new" onTab={nothing} onScroll={nothing}>
-          <FeedRow items={SAMPLE_CONTENT} tab="new" renderCard={(item, k) => <ContentCard item={item} index={k} pinned={false} onOpen={nothing} onTogglePin={nothing} onToggleLike={nothing} />} />
+        <FeedFrame deck tab="new" onTab={nothing} onScroll={nothing}>
+          <FeedRow deck items={SAMPLE_CONTENT} tab="new" renderCard={(item, k) => <ContentCard deck item={item} index={k} pinned={false} onOpen={nothing} onTogglePin={nothing} onToggleLike={nothing} />} />
         </FeedFrame>
       </Box>
     ),
@@ -81,9 +82,8 @@ export default function HomePreview({ layout, today }: { layout: HomeLayout; tod
     <Box data-testid="home-preview" inert aria-hidden sx={{ pointerEvents: "none", userSelect: "none" }}>
       <Scaled>
         <Box sx={{ position: "relative", p: 3, minWidth: 0, overflowX: "clip", ...NIGHT_CANVAS_SX }}>
-          <FlightHero eyebrow="Ask Sales" title={<>How can I help<br />you win?</>} scene="sunset">
-            <AskBar maxLength={LIBRARY_MAX_QUERY_LENGTH} onAsk={nothing} />
-          </FlightHero>
+          <BrandBar />
+          <WingmanHero onAsk={nothing} banner={layout.banner ? <HeroBanner banner={layout.banner} /> : undefined} />
           {layout.sections.filter((s) => s.visible).map((s) => <Box key={s.id} data-testid={`preview-${s.id}`}>{sections[s.id]}</Box>)}
         </Box>
       </Scaled>

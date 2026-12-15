@@ -22,7 +22,10 @@ import { rewardsRetry } from "../util/rewardsError";
 import { useRewardsBasis } from "./rewardsBasis";
 import type { RewardsCatalog } from "./rewardsTypes";
 
-/** The catalog changes only by seed, and the backend lets the browser keep it five minutes. */
+/**
+ * Catalog Managers change the catalog, and the backend lets the browser keep it five minutes, so an employee sees a
+ * change within that time.
+ */
 const CATALOG_STALE_MS = 5 * 60_000;
 
 /**

@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@api/http";
 import { me } from "../testing/fixtures";
 
@@ -48,8 +48,8 @@ vi.mock("../api/useRewardsUserInfo", () => ({
 }));
 // The pages have their own tests; here each only needs to say it rendered.
 vi.mock("../pages/ActivitiesPage", () => ({ default: () => <h1>Activities page</h1> }));
-vi.mock("../pages/NewClaimPage", () => ({ default: () => <h1>New claim page</h1> }));
-vi.mock("../pages/MyClaimsPage", () => ({ default: () => <h1>My claims page</h1> }));
+vi.mock("../pages/NewClaimPage", () => ({ default: () => <h1>New Claim page</h1> }));
+vi.mock("../pages/MyClaimsPage", () => ({ default: () => <h1>My Claims page</h1> }));
 
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Routes, useLocation } from "react-router";
@@ -104,6 +104,72 @@ describe("the Rewards access ladder", () => {
     expect(screen.queryByText("Nothing here for you yet")).toBeNull();
   });
 
+  it("keeps the page when a later check fails, as the answer it already holds still stands", async () => {
+    state.me = { ...state.me, data: me(), isError: true, error: new HttpError("/users/me", 503, "{}") };
+    open("/rewards/activities");
+    expect(await screen.findByRole("heading", { name: "Activities page" })).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't check your Rewards access/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  describe("when a later check fails while an answer is held", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    beforeEach(() => warn.mockClear());
+    afterEach(() => warn.mockClear());
+
+    it("logs it with its status and error code, and nothing from the body", async () => {
+      const failure = new HttpError(
+        "/users/me",
+        503,
+        JSON.stringify({ message: "private words the server chose", errorCode: "hr_unavailable" }),
+      );
+      state.me = { ...state.me, data: me(), isError: true, error: failure };
+      open("/rewards/activities");
+      expect(await screen.findByRole("heading", { name: "Activities page" })).toBeInTheDocument();
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = warn.mock.calls[0].map(String).join(" ");
+      expect(line).toContain("[rewards]");
+      expect(line).toContain("503");
+      expect(line).toContain("hr_unavailable");
+      expect(line).not.toContain("private words");
+      expect(line).not.toContain("Bearer");
+    });
+
+    it("names a failure with no response by its kind, not its words", async () => {
+      state.me = { ...state.me, data: me(), isError: true, error: new TypeError("Failed to fetch /users/me?x=1") };
+      open("/rewards/activities");
+      expect(await screen.findByRole("heading", { name: "Activities page" })).toBeInTheDocument();
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = warn.mock.calls[0].map(String).join(" ");
+      expect(line).toContain("TypeError");
+      expect(line).not.toContain("x=1");
+    });
+
+    it("logs one failure once, however often the page renders", async () => {
+      state.me = { ...state.me, data: me(), isError: true, error: new HttpError("/users/me", 503, "{}") };
+      const { rerender } = open("/rewards/activities");
+      expect(await screen.findByRole("heading", { name: "Activities page" })).toBeInTheDocument();
+      rerender(
+        <MemoryRouter initialEntries={["/rewards/activities"]}>
+          <Where />
+          <Routes>{rewardsRoutes}</Routes>
+        </MemoryRouter>,
+      );
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it("logs nothing when the check holds", () => {
+      open("/rewards/activities");
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("logs nothing when there is no answer to keep, as the page shows that failure itself", () => {
+      state.me = { ...state.me, data: undefined, isError: true, error: new HttpError("/users/me", 503, "{}") };
+      open("/rewards");
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
   it("treats a gateway 403 with no Rewards code as a failure, not a denial", () => {
     state.me = { ...state.me, data: undefined, isError: true, error: new HttpError("/users/me", 403, "Forbidden") };
     open("/rewards");
@@ -137,19 +203,19 @@ describe("the Rewards routes", () => {
     expect(await screen.findByRole("heading", { name: "Activities page" })).toBeInTheDocument();
   });
 
-  it("opens New claim at claims/new, not as a claim number", async () => {
+  it("opens New Claim at claims/new, not as a claim number", async () => {
     open("/rewards/claims/new");
-    expect(await screen.findByRole("heading", { name: "New claim page" })).toBeInTheDocument();
-    expect(screen.queryByText("My claims page")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "New Claim page" })).toBeInTheDocument();
+    expect(screen.queryByText("My Claims page")).toBeNull();
   });
 
-  it("opens My claims at claims", async () => {
+  it("opens My Claims at claims", async () => {
     open("/rewards/claims");
-    expect(await screen.findByRole("heading", { name: "My claims page" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "My Claims page" })).toBeInTheDocument();
   });
 
-  it("opens My claims, for its drawer, at a claim number", async () => {
+  it("opens My Claims, for its drawer, at a claim number", async () => {
     open("/rewards/claims/RW-0012");
-    expect(await screen.findByRole("heading", { name: "My claims page" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "My Claims page" })).toBeInTheDocument();
   });
 });

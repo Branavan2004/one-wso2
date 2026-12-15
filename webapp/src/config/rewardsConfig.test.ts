@@ -50,6 +50,9 @@ describe("the Rewards backend", () => {
     expect(c.rewardsServiceUrls.employees).toBe(`${BASE}/employees`);
     expect(c.rewardsServiceUrls.evidence).toBe(`${BASE}/evidence`);
     expect(c.rewardsServiceUrls.claims).toBe(`${BASE}/claims`);
+    expect(c.rewardsServiceUrls.approvalsQueue).toBe(`${BASE}/approvals/queue`);
+    expect(c.rewardsServiceUrls.approvalsWaiting).toBe(`${BASE}/approvals/waiting`);
+    expect(c.rewardsServiceUrls.approvalsDecided).toBe(`${BASE}/approvals/decided`);
   });
 
   it("encodes every path segment it is given", async () => {
@@ -58,6 +61,37 @@ describe("the Rewards backend", () => {
     expect(c.rewardsServiceUrls.claim("RW-0012")).toBe(`${BASE}/claims/RW-0012`);
     expect(c.rewardsServiceUrls.claim("RW 1/2")).toBe(`${BASE}/claims/RW%201%2F2`);
     expect(c.rewardsServiceUrls.claimWithdrawal("RW-0012")).toBe(`${BASE}/claims/RW-0012/withdrawal`);
+    expect(c.rewardsServiceUrls.approvalClaim("RW-0012")).toBe(`${BASE}/approvals/claims/RW-0012`);
+    expect(c.rewardsServiceUrls.approvalClaim("RW 1/2")).toBe(`${BASE}/approvals/claims/RW%201%2F2`);
+    expect(c.rewardsServiceUrls.approvalApproval("RW-0012")).toBe(`${BASE}/approvals/claims/RW-0012/approval`);
+    expect(c.rewardsServiceUrls.approvalApproval("RW 1/2")).toBe(`${BASE}/approvals/claims/RW%201%2F2/approval`);
+    expect(c.rewardsServiceUrls.approvalRejection("RW-0012")).toBe(`${BASE}/approvals/claims/RW-0012/rejection`);
+    expect(c.rewardsServiceUrls.approvalRejection("RW 1/2")).toBe(`${BASE}/approvals/claims/RW%201%2F2/rejection`);
+  });
+
+  it("reaches the catalog manager's routes under /admin", async () => {
+    const c = await loadWith({ ONE_WSO2_REWARDS_BACKEND_URL: BASE });
+    const urls = c.rewardsServiceUrls;
+    expect(urls.adminCatalog).toBe(`${BASE}/admin/catalog`);
+    expect(urls.adminCatalogAudit).toBe(`${BASE}/admin/catalog/audit`);
+    expect(urls.adminCategories).toBe(`${BASE}/admin/categories`);
+    expect(urls.adminSubcategories).toBe(`${BASE}/admin/subcategories`);
+    expect(urls.adminActivities).toBe(`${BASE}/admin/activities`);
+    expect(urls.adminCatalogItem("activities", "fire-marshal")).toBe(`${BASE}/admin/activities/fire-marshal`);
+    expect(urls.adminCatalogItem("categories", "learning")).toBe(`${BASE}/admin/categories/learning`);
+    expect(urls.adminCatalogMove("subcategories", "safety")).toBe(`${BASE}/admin/subcategories/safety/move`);
+    expect(urls.adminCatalogRetirement("activities", "fire-marshal")).toBe(
+      `${BASE}/admin/activities/fire-marshal/retirement`,
+    );
+    expect(urls.adminCatalogRestoration("categories", "learning")).toBe(
+      `${BASE}/admin/categories/learning/restoration`,
+    );
+  });
+
+  it("encodes the id of a catalog item", async () => {
+    const c = await loadWith({ ONE_WSO2_REWARDS_BACKEND_URL: BASE });
+    expect(c.rewardsServiceUrls.adminCatalogItem("activities", "a/b?c")).toBe(`${BASE}/admin/activities/a%2Fb%3Fc`);
+    expect(c.rewardsServiceUrls.adminCatalogMove("activities", "a b")).toBe(`${BASE}/admin/activities/a%20b/move`);
   });
 
   it("works against the local dev proxy, which has no host", async () => {

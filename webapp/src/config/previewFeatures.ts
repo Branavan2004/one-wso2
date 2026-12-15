@@ -70,14 +70,6 @@ export type PreviewFeature =
    */
   | "nda"
   /**
-   * Novera, WSO2's assistant: the `/novera` chat, the Novera button in the
-   * top-bar search and the Ask Novera panel that ends every search. Held back
-   * until the agent orchestrator is deployed for One WSO2: its address in
-   * ONE_WSO2_NOVERA_URL, the One WSO2 origin allowed by its CORS, and the One
-   * WSO2 access token accepted by it. The app search itself is unaffected.
-   */
-  | "novera"
-  /**
    * Marketing Ops → Marketing Calendar, the month view of events, content, social
    * posts and emails planned in GitHub: its rail group, the
    * `/marketing-ops/marketing-calendar` route, and its backend calls. Held back
@@ -85,14 +77,6 @@ export type PreviewFeature =
    * (digiops-marketing#1596).
    */
   | "marketingCalendar"
-  /**
-   * Marketing Ops → Events → Lead Import, which converts a raw event lead file
-   * into the filled List Import Template: its rail entry and the
-   * `/marketing-ops/events/lead-import` route. Held back until the MOP
-   * lead-import backend is live in production. My Submissions and Review
-   * Queue, the rest of Events, are unaffected.
-   */
-  | "eventsLeadImport"
   /**
    * Marketing Ops → ISAC, the intent signal and lead enrichment app, hosted here
    * instead of linked to: its rail group, every route under
@@ -109,6 +93,17 @@ export type PreviewFeature =
    * (GET /me) once this is on.
    */
   | "amplify"
+  /**
+   * Amplify phases 2-4, held back until their go-live on 17 Dec 2026: My
+   * points & Coins, Points & corrections and Amplify Admin
+   * (rail rows, routes and badges), Celebrate's points tiles, post grid, own
+   * posts and Repost on LinkedIn, the Reach row in My Connections, and the
+   * dashboards' reach, reactions, comments and location. Off, Amplify is phase
+   * 1 as it runs today; amplify-api refuses the same routes until its own
+   * switch is on. Needs `amplify` on as well. Delete it, with the phase 1
+   * copies it picks (CelebratePagePhase1, ShareDialogPhase1), at the go-live.
+   */
+  | "amplifyPhase3"
   /**
    * Marketing Ops → Campaign Tracker → Pacing tab. The BudgetSyncPacingPanel
    * is still being built out; this flag hides the tab until it is ready.
@@ -130,15 +125,6 @@ export type PreviewFeature =
    */
   | "rewards"
   /**
-   * Procurement: Me → Procurement, where an employee raises a purchase request
-   * and follows it and approves requests that name them, and the Procurement
-   * perspective, where the team assigns and handles approved ones. Its rail
-   * entries, every route under `/me/procurement` and `/procurement`, and its
-   * backend calls. Held back while the app is being built: attachments,
-   * Marketing & Events and the rest of the team's screens are not in yet.
-   */
-  | "procurement"
-  /**
    * Sales → Flight Deck, the sales content hub that replaces Sales Pitstop: its Home, Library and
    * Admin Panel (editor, search index, insights), with Ask Sales under it. With the flag off the
    * Sales rail keeps the Sales Pitstop group with Ask Sales on its old address, and none of the
@@ -151,7 +137,22 @@ export type PreviewFeature =
    * keeps Opportunities and the Echo group as they are, and no dashboard route exists. Held back
    * while the dashboard is being built.
    */
-  | "salesDashboard";
+  | "salesDashboard"
+  /**
+   * Sales → Flight Deck → Sales journeys: each product's journey page, the "Sales journeys" row in
+   * the Library, and the Sales Admin's tools for building a journey in place. Needs `flightDeck` on
+   * as well. With the flag off none of it shows and the journey addresses don't exist. Held back
+   * while journeys are built and tested.
+   */
+  | "salesJourney"
+  /**
+   * Sales → Flight Deck → the AI-written Sales Journey: the journeys list and each product's journey page (admins add sections, have the
+   * AI write them from linked contents, edit, publish; or add contents only), the "Sales journeys" quick link and "Sales journey"
+   * card on Flight Deck Home, and the "Sales journey | All content" switch on a product page. Separate from `salesJourney` (the
+   * hand-built journey) and needs `flightDeck` on as well. With the flag off none of it shows and its addresses don't exist.
+   * Held back while it is tested in staging.
+   */
+  | "aiSalesJourney";
 
 /**
  * Whether a preview feature should be shown.

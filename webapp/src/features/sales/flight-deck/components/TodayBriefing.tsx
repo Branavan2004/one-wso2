@@ -13,13 +13,12 @@
 // KIND, either express or implied.  See the License for the
 // specific language governing permissions and limitations
 
+import { isPreviewEnabled } from "@config/previewFeatures";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { Box, Button, Card, CardActionArea, Chip, Skeleton, Stack, Typography } from "@wso2/oxygen-ui";
+import { Box, Button, CardActionArea, Skeleton, Stack, Typography } from "@wso2/oxygen-ui";
 import { ArrowRightIcon } from "@wso2/oxygen-ui-icons-react";
-import { FLIGHT, FlightScene, sceneFor } from "../flight/art";
-import { Lamp } from "../flight/bold";
-import { Eyebrow, SectionTitle } from "../flight/kit";
+import { FlightScene, sceneFor } from "../flight/art";
 import { riseIn } from "../flight/motion";
 import MiniCover from "./MiniCover";
 import ThumbRow from "./ThumbRow";
@@ -28,12 +27,22 @@ import { useRoutes } from "../api/useFlightDeckPages";
 import type { FlightDeckContent } from "../api/flightDeckTypes";
 import { CARD_LABEL, cardLive, type CardSize, type HomeCard } from "../layout/homeLayout";
 import { useLocalToday } from "../util/useLocalToday";
-import { pagePathFrom, flightDeckPagePath, SALES_FLIGHT_DECK_MUST_READS_PATH } from "../flightDeckPaths";
+import { pagePathFrom, flightDeckPagePath, SALES_FLIGHT_DECK_JOURNEYS_PATH, SALES_FLIGHT_DECK_MUST_READS_PATH } from "../flightDeckPaths";
 import { isVideo } from "../util/contentLook";
+import { sceneOfValue } from "../util/contentPicture";
 import { findRoute } from "../util/routeTree";
 
-const tileSx = { height: "100%", borderRadius: "24px", display: "flex", flexDirection: "column", overflow: "hidden" } as const;
-const HUD_LINK = "light-dark(#0369A1, #7DD3FC)";
+// The Flight Deck design's cards: a dark navy panel, 22px corners, a thin border and a soft shadow.
+const CARD_SHADOW = "var(--fd-shadow)";
+const LIFT = { transition: "transform .22s cubic-bezier(.4,0,.2,1), box-shadow .22s", "&:hover": { transform: "translateY(-3px)" }, "@media (prefers-reduced-motion: reduce)": { transition: "none", "&:hover": { transform: "none" } } } as const;
+const tileSx = { height: "100%", borderRadius: "22px", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: CARD_SHADOW, ...LIFT } as const;
+const panelSx = { ...tileSx, bgcolor: "var(--fd-panel)", border: "1px solid var(--fd-line)", color: "var(--fd-ink)" } as const;
+const HUD_LINK = "var(--fd-blue-label)";
+const TITLE_SX = { fontSize: 22, fontWeight: 600, letterSpacing: "-0.3px", lineHeight: 1.2 } as const;
+
+function Eyebrow({ children, color = HUD_LINK }: { children: ReactNode; color?: string }) {
+  return <Typography component="span" sx={{ display: "block", fontSize: 12, fontWeight: 600, letterSpacing: "2.5px", textTransform: "uppercase", color }}>{children}</Typography>;
+}
 
 export const SPAN: Record<CardSize, object> = {
   small: { gridColumn: "span 1", gridRow: "span 1" },
@@ -43,12 +52,9 @@ export const SPAN: Record<CardSize, object> = {
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <Card variant="outlined" sx={{ ...tileSx, transition: "transform 200ms ease, box-shadow 200ms ease", "&:hover": { transform: "translateY(-3px)", boxShadow: "0 22px 40px -26px rgba(13,26,51,.5)" } }}>
-      <Box sx={{ p: 3, height: "100%", display: "flex", flexDirection: "column", position: "relative" }}>
-        <Lamp color="cyan" label="Info" sx={{ position: "absolute", top: 12, right: 28 }} />
-        {children}
-      </Box>
-    </Card>
+    <Box sx={panelSx}>
+      <Box sx={{ p: 3, height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", position: "relative" }}>{children}</Box>
+    </Box>
   );
 }
 
@@ -57,7 +63,7 @@ function Placeholder({ label }: { label: string }) {
     <Frame>
       <Eyebrow>{label}</Eyebrow>
       <Box sx={{ mt: "auto" }}>
-        <Typography component="h3" sx={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.2 }}>Coming soon</Typography>
+        <Typography component="h3" sx={{ ...TITLE_SX }}>Coming soon</Typography>
       </Box>
     </Frame>
   );
@@ -84,7 +90,7 @@ function RecentCard({ onOpen }: { onOpen: (item: FlightDeckContent) => void }) {
         <Box sx={{ mt: 2 }}><ThumbRow items={items} cover={recentCover} onOpen={onOpen} /></Box>
       )}
       <Box sx={{ mt: "auto", minWidth: 0 }}>
-        <Typography component="h3" sx={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>Recently viewed</Typography>
+        <Typography component="h3" sx={TITLE_SX}>Recently viewed</Typography>
         <Typography variant="body2" color="text.secondary" noWrap>
           {items[0] ? `Last: ${items[0].description}` : recent.isPending || recent.isError ? " " : "Open something and it will show up here."}
         </Typography>
@@ -115,10 +121,23 @@ function MustReadsCard({ onOpen }: { onOpen: (item: FlightDeckContent) => void }
       )}
       <Box sx={{ mt: "auto", minWidth: 0 }}>
         <Stack direction="row" sx={{ alignItems: "baseline", justifyContent: "space-between", gap: 1 }}>
-          <Typography component="h3" sx={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>Must-reads</Typography>
+          <Typography component="h3" sx={TITLE_SX}>Must-reads</Typography>
           {items.length > 0 && <Button component={Link} to={SALES_FLIGHT_DECK_MUST_READS_PATH} size="small" sx={{ color: HUD_LINK, px: 0, flexShrink: 0 }}>View all</Button>}
         </Stack>
         {items[0] && <Typography variant="body2" color="text.secondary" noWrap>{`Latest: ${items[0].description}`}</Typography>}
+      </Box>
+    </Frame>
+  );
+}
+
+function JourneyCard() {
+  return (
+    <Frame>
+      <Eyebrow>Learn the pitch</Eyebrow>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>One path for each product, from what it is to getting certified.</Typography>
+      <Box sx={{ mt: "auto", minWidth: 0 }}>
+        <Typography component="h3" sx={TITLE_SX}>Sales journey</Typography>
+        <Button component={Link} to={SALES_FLIGHT_DECK_JOURNEYS_PATH} size="small" endIcon={<ArrowRightIcon size={14} />} sx={{ color: HUD_LINK, px: 0 }}>Open the journeys</Button>
       </Box>
     </Frame>
   );
@@ -134,42 +153,45 @@ interface Chosen {
 }
 
 function Chosen({ chosen: c, to, onClick }: { chosen: Chosen; to?: string; onClick?: () => void }) {
+  const area = { height: "100%", display: "block" } as const;
+  const wrap = (body: ReactNode) =>
+    to ? <CardActionArea component={Link} to={to} aria-label={`${c.eyebrow}: ${c.title}`} sx={area}>{body}</CardActionArea> : <CardActionArea onClick={onClick} aria-label={`${c.eyebrow}: ${c.title}`} sx={area}>{body}</CardActionArea>;
   if (c.size === "tall") {
+    const linkSx = { alignSelf: "flex-start", px: 0, minWidth: 0, color: HUD_LINK, fontSize: 14, fontWeight: 600, textTransform: "none" } as const;
     return (
-      <Card variant="outlined" sx={tileSx}>
-        <Box sx={{ position: "relative", flex: 1, minHeight: 150 }}>
+      <Box sx={panelSx}>
+        <Box sx={{ position: "relative", flex: "1 1 0", minHeight: 110, bgcolor: "var(--fd-panel-hover)", overflow: "hidden" }}>
           <FlightScene scene={c.scene} motion />
         </Box>
-        <Box sx={{ p: 3 }}>
-          <Chip size="small" label={c.eyebrow} sx={{ bgcolor: FLIGHT.flare, color: "#fff", fontWeight: 800, letterSpacing: 1, textTransform: "uppercase", fontSize: 10.5, height: 22 }} />
-          <Typography component="h3" sx={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15, mt: 1.25, overflowWrap: "anywhere" }}>{c.title}</Typography>
-          {c.text && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75, overflowWrap: "anywhere" }}>{c.text}</Typography>}
+        {/* The words take the room they need (at least a third of the card, so a short title leaves the picture about two thirds); the picture gives way. */}
+        <Box sx={{ flex: "0 0 auto", minHeight: "36%", p: "22px 28px", boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", gap: "10px", borderTop: "1px solid var(--fd-line)", minWidth: 0 }}>
+          <Box component="span" sx={{ alignSelf: "flex-start", p: "5px 10px", borderRadius: "6px", bgcolor: "var(--fd-accent)", color: "var(--fd-accent-ink)", fontSize: 10, fontWeight: 600, letterSpacing: "1.5px", textTransform: "uppercase" }}>{c.eyebrow}</Box>
+          <Typography component="h3" sx={{ fontSize: 26, fontWeight: 600, letterSpacing: "-0.5px", lineHeight: 1.15, overflowWrap: "anywhere" }}>{c.title}</Typography>
+          {c.text && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{c.text}</Typography>}
           {to ? (
-            <Button component={Link} to={to} endIcon={<ArrowRightIcon size={14} />} sx={{ mt: 1, px: 0, color: HUD_LINK }}>{c.linkLabel}</Button>
+            <Button component={Link} to={to} endIcon={<ArrowRightIcon size={16} />} sx={linkSx}>{c.linkLabel}</Button>
           ) : (
-            <Button onClick={onClick} endIcon={<ArrowRightIcon size={14} />} sx={{ mt: 1, px: 0, color: HUD_LINK }}>{c.linkLabel}</Button>
+            <Button onClick={onClick} endIcon={<ArrowRightIcon size={16} />} sx={linkSx}>{c.linkLabel}</Button>
           )}
         </Box>
-      </Card>
+      </Box>
     );
   }
-  const wide = c.size === "wide";
-  const body = (
-    <Box sx={{ position: "relative", height: "100%", minHeight: 200, color: "#fff" }}>
-      <FlightScene scene={c.scene} motion />
-      <Box sx={{ position: "absolute", inset: 0, background: wide ? "linear-gradient(90deg, rgba(7,13,28,.92) 0%, rgba(7,13,28,.7) 55%, rgba(7,13,28,.15) 100%)" : "linear-gradient(0deg, rgba(7,13,28,.88) 0%, rgba(7,13,28,.3) 55%, rgba(7,13,28,0) 100%)" }} />
-      <Box sx={{ position: "absolute", left: 24, right: 24, bottom: 22 }}>
-        <Typography sx={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", opacity: 0.85 }}>{c.eyebrow}</Typography>
-        <Typography component="h3" sx={{ fontSize: wide ? 26 : 24, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.12, mt: 0.25, overflowWrap: "anywhere" }}>{c.title}</Typography>
-        {c.text && wide && <Typography sx={{ fontSize: 14, opacity: 0.85, mt: 0.5, maxWidth: 560, overflowWrap: "anywhere" }}>{c.text}</Typography>}
-        <Typography sx={{ fontSize: 13.5, fontWeight: 700, mt: 0.75, display: "flex", alignItems: "center", gap: 0.5, color: FLIGHT.sun }}>{c.linkLabel} <ArrowRightIcon size={14} /></Typography>
-      </Box>
-    </Box>
-  );
   return (
-    <Card sx={{ ...tileSx, border: 0, transition: "transform 200ms ease", "&:hover": { transform: "translateY(-3px)" } }}>
-      {to ? <CardActionArea component={Link} to={to} aria-label={`${c.eyebrow}: ${c.title}`} sx={{ height: "100%" }}>{body}</CardActionArea> : <CardActionArea onClick={onClick} aria-label={`${c.eyebrow}: ${c.title}`} sx={{ height: "100%" }}>{body}</CardActionArea>}
-    </Card>
+    <Box sx={{ ...tileSx, color: "#FFFFFF" }}>
+      {wrap(
+        <Box sx={{ position: "relative", height: "100%", minHeight: 200, textAlign: "left" }}>
+          <FlightScene scene={c.scene} motion />
+          <Box aria-hidden sx={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(5,10,28,0.05) 30%, rgba(5,10,28,0.85) 100%)" }} />
+          <Box sx={{ position: "relative", height: "100%", p: 3, boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: "6px" }}>
+            <Eyebrow color="#A9C2FF">{c.eyebrow}</Eyebrow>
+            <Typography component="h3" sx={{ fontSize: 26, fontWeight: 600, letterSpacing: "-0.5px", lineHeight: 1.12, overflowWrap: "anywhere" }}>{c.title}</Typography>
+            {c.text && c.size === "wide" && <Typography sx={{ fontSize: 14, opacity: 0.85, maxWidth: 560, overflowWrap: "anywhere" }}>{c.text}</Typography>}
+            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1, fontSize: 14, fontWeight: 600, color: "#8FB0FF" }}>{c.linkLabel} <ArrowRightIcon size={16} /></Box>
+          </Box>
+        </Box>,
+      )}
+    </Box>
   );
 }
 
@@ -181,7 +203,7 @@ function FeaturedCard({ card }: { card: HomeCard }) {
   // While the navigation loads the card is assumed fine; once it is known, a missing or hidden page is not offered. When it can't
   // be loaded at all, the page can't be checked, so the card doesn't point at it.
   if (!path || (routes.isError && !routes.data) || (routes.data && (!route || route.isRouteVisible !== true))) return <Placeholder label={eyebrow} />;
-  return <Chosen chosen={{ eyebrow, title: card.title ?? route?.menuItem ?? path, text: card.text, linkLabel: card.linkLabel ?? "Open", scene: card.scene ?? sceneFor(path), size: card.size }} to={flightDeckPagePath(path)} />;
+  return <Chosen chosen={{ eyebrow, title: card.title ?? route?.menuItem ?? path, text: card.text, linkLabel: card.linkLabel ?? "Open", scene: card.scene ?? sceneOfValue(route?.thumbnail) ?? sceneFor(path), size: card.size }} to={flightDeckPagePath(path)} />;
 }
 
 function MaterialCard({ card, onOpen }: { card: HomeCard; onOpen: (item: FlightDeckContent) => void }) {
@@ -202,8 +224,9 @@ function CardView({ card, onOpen }: { card: HomeCard; onOpen: (item: FlightDeckC
       return <RecentCard onOpen={onOpen} />;
     case "mustReads":
       return <MustReadsCard onOpen={onOpen} />;
-    default:
-      return <Placeholder label={CARD_LABEL[card.type].label} />;
+    case "journey":
+      // While the AI Sales Journey is off, the card is the "coming soon" one it has always been.
+      return isPreviewEnabled("aiSalesJourney") ? <JourneyCard /> : <Placeholder label={CARD_LABEL[card.type].label} />;
   }
 }
 
@@ -214,8 +237,11 @@ export default function TodayBriefing({ cards, onOpen, today }: { cards: readonl
   if (shown.length === 0) return null;
   return (
     <Box component="section" aria-labelledby="home-today" sx={{ mb: 5 }}>
-      <SectionTitle id="home-today" title="Today's briefing" sub="What's on this week" />
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" }, gridAutoRows: { xs: "auto", md: "236px" }, gridAutoFlow: "dense", gap: 3, pt: 1 }}>
+      <Typography id="home-today" component="h2" sx={{ m: 0, mb: "20px", display: "flex", alignItems: "center", gap: "14px", fontSize: 26, fontWeight: 600, letterSpacing: "-0.4px" }}>
+        <Box component="span" aria-hidden sx={{ width: 4, height: 24, bgcolor: "var(--fd-accent)" }} />
+        Today's briefing
+      </Typography>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", md: `repeat(${Math.min(3, shown.length)}, minmax(0, 1fr))` }, gridAutoRows: { xs: "auto", md: "240px" }, gridAutoFlow: "dense", gap: "20px" }}>
         {shown.map((c, i) => (
           <Box key={c.id} className="mission" sx={{ ...SPAN[CARD_LABEL[c.type].once ? "small" : c.size], minHeight: { xs: 200, md: 0 }, ...riseIn(i) }}>
             <CardView card={c} onOpen={onOpen} />

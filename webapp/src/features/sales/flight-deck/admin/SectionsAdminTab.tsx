@@ -67,16 +67,16 @@ export default function SectionsAdminTab({ onMessage }: { onMessage: Notify }) {
   if (routes.isError && !routes.data) {
     body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void routes.refetch()}>Retry</Button>}>Couldn&apos;t load the pages.</Alert>;
   } else if (routes.isPending) {
-    body = <Box aria-busy="true" aria-label="Loading the pages"><Skeleton variant="rectangular" height={48} sx={{ borderRadius: 1 }} /></Box>;
+    body = <Box aria-busy="true" aria-label="Loading the pages"><Skeleton variant="rectangular" height={48} sx={{ borderRadius: "12px" }} /></Box>;
   } else if (!page) {
     body = <Typography color="text.secondary" sx={{ py: 3 }}>{path ? "That page is no longer there." : "Choose a page to manage its sections."}</Typography>;
   } else if (sections.isError && !sections.data) {
     body = <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void sections.refetch()}>Retry</Button>}>Couldn&apos;t load this page&apos;s sections.</Alert>;
   } else if (!sections.data) {
-    body = <Box aria-busy="true" aria-label="Loading the sections">{[0, 1, 2].map((k) => <Skeleton key={k} variant="rectangular" height={48} sx={{ mb: 1, borderRadius: 1 }} />)}</Box>;
+    body = <Box aria-busy="true" aria-label="Loading the sections">{[0, 1, 2].map((k) => <Skeleton key={k} variant="rectangular" height={48} sx={{ mb: 1, borderRadius: "12px" }} />)}</Box>;
   } else {
     body = (
-      <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1.5 }}>
+      <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: "14px" }}>
         <Table size="small" aria-label="Sections">
           <TableHead>
             <TableRow>

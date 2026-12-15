@@ -31,7 +31,44 @@ const EMPTY_TEXT: Record<FeedTab, string> = {
   you: "Open a few items and suggestions will appear here.",
 };
 
-export function FeedFrame({ tab, onTab, onScroll, children }: { tab: FeedTab; onTab: (tab: FeedTab) => void; onScroll: (direction: number) => void; children: React.ReactNode }) {
+const DECK_LINE = "var(--fd-line)";
+const DECK_PANEL = "var(--fd-panel)";
+const DECK_INK = "var(--fd-ink)";
+const DECK_INVERT = "var(--fd-ink)";
+const DECK_ON = "var(--fd-selected-ink)";
+
+/** The tabs and the two arrows as the Flight Deck design draws them: round pills, the chosen one light. */
+function DeckHeader({ tab, onTab, onScroll }: { tab: FeedTab; onTab: (tab: FeedTab) => void; onScroll: (direction: number) => void }) {
+  const round = { width: 44, height: 44, borderRadius: "999px", display: "grid", placeItems: "center", cursor: "pointer", p: 0 } as const;
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", mb: "20px" }}>
+      <Box role="group" aria-label="Content feed" sx={{ display: "contents" }}>
+        {(Object.keys(TAB_NAME) as FeedTab[]).map((id) => {
+          const on = id === tab;
+          return (
+            <Box key={id} component="button" type="button" aria-pressed={on} onClick={() => onTab(id)} sx={{ minHeight: 44, px: "20px", borderRadius: "999px", fontFamily: "inherit", fontSize: 14, cursor: "pointer", bgcolor: on ? DECK_INVERT : DECK_PANEL, color: on ? DECK_ON : DECK_INK, border: `1px solid ${on ? "var(--fd-ink)" : DECK_LINE}`, fontWeight: on ? 600 : 500 }}>
+              {TAB_NAME[id]}
+            </Box>
+          );
+        })}
+      </Box>
+      <Box sx={{ flexGrow: 1 }} />
+      <Box component="button" type="button" aria-label="Scroll back" onClick={() => onScroll(-1)} sx={{ ...round, border: `1px solid ${DECK_LINE}`, bgcolor: DECK_PANEL, color: DECK_INK }}><ChevronLeftIcon size={18} strokeWidth={1.8} /></Box>
+      <Box component="button" type="button" aria-label="Scroll on" onClick={() => onScroll(1)} sx={{ ...round, border: 0, bgcolor: DECK_INVERT, color: DECK_ON }}><ChevronRightIcon size={18} strokeWidth={1.8} /></Box>
+    </Box>
+  );
+}
+
+export function FeedFrame({ tab, onTab, onScroll, children, deck = false }: { tab: FeedTab; onTab: (tab: FeedTab) => void; onScroll: (direction: number) => void; children: React.ReactNode; deck?: boolean }) {
+  if (deck) {
+    return (
+      <>
+        <Typography id="home-feed" component="h2" sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)" }}>Content feed</Typography>
+        <DeckHeader tab={tab} onTab={onTab} onScroll={onScroll} />
+        {children}
+      </>
+    );
+  }
   return (
     <>
       <Typography id="home-feed" component="h2" sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)" }}>Content feed</Typography>
@@ -47,9 +84,9 @@ export function FeedFrame({ tab, onTab, onScroll, children }: { tab: FeedTab; on
   );
 }
 
-export function FeedRow({ items, tab, rowRef, renderCard }: { items: readonly FlightDeckContent[]; tab: FeedTab; rowRef?: React.Ref<HTMLDivElement>; renderCard: (item: FlightDeckContent, index: number) => React.ReactNode }) {
+export function FeedRow({ items, tab, rowRef, renderCard, deck = false }: { items: readonly FlightDeckContent[]; tab: FeedTab; rowRef?: React.Ref<HTMLDivElement>; renderCard: (item: FlightDeckContent, index: number) => React.ReactNode; deck?: boolean }) {
   return (
-    <Box ref={rowRef} role="list" aria-label={TAB_NAME[tab]} sx={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: { xs: "82%", sm: "300px" }, gap: 2.5, overflowX: "auto", scrollSnapType: "x mandatory", pb: 1.5, pt: 0.5, px: 0.5, mx: -0.5, "& > *": { scrollSnapAlign: "start" } }}>
+    <Box ref={rowRef} role="list" aria-label={TAB_NAME[tab]} sx={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: deck ? { xs: "82%", sm: "300px" } : { xs: "82%", sm: "300px" }, justifyContent: items.length >= 3 ? "safe center" : "flex-start", gap: deck ? "20px" : 2.5, overflowX: "auto", scrollSnapType: "x mandatory", pb: 1.5, pt: 0.5, px: 0.5, mx: -0.5, "& > *": { scrollSnapAlign: "start" } }}>
       {items.map((item, k) => (
         <Box key={`${tab}-${item.contentId}`} role="listitem">{renderCard(item, k)}</Box>
       ))}
@@ -70,19 +107,19 @@ export default function ContentFeed({ onOpen, onProblem }: { onOpen: (item: Flig
 
   return (
     <>
-      <FeedFrame tab={tab} onTab={setTab} onScroll={scroll}>
+      <FeedFrame deck tab={tab} onTab={setTab} onScroll={scroll}>
       {feed.isError ? (
         <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void feed.refetch()}>Retry</Button>}>
           Couldn&apos;t load {TAB_NAME[tab]}.
         </Alert>
       ) : feed.isPending ? (
-        <Box aria-busy="true" aria-label={`Loading ${TAB_NAME[tab]}`} sx={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: { xs: "82%", sm: "300px" }, gap: 2.5, overflow: "hidden", pb: 1.5, pt: 0.5 }}>
-          {[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={250} sx={{ borderRadius: "20px" }} />)}
+        <Box aria-busy="true" aria-label={`Loading ${TAB_NAME[tab]}`} sx={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: { xs: "82%", sm: "300px" }, gap: "20px", overflow: "hidden", pb: 1.5, pt: 0.5 }}>
+          {[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={310} sx={{ borderRadius: "18px" }} />)}
         </Box>
       ) : items.length === 0 ? (
         <Typography color="text.secondary" sx={{ py: 3 }}>{EMPTY_TEXT[tab]}</Typography>
       ) : (
-        <FeedRow items={items} tab={tab} rowRef={row} renderCard={(item, k) => <ContentCard item={item} index={k} pinned={pinnedIds.has(item.contentId)} onOpen={onOpen} onTogglePin={togglePin} onToggleLike={toggleLike} />} />
+        <FeedRow deck items={items} tab={tab} rowRef={row} renderCard={(item, k) => <ContentCard deck item={item} index={k} pinned={pinnedIds.has(item.contentId)} onOpen={onOpen} onTogglePin={togglePin} onToggleLike={toggleLike} />} />
       )}
       </FeedFrame>
     </>

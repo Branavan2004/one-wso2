@@ -21,6 +21,7 @@ import { cado2Paths } from "@features/sales/cado2/cado2Paths";
 import { slaLabel } from "@features/sales/cado2/approvals/sla";
 import { formatMoney } from "@features/sales/cado2/utils/money";
 import type { AttentionItem } from "../api/insightsTypes";
+import { useCanOpenQuotes } from "../api/useCanOpenQuotes";
 import { waitingSince } from "../utils/format";
 import { useInsightsPalette } from "./insightsPalette";
 
@@ -31,6 +32,7 @@ export const ATTENTION_TOP = 10;
 export default function AttentionTable({ items, currency }: { readonly items: readonly AttentionItem[]; readonly currency: string }): JSX.Element {
   const c = useInsightsPalette();
   const [all, setAll] = useState(false);
+  const canOpen = useCanOpenQuotes();
   if (items.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
@@ -65,9 +67,15 @@ export default function AttentionTable({ items, currency }: { readonly items: re
             return (
               <TableRow key={a.stepId} hover>
                 <TableCell sx={{ ...cell, whiteSpace: "nowrap" }}>
-                  <Link component={RouterLink} to={cado2Paths.quote(a.quoteId, "approvals")} sx={{ fontWeight: 700, color: "text.primary" }}>
-                    {a.quoteNumber ?? `Quote ${a.quoteId}`}
-                  </Link>
+                  {canOpen ? (
+                    <Link component={RouterLink} to={cado2Paths.quote(a.quoteId, "approvals")} sx={{ fontWeight: 700, color: "text.primary" }}>
+                      {a.quoteNumber ?? `Quote ${a.quoteId}`}
+                    </Link>
+                  ) : (
+                    <Box component="span" sx={{ fontWeight: 700 }}>
+                      {a.quoteNumber ?? `Quote ${a.quoteId}`}
+                    </Box>
+                  )}
                 </TableCell>
                 <TableCell sx={cell}>{a.accountName ?? "—"}</TableCell>
                 <TableCell sx={cell}>{a.region ?? "—"}</TableCell>

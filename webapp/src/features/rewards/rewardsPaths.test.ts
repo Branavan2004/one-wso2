@@ -15,7 +15,7 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { rewardsPaths } from "./rewardsPaths";
+import { rewardsPaths, withQuery } from "./rewardsPaths";
 
 describe("rewardsPaths", () => {
   it("names the fixed screens", () => {
@@ -23,7 +23,7 @@ describe("rewardsPaths", () => {
     expect(rewardsPaths.activities).toBe("/rewards/activities");
   });
 
-  it("opens the New claim form, prefilled when an activity is named", () => {
+  it("opens the New Claim form, prefilled when an activity is named", () => {
     expect(rewardsPaths.newClaim()).toBe("/rewards/claims/new");
     expect(rewardsPaths.newClaim("hackathon-win")).toBe("/rewards/claims/new?activity=hackathon-win");
   });
@@ -49,5 +49,17 @@ describe("rewardsPaths", () => {
   it("opens one claim by its number", () => {
     expect(rewardsPaths.claim("RW-0012")).toBe("/rewards/claims/RW-0012");
     expect(rewardsPaths.claim("a/b")).toBe("/rewards/claims/a%2Fb");
+  });
+});
+
+describe("withQuery", () => {
+  it("adds the entries that have a value, in the order given, encoded", () => {
+    expect(withQuery("/x", { a: "1", b: "two words" })).toBe("/x?a=1&b=two+words");
+  });
+
+  it("leaves out an entry with no value, and the whole query when none has one", () => {
+    expect(withQuery("/x", { a: undefined, b: "", c: "3" })).toBe("/x?c=3");
+    expect(withQuery("/x", { a: undefined, b: "" })).toBe("/x");
+    expect(withQuery("/x", {})).toBe("/x");
   });
 });

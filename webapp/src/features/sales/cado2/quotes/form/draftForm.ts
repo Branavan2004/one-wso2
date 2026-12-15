@@ -644,6 +644,7 @@ export function fromVersion(res: DraftResponse): DraftFormValues {
   const fullEnd = contractYears(start, yearCount).at(-1)?.end ?? "";
   // Each line keeps its year; a one-off line its own dates.
   const shipTo = res.version.addresses.find((a) => a.type === "SHIP_TO");
+  const stuckPartnerShipTo = shipTo?.source === "SAME_AS_BILL_TO" && v.dealType === "PARTNER";
   return {
     ...emptyDraftForm(),
     accountId: res.quote.sfAccountId,
@@ -718,8 +719,12 @@ export function fromVersion(res: DraftResponse): DraftFormValues {
       SAAS: legalTextOf(v.legal, "SAAS"),
     },
     billTo: addressFromView(res, "BILL_TO"),
-    shipTo: addressFromView(res, "SHIP_TO"),
-    shipToSameAsBillTo: shipTo?.source === "SAME_AS_BILL_TO",
+    // A partner deal ships to the customer, never "same as bill to" (D196).
+    // One saved that way (a clone or refresh of a direct deal) holds a copy
+    // of the bill-to, the partner: it opens with the ship-to empty, so the
+    // AM enters the customer's before going on or submitting.
+    shipTo: stuckPartnerShipTo ? { ...emptyAddress } : addressFromView(res, "SHIP_TO"),
+    shipToSameAsBillTo: shipToIsBillTo({ shipToSameAsBillTo: shipTo?.source === "SAME_AS_BILL_TO", dealType: v.dealType }),
     billingContact: contactFrom(res, "BILLING"),
     securityContact: contactFrom(res, "SECURITY"),
     legalContact: contactFrom(res, "LEGAL"),
@@ -762,6 +767,14 @@ function addressInput(a: AddressValue): AddressInput | undefined {
 
 /** Whether the quote is partner-led, so a commission applies. */
 export const isPartnerLed = (v: Pick<DraftFormValues, "dealType">) => v.dealType === "PARTNER";
+
+/**
+ * Whether the ship-to is the bill-to: as set, but never on a partner deal,
+ * which bills the partner and ships to the customer (D24, D196). The one
+ * rule for the form, the save, the step checks, the summary and the sheet.
+ */
+export const shipToIsBillTo = (v: Pick<DraftFormValues, "shipToSameAsBillTo" | "dealType">) =>
+  v.shipToSameAsBillTo && !isPartnerLed(v);
 
 /** Why a commission % is not allowed, or "" when it is: 0–100, at most 2 decimals. */
 export function commissionProblem(value: string): string {
@@ -890,8 +903,10 @@ export function toDraftInput(v: DraftFormValues, expectedUpdatedAt?: string): Dr
       legal: contactInput(v.legalContact),
     },
     billTo: addressInput(v.billTo),
-    shipTo: v.shipToSameAsBillTo ? undefined : addressInput(v.shipTo),
-    shipToSameAsBillTo: v.shipToSameAsBillTo,
+    // Commercials hides "Same as bill to" on a partner deal, so it never
+    // applies there: the ship-to is sent as shown (D196).
+    shipTo: shipToIsBillTo(v) ? undefined : addressInput(v.shipTo),
+    shipToSameAsBillTo: shipToIsBillTo(v),
     lines: v.lines.map((l) => ({
       keepSnapshotFromLineId: l.lineId ?? undefined,
       pricebookEntryId: l.pricebookEntryId,

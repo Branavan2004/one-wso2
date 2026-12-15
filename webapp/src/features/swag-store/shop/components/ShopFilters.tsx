@@ -39,14 +39,37 @@ interface ShopFiltersProps {
   readonly onChange: (next: ShopView) => void;
 }
 
-/** Search, sort, "In stock only" and category chips. Every change goes back to page 1. */
+/**
+ * Search, sort, "In stock only" and category chips. Every change goes back to page 1.
+ * Picking a category clears the search; a search keeps the chosen category. Tapping
+ * the chosen category again changes nothing.
+ */
 export default function ShopFilters({ view, onChange }: ShopFiltersProps): JSX.Element {
   const apply = (patch: Partial<ShopView>) => onChange({ ...view, ...patch, page: 1 });
+  // What is typed in the search box, applied or not. When the applied search
+  // changes from outside (Clear filters, back button), the box follows it.
+  const [draft, setDraft] = useState(view.q);
+  const [synced, setSynced] = useState(view.q);
+  if (view.q !== synced) {
+    setSynced(view.q);
+    setDraft(view.q);
+  }
+
+  const type = (text: string) => {
+    setDraft(text);
+    // Emptying the box (its clear button, Escape, or deleting the text) drops the search.
+    if (text === "" && view.q) apply({ q: "" });
+  };
+  const pickCategory = (category: string) => {
+    if (category === view.category) return;
+    setDraft("");
+    apply({ category, q: "" });
+  };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
-        <SearchBox applied={view.q} onSearch={(q) => apply({ q })} />
+        <SearchBox draft={draft} onType={type} onSearch={() => apply({ q: draft.trim() })} />
         <FormControl size="small" sx={{ minWidth: 200 }}>
           <InputLabel id="swag-store-sort-label">Sort by</InputLabel>
           <Select
@@ -67,23 +90,22 @@ export default function ShopFilters({ view, onChange }: ShopFiltersProps): JSX.E
           label="In stock only"
         />
       </Box>
-      <CategoryChips selected={view.category} onSelect={(category) => apply({ category })} />
+      <CategoryChips selected={view.category} onSelect={pickCategory} />
     </Box>
   );
 }
 
-function SearchBox({ applied, onSearch }: { applied: string; onSearch: (q: string) => void }): JSX.Element {
-  const [draft, setDraft] = useState(applied);
-  // The box stays mounted, so it keeps focus after a search. When the applied
-  // search changes from outside (Clear filters, back button), the draft follows it.
-  const [synced, setSynced] = useState(applied);
-  if (applied !== synced) {
-    setSynced(applied);
-    setDraft(applied);
-  }
+interface SearchBoxProps {
+  readonly draft: string;
+  readonly onType: (text: string) => void;
+  readonly onSearch: () => void;
+}
+
+/** The box stays mounted, so it keeps focus after a search. */
+function SearchBox({ draft, onType, onSearch }: SearchBoxProps): JSX.Element {
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onSearch(draft.trim());
+    onSearch();
   };
   return (
     <Box component="form" role="search" onSubmit={submit} sx={{ flex: "1 1 260px", maxWidth: 420 }}>
@@ -92,7 +114,7 @@ function SearchBox({ applied, onSearch }: { applied: string; onSearch: (q: strin
         size="small"
         fullWidth
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => onType(e.target.value)}
         placeholder="Search the store"
         slotProps={{
           htmlInput: { "aria-label": "Search the store", maxLength: 100 },

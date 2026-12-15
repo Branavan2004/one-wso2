@@ -37,7 +37,7 @@ export default function ButtonsDialog({ contentId, title, onClose, onDone }: { c
         {buttons.isError ? (
           <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void buttons.refetch()}>Retry</Button>}>Couldn&apos;t load this content&apos;s buttons.</Alert>
         ) : (
-          <Box aria-busy="true" aria-label="Loading the buttons"><Skeleton variant="rectangular" height={120} sx={{ borderRadius: 1 }} /></Box>
+          <Box aria-busy="true" aria-label="Loading the buttons"><Skeleton variant="rectangular" height={120} sx={{ borderRadius: "12px" }} /></Box>
         )}
       </DialogContent>
       <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>

@@ -36,6 +36,10 @@ const mocks = vi.hoisted(() => ({
   assets: {} as Record<string, unknown>,
 }));
 
+// The products with a sales journey: a list the page is given, off until a test sets it.
+const journeyMocks = vi.hoisted(() => ({ products: { isPending: false, isError: false, refetch: vi.fn(), data: [] as unknown[] }, flag: false }));
+vi.mock("../api/useJourney", () => ({ useJourneyProducts: () => journeyMocks.products, useCreateJourney: () => ({ mutate: () => undefined, isPending: false, error: null }) }));
+vi.mock("@config/previewFeatures", () => ({ isPreviewEnabled: () => journeyMocks.flag }));
 vi.mock("../api/usePageTimeTracker", () => ({ usePageTimeTracker: vi.fn() }));
 vi.mock("../admin/useFlightDeckAdminGate", () => ({ useFlightDeckAdminGate: () => ({ isAdmin: false }) }));
 vi.mock("../api/useContentButtons", () => ({ useContentButtons: () => ({ data: [] }) }));
@@ -127,7 +131,7 @@ const searchBox = () => screen.getByRole("combobox", { name: "Search the Content
 describe("the Library page", () => {
   it("shows the hero, the search, the real products and sales assets, and no collections", () => {
     renderPage();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/content library/i);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/the hangar/i);
     expect(screen.getByRole("search")).toBeInTheDocument();
     expect(screen.getByText("Products")).toBeInTheDocument();
     expect(screen.getByText("Browse by sales assets")).toBeInTheDocument();
@@ -142,33 +146,6 @@ describe("the Library page", () => {
     renderPage();
     for (const gone of [/browse by type/i, /how we sell/i, /collections/i, /for you this week/i]) expect(screen.queryByText(gone)).not.toBeInTheDocument();
   });
-
-  it("shows Most used first, and switches to Recently added and Pinned by me", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    expect(screen.getByRole("button", { name: "View Item 10" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Recently added" }));
-    expect(screen.getByRole("button", { name: "View Item 20" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Pinned by me" }));
-    expect(screen.getByText(/nothing pinned yet/i)).toBeInTheDocument();
-  });
-
-  it("shows loading and error states for a shelf", async () => {
-    const user = userEvent.setup();
-    mocks.feeds = { trending: q({ isPending: true }), new: q({ isError: true }) };
-    renderPage();
-    expect(screen.getByLabelText("Loading Most used")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Recently added" }));
-    await user.click(screen.getByRole("button", { name: "Retry" }));
-    expect(mocks.refetch).toHaveBeenCalledTimes(1);
-  });
-
-  it("opens an item's details from a shelf card", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByRole("button", { name: "View Item 10" }));
-    expect(within(screen.getByRole("dialog")).getByRole("heading", { name: "Item 10" })).toBeInTheDocument();
-  });
 });
 
 describe("the header", () => {
@@ -176,6 +153,61 @@ describe("the header", () => {
     renderPage();
     expect(screen.queryByText("Items")).not.toBeInTheDocument();
     expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
+  });
+});
+
+describe("products with a sales journey", () => {
+  const journeys = [{ code: "alpha", name: "Alpha", status: "PUBLISHED", scene: "hud", stageCount: 10 }, { code: "beta", name: "Beta", status: "DRAFT", scene: "deck", stageCount: 10 }];
+  afterEach(() => { journeyMocks.flag = false; journeyMocks.products = { isPending: false, isError: false, refetch: journeyMocks.products.refetch, data: [] }; });
+
+  it("shows each one as a card that opens its journey, even when the page tree has no products", () => {
+    journeyMocks.flag = true;
+    journeyMocks.products = { ...journeyMocks.products, data: journeys };
+    mocks.products = { products: [], isError: false, refetch: mocks.refetch };
+    renderPage();
+    expect(screen.getByRole("link", { name: "Alpha, sales journey" })).toHaveAttribute("href", "/sales/flight-deck/journey/alpha");
+    expect(screen.getByRole("link", { name: "Beta (draft), sales journey" })).toBeInTheDocument();
+    expect(screen.queryByText(/No products found/)).toBeNull();
+  });
+  it("shows none of them while the feature is off", () => {
+    journeyMocks.products = { ...journeyMocks.products, data: journeys };
+    mocks.products = { products: [], isError: false, refetch: mocks.refetch };
+    renderPage();
+    expect(screen.queryByRole("link", { name: /sales journey/ })).toBeNull();
+    expect(screen.getByText(/No products found/)).toBeInTheDocument();
+  });
+  it("keeps showing them, and says so, when the page tree can't be loaded", () => {
+    journeyMocks.flag = true;
+    journeyMocks.products = { ...journeyMocks.products, data: journeys };
+    mocks.products = { products: undefined, isError: true, refetch: mocks.refetch };
+    renderPage();
+    expect(screen.getByText("Couldn't load the products.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Alpha, sales journey" })).toBeInTheDocument();
+  });
+  it("offers a separate retry for each source when both fail", async () => {
+    const user = userEvent.setup();
+    const retryJourneys = vi.fn();
+    journeyMocks.flag = true;
+    journeyMocks.products = { isPending: false, isError: true, refetch: retryJourneys, data: [] };
+    mocks.products = { products: undefined, isError: true, refetch: mocks.refetch };
+    renderPage();
+    const retries = screen.getAllByRole("button", { name: "Retry" });
+    expect(retries).toHaveLength(2);
+    await user.click(retries[0]);
+    await user.click(retries[1]);
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    expect(retryJourneys).toHaveBeenCalledTimes(1);
+  });
+  it("says when the journeys couldn't load and retries them, and does not claim there are no products", async () => {
+    const user = userEvent.setup();
+    journeyMocks.flag = true;
+    journeyMocks.products = { isPending: false, isError: true, refetch: vi.fn(), data: [] };
+    mocks.products = { products: [], isError: false, refetch: mocks.refetch };
+    renderPage();
+    expect(screen.getByText("Couldn't load the sales journeys.")).toBeInTheDocument();
+    expect(screen.queryByText(/No products found/)).toBeNull();
+    await user.click(screen.getAllByRole("button", { name: "Retry" })[0]);
+    expect(journeyMocks.products.refetch).toHaveBeenCalledTimes(1);
   });
 });
 

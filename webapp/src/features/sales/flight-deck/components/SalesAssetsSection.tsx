@@ -14,33 +14,39 @@
 // specific language governing permissions and limitations
 
 import { Alert, Box, Button, Skeleton, Typography } from "@wso2/oxygen-ui";
-import { FolderIcon } from "@wso2/oxygen-ui-icons-react";
 import TopPagesAdmin from "../admin/TopPagesAdmin";
-import { QuickTile, SectionTitle } from "../flight/kit";
+import AssetTile from "./AssetTile";
 import { useSalesAssets } from "../api/useFlightDeckPages";
 import { flightDeckPagePath } from "../flightDeckPaths";
+import { useBalancedRow } from "../util/useBalancedRow";
 
-const TINTS = ["#C026D3", "#14B8A6", "#0EA5E9", "#F43F5E", "#6366F1", "#8B5CF6", "#F59E0B", "#0284C7"];
 
 /** `onAdded` is given only to an admin, who then gets buttons to add a page and to put the main pages in order. */
 export default function SalesAssetsSection({ onAdded }: { onAdded?: (message: string) => void }) {
   const { assets, isError, refetch } = useSalesAssets();
+  const { attach: rowRef, sx: rowSx } = useBalancedRow(assets?.length ?? 4, 200, 320, 12, "start", true, "start");
   return (
     <Box component="section" aria-labelledby="lib-assets" sx={{ mb: 5 }}>
-      <SectionTitle id="lib-assets" title="Browse by sales assets" action={onAdded ? <TopPagesAdmin onDone={onAdded} /> : undefined} />
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap", mb: "18px" }}>
+        <Typography id="lib-assets" component="h2" sx={{ m: 0, display: "flex", alignItems: "center", gap: "14px", fontSize: 26, fontWeight: 600, letterSpacing: "-0.4px" }}>
+          <Box component="span" aria-hidden sx={{ width: 4, height: 24, bgcolor: "var(--fd-accent)" }} />
+          Browse by sales assets
+        </Typography>
+        {onAdded ? <TopPagesAdmin onDone={onAdded} /> : null}
+      </Box>
       {isError ? (
         <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void refetch()}>Retry</Button>}>Couldn&apos;t load the sales assets.</Alert>
       ) : !assets ? (
-        <Box aria-busy="true" aria-label="Loading sales assets" sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 1.75 }}>
-          {[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={76} sx={{ borderRadius: "18px" }} />)}
+        <Box aria-busy="true" ref={rowRef} aria-label="Loading sales assets" sx={rowSx}>
+          {[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={72} sx={{ borderRadius: "18px" }} />)}
         </Box>
       ) : assets.length === 0 ? (
         <Typography variant="body2" color="text.secondary">No sales assets found in Flight Deck&apos;s navigation.</Typography>
       ) : (
-        <Box role="list" aria-label="Sales assets" sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 1.75 }}>
-          {assets.map((a, n) => (
+        <Box ref={rowRef} role="list" aria-label="Sales assets" sx={rowSx}>
+          {assets.map((a) => (
             <Box key={a.routeId} role="listitem" sx={{ height: "100%" }}>
-              <QuickTile row index={n} label={a.menuItem} icon={FolderIcon} tint={TINTS[n % TINTS.length]} to={flightDeckPagePath(a.path)} />
+              <AssetTile label={a.menuItem} to={flightDeckPagePath(a.path)} />
             </Box>
           ))}
         </Box>

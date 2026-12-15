@@ -56,7 +56,7 @@ export default function ContentPerformanceDialog({ title, perf, retired, onClose
         {retired ? (
           <Typography variant="body2" color="text.secondary">Numbers aren&apos;t counted for retired content. Restore it to count its views again.</Typography>
         ) : perf.isPending ? (
-          <Skeleton variant="rectangular" height={150} role="status" aria-label="Loading" sx={{ borderRadius: 1.5 }} />
+          <Skeleton variant="rectangular" height={150} role="status" aria-label="Loading" sx={{ borderRadius: "14px" }} />
         ) : perf.isError || perf.data === undefined ? (
           <ErrorNotice error={perf.error} onRetry={() => void perf.refetch()} retrying={perf.isFetching}>Couldn&apos;t load this content&apos;s numbers.</ErrorNotice>
         ) : (

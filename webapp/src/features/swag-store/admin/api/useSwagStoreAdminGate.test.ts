@@ -61,7 +61,8 @@ describe("swagStoreAdminCanSee", () => {
     [SWAG_STORE_ADMIN_SCREENS.orders.id, false, true, false],
     [SWAG_STORE_ADMIN_SCREENS.products.id, true, false, false],
     [SWAG_STORE_ADMIN_SCREENS.demand.id, true, false, false],
-    [SWAG_STORE_ADMIN_SCREENS.settings.id, false, true, false],
+    [SWAG_STORE_ADMIN_SCREENS.locations.id, false, true, false],
+    [SWAG_STORE_ADMIN_SCREENS.reports.id, false, true, false],
   ])("%s: catalog %s, fulfilment %s, shopper %s", (id, forCatalog, forFulfilment, forShopper) => {
     expect(swagStoreAdminCanSee(id, catalog)).toBe(forCatalog);
     expect(swagStoreAdminCanSee(id, fulfilment)).toBe(forFulfilment);

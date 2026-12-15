@@ -24,6 +24,7 @@ import { useGetControls } from "@features/security/grc/modules/audit/api/useGetC
 import { useGetAuditActivity, activityLogPageSize } from "@features/security/grc/modules/audit/api/useGetAuditActivity";
 import type { TrailEntry, TrailDetails } from "@features/security/grc/modules/audit/api/useGetTrail";
 import { auditDisplayName, formatTimestamp } from "@features/security/grc/modules/audit/utils/format";
+import { trailActor } from "@features/security/grc/modules/audit/utils/auditor";
 import { auditPaths } from "@features/security/grc/modules/audit/paths";
 
 const ACTION_LABELS: Record<TrailEntry["action"], string> = {
@@ -201,7 +202,7 @@ export default function AuditActivityLogPage(): JSX.Element {
                 return (
                   <ListingTable.Row key={e.id}>
                     <ListingTable.Cell sx={{ whiteSpace: "nowrap" }}>{formatTimestamp(e.createdAt)}</ListingTable.Cell>
-                    <ListingTable.Cell sx={{ whiteSpace: "nowrap" }}>{e.createdByName || e.createdBy || "—"}</ListingTable.Cell>
+                    <ListingTable.Cell sx={{ whiteSpace: "nowrap" }}>{(e.createdByName || e.createdBy) ? trailActor(e) : "—"}</ListingTable.Cell>
                     <ListingTable.Cell sx={{ whiteSpace: "nowrap" }}>{ACTION_LABELS[e.action] ?? e.action}</ListingTable.Cell>
                     <ListingTable.Cell sx={{ whiteSpace: "nowrap" }}>
                       {e.controlId != null ? (control?.controlNumber ?? `#${e.controlId}`) : "—"}

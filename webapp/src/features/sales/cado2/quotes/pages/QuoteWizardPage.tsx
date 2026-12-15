@@ -36,7 +36,7 @@ import {
 } from "@wso2/oxygen-ui";
 import { CloudUploadIcon, PencilIcon, RefreshCwIcon, ShieldCheckIcon, Trash2Icon } from "@wso2/oxygen-ui-icons-react";
 import OpportunityClosedNotice from "@features/sales/cado2/quotes/components/OpportunityClosedNotice";
-import MultiYearNotice from "@features/sales/cado2/quotes/components/MultiYearNotice";
+import MultiYearNotice, { MULTI_YEAR_SALESFORCE_NOTE } from "@features/sales/cado2/quotes/components/MultiYearNotice";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useDebouncedValue } from "@hooks/useDebouncedValue";
 import { useLeaveGuard } from "@features/sales/cado2/quotes/form/useLeaveGuard";
@@ -57,6 +57,7 @@ import { isConflict, problemOf, salesforceChangesOf } from "@features/sales/cado
 import type { DraftResponse, Issue, QuoteView, SalesforceChange, SalesforceChanges } from "@features/sales/cado2/quotes/api/quoteTypes";
 import SalesforceChangesDialog from "@features/sales/cado2/quotes/components/SalesforceChangesDialog";
 import { changeLine } from "@features/sales/cado2/quotes/salesforce/salesforceChanges";
+import { multiYearSyncHeld } from "@features/sales/cado2/quotes/salesforce/multiYearSync";
 import {
   discountedLines,
   formatDateTime,
@@ -467,10 +468,12 @@ export default function QuoteWizardPage(): JSX.Element {
       setConfirmingSubmit(true);
     }
   };
+  // D189, D198 (temporary): a multi-year quote starting before the cutoff isn't synced.
+  const syncHeld = multiYearSyncHeld(saved?.quote, values.yearCount, values.startDate);
   const syncPreview = useSyncPreview(
     saved?.quote.id ?? null,
     saved?.version.versionNumber ?? null,
-    Boolean(saved?.quote.canSync) && (confirmingSync || confirmingSubmit),
+    Boolean(saved?.quote.canSync) && !syncHeld && (confirmingSync || confirmingSubmit),
   );
   // A preview refused with reasons (422), e.g. "Add products before syncing to Salesforce".
   const syncPreviewRefusal = problemOf(syncPreview.error);
@@ -579,7 +582,7 @@ export default function QuoteWizardPage(): JSX.Element {
                         variant="outlined"
                         startIcon={<CloudUploadIcon size={16} />}
                         onClick={() => void openSync()}
-                        disabled={busy || !canSave || !saved.quote.canSync || values.lines.length === 0}
+                        disabled={busy || !canSave || !saved.quote.canSync || syncHeld || values.lines.length === 0}
                         aria-label="Sync to Salesforce"
                         title="Sync to Salesforce"
                       >
@@ -588,7 +591,9 @@ export default function QuoteWizardPage(): JSX.Element {
                       <Typography variant="caption" color="text.secondary">
                         {!saved.quote.canSync
                           ? "Only the primary quote syncs. Mark it primary on Overview."
-                          : values.lines.length === 0
+                          : syncHeld
+                            ? "Multi-year quotes aren't synced for now"
+                            : values.lines.length === 0
                             ? "Add products first"
                             : lastSynced(saved.quote)}
                       </Typography>
@@ -876,9 +881,14 @@ export default function QuoteWizardPage(): JSX.Element {
                   Version {nextVersion} will be frozen and can&apos;t be edited. Once approved, you issue the order form to
                   the customer; its {settings.data ? `${settings.data.validityDays}-day ` : ""}expiry starts then.
                 </Typography>
-                <MultiYearNotice yearCount={values.yearCount} />
+                {/* The multi-year notice, and in the same box, for a primary quote whose sync is
+                    held, what happens in Salesforce instead (D189, D194; 2026-12-08). */}
+                <MultiYearNotice
+                  yearCount={values.yearCount}
+                  note={saved?.quote.canSync && syncHeld ? MULTI_YEAR_SALESFORCE_NOTE : undefined}
+                />
                 {/* D138: a primary quote is synced on submit; say so, with what changes, folded. */}
-                {saved?.quote.canSync ? (
+                {saved?.quote.canSync && !syncHeld ? (
                   <Paper variant="outlined" sx={{ p: 1.5, bgcolor: "action.hover" }}>
                     <Stack direction="row" alignItems="center" spacing={1}>
                       <CloudUploadIcon size={16} />

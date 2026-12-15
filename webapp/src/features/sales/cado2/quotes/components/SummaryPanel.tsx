@@ -25,6 +25,7 @@ import {
   paymentTermsLabel,
   type ContactValue,
   type DraftFormValues,
+  shipToIsBillTo,
 } from "@features/sales/cado2/quotes/form/draftForm";
 import { termLabel } from "@features/sales/cado2/quotes/sheet/sheetModel";
 import SalesforceLink from "@features/sales/cado2/components/salesforce-link/SalesforceLink";
@@ -146,7 +147,7 @@ export default function SummaryPanel({ values: v, legalEntityName, totals, prici
     [a.companyName, [a.city, a.country].filter((x) => x.trim()).join(", ")].filter((x) => x.trim());
   const billTo = addressLines(v.billTo);
   // Ship to is always shown (third review): the bill-to address when it is the same.
-  const shipSame = v.dealType !== "PARTNER" && v.shipToSameAsBillTo;
+  const shipSame = shipToIsBillTo(v);
   const shipTo = shipSame ? billTo : addressLines(v.shipTo);
 
   return (

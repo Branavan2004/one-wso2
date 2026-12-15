@@ -18,11 +18,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Box, keyframes } from "@wso2/oxygen-ui";
 import { FLIGHT, JET_PATH } from "./art";
+import { PRIMITIVES, SORA } from "./primitives";
 // Flight Deck's fonts, bundled with the app (one-wso2's CSP allows font-src
 // 'self' only, so no font services) and loaded with the Flight Deck pages that use
 // this kit. All three are OFL. Latin is the only subset that downloads.
 import "@fontsource/saira-stencil-one/400.css";
 import "@fontsource-variable/saira/wdth.css";
+import "@fontsource-variable/sora/wght.css";
 import "@fontsource/b612-mono/latin-400.css";
 
 const REDUCED = "@media (prefers-reduced-motion: reduce)";
@@ -50,62 +52,45 @@ const drawIn = keyframes`
 export const STENCIL = '"Saira Stencil One", "Inter Variable", sans-serif';
 export const DISPLAY = '"Saira Variable", "Inter Variable", sans-serif';
 export const HUD_MONO = '"B612 Mono", ui-monospace, monospace';
-export const LABEL_SX = { fontFamily: '"Inter Variable", sans-serif', fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" } as const;
+export const LABEL_SX = { fontFamily: "inherit", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" } as const;
 export const HUD = "#38BDF8";
 /** Sunset amber for non-AI accents; HUD cyan is kept for what the AI does. */
-export const WARM_INK = "light-dark(#B45309, #FFB547)";
-const WARM_LINE = "light-dark(rgba(180,83,9,.24), rgba(255,181,71,.2))";
+export const WARM_INK = "var(--fd-accent)";
 
 export const chamfer = (n = 16) => `polygon(${n}px 0, 100% 0, 100% calc(100% - ${n}px), calc(100% - ${n}px) 100%, 0 100%, 0 ${n}px)`;
-
-const bracket = (c: string) =>
-  [
-    `linear-gradient(${c}, ${c}) top right / 16px 2px no-repeat`,
-    `linear-gradient(${c}, ${c}) top right / 2px 16px no-repeat`,
-    `linear-gradient(${c}, ${c}) bottom left / 16px 2px no-repeat`,
-    `linear-gradient(${c}, ${c}) bottom left / 2px 16px no-repeat`,
-  ].join(", ");
 
 /**
  * The canvas: night in dark mode, day ops in light (light-dark() follows the scheme).
  * Heroes set data-color-scheme="dark" to stay dark.
  */
 export const NIGHT_CANVAS_SX = {
-  bgcolor: "light-dark(#EEF3F8, #060B17)",
-  backgroundImage: [
-    "radial-gradient(110% 55% at 75% -12%, light-dark(rgba(255,115,0,.10), rgba(255,115,0,.20)), transparent 62%)",
-    "radial-gradient(70% 45% at -5% 0%, light-dark(rgba(180,83,9,.06), rgba(255,181,71,.07)), transparent 60%)",
-  ].join(", "),
-  backgroundAttachment: "local",
+  bgcolor: "var(--fd-canvas)",
+  // The app turns on thin text smoothing, and the icon library fixes every icon's line at 1.5px; the Flight Deck pages are bolder than both.
+  WebkitFontSmoothing: "auto",
+  MozOsxFontSmoothing: "auto",
+  "& .lucide:not(.lucide-logo)": { strokeWidth: "2px" },
 
   "& .MuiCard-root": {
-    borderRadius: "0 !important",
-    clipPath: chamfer(16),
+    borderRadius: "18px !important",
+    clipPath: "none",
     position: "relative",
-    backgroundColor: "light-dark(rgba(255,255,255,.88), rgba(9,18,38,.78))",
-    backgroundImage: "linear-gradient(180deg, light-dark(rgba(180,83,9,.04), rgba(255,181,71,.05)), rgba(255,181,71,0) 45%)",
-    border: `1px solid ${WARM_LINE}`,
-    boxShadow: "light-dark(0 14px 30px -24px rgba(13,26,51,.45), none)",
-    backdropFilter: "blur(6px)",
-    "&::after": { content: '""', position: "absolute", inset: 8, pointerEvents: "none", background: bracket(WARM_INK), opacity: 0, transition: "opacity 180ms ease, inset 180ms ease", zIndex: 2 },
-    "&:hover::after": { opacity: 1, inset: 4 },
+    backgroundColor: "var(--fd-panel)",
+    backgroundImage: "none",
+    border: "1px solid var(--fd-line)",
+    boxShadow: "var(--fd-shadow)",
+    color: "var(--fd-ink)",
   },
-  // Content inside a slide is part of its panel: no second frame or cut corner.
-  "& .slide .MuiCard-root, & .slide .MuiPaper-root": { clipPath: "none", border: 0, background: "transparent", backdropFilter: "none", "&::after": { display: "none" } },
-  "& .MuiButton-root": { borderRadius: "2px", letterSpacing: ".04em" },
-  "& .MuiButton-contained": { background: `linear-gradient(90deg, ${FLIGHT.burner}, ${FLIGHT.flare})`, color: "#fff", boxShadow: `0 0 18px -4px ${FLIGHT.flare}` },
-  "& .MuiButton-outlined": { borderColor: "light-dark(rgba(180,83,9,.5), rgba(255,181,71,.5))", color: WARM_INK },
-  "& .MuiChip-root": { borderRadius: "3px" },
-  "& .MuiToggleButtonGroup-grouped": { borderRadius: "2px !important", borderColor: `${WARM_LINE} !important`, bgcolor: "light-dark(rgba(255,255,255,.85), rgba(9,18,38,.7)) !important", color: "light-dark(#334155, #CBD5E1) !important" },
-  "& .MuiToggleButtonGroup-grouped.Mui-selected": { bgcolor: "light-dark(rgba(180,83,9,.1), rgba(255,181,71,.14)) !important", color: `${WARM_INK} !important`, borderColor: `${WARM_INK} !important`, boxShadow: `0 0 14px -4px ${FLIGHT.sun}` },
-  "& h1, & .stencil": { fontFamily: STENCIL, fontWeight: "400 !important", letterSpacing: "0.01em !important", textTransform: "uppercase" },
-  "& .deck-title": { fontFamily: DISPLAY, fontStretch: "75%", fontWeight: "700 !important", letterSpacing: "0.02em !important", textTransform: "uppercase" },
-  "& .hud-eyebrow, & .hud-badge": LABEL_SX,
+  // Content inside a slide is part of its panel: no second frame.
+  "& .slide .MuiCard-root, & .slide .MuiPaper-root": { border: 0, background: "transparent", boxShadow: "none" },
+  ...PRIMITIVES,
+  // Headings: Sora, normal case, as in the design; a section title gets the accent bar before it.
+  "& h1, & .stencil": { fontFamily: SORA, fontWeight: "600 !important", letterSpacing: "-0.02em !important", textTransform: "none" },
+  "& .deck-title": { fontFamily: SORA, fontWeight: "600 !important", letterSpacing: "-0.4px !important", textTransform: "none", fontSize: "26px !important", display: "flex", alignItems: "center", gap: "14px", "&::before": { content: '""', flex: "none", width: 4, height: 24, backgroundColor: "var(--fd-accent)" } },
   "& .hud-num": { fontFamily: HUD_MONO, fontVariantNumeric: "tabular-nums", textShadow: "light-dark(none, 0 0 18px rgba(56,189,248,.35))" },
   "& .contacts .MuiCard-root::after": { animation: `${lockOn} 900ms ease both`, animationDelay: "calc(var(--i, 0) * 70ms)" },
   "& section:has(form[role=search]:hover) .jet-burner, & section:has(form[role=search]:focus-within) .jet-burner": { filter: `brightness(1.5) drop-shadow(0 0 8px ${FLIGHT.flare})`, transform: "scaleY(1.35)" },
   "& .jet-burner": { transition: "filter 250ms ease, transform 250ms ease" },
-  [REDUCED]: { "& .MuiCard-root::after": { transition: "none" }, "& .contacts .MuiCard-root::after": { animation: "none" }, "& .jet-burner": { transition: "none" } },
+  [REDUCED]: { "& .contacts .MuiCard-root::after": { animation: "none" }, "& .jet-burner": { transition: "none" } },
 } as const;
 
 /** Once per session, on the first Flight Deck page, the HUD boots with brackets and a scan line. Skipped with reduced motion. */

@@ -16,6 +16,7 @@
 
 import type { SwagStoreDemandRow } from "../api/swagStoreTypes";
 import { isCivilDate } from "./civilDate";
+import { toCsv } from "./toCsv";
 
 /** One product on the demand board, with the options people wait for. */
 export interface DemandProduct {
@@ -64,4 +65,18 @@ export function groupDemand(rows: readonly SwagStoreDemandRow[]): DemandProduct[
     };
   });
   return groups.sort((a, b) => b.waiting - a.waiting || time(a.firstAlertAt) - time(b.firstAlertAt));
+}
+
+/**
+ * The demand board as CSV, one row per option people wait for, in the board's order: product, option, SKU, people
+ * waiting, when the first asked (an instant), the restock date shoppers see (a civil date, or empty) and free stock.
+ */
+export function demandCsv(products: readonly DemandProduct[]): string {
+  const rows: (string | number)[][] = [["product", "option", "sku", "waiting", "firstAskedAt", "restockDate", "free"]];
+  for (const p of products) {
+    for (const v of p.variants) {
+      rows.push([p.productName, v.options, v.sku, v.pendingAlerts, v.firstAlertAt, restockDate(v.restockEta) ?? "", v.free]);
+    }
+  }
+  return toCsv(rows);
 }

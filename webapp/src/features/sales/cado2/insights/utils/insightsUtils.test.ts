@@ -45,6 +45,28 @@ describe("report filters and the URL", () => {
     expect(filtersToSearch({ ...DEFAULT_FILTERS, period: "custom", from: "2026-08-01" }).toString()).toBe("period=custom&from=2026-08-01");
   });
 
+  // D191: contract length, in the URL and the API query.
+  it("keeps the contract length", () => {
+    const f = { ...DEFAULT_FILTERS, contractLength: "MULTI_YEAR" as const };
+    expect(filtersToSearch(f).toString()).toBe("contractLength=MULTI_YEAR");
+    expect(filtersFromSearch(filtersToSearch(f))).toEqual(f);
+    expect(filtersFromSearch(new URLSearchParams("contractLength=FOREVER")).contractLength).toBe("");
+    expect(new URLSearchParams(reportQuery(f, 1, 50, today)).get("contractLength")).toBe("MULTI_YEAR");
+    expect(appliedFilters(f)).toEqual(["Multi-year"]);
+    expect(moreFilterCount(f)).toBe(1);
+  });
+
+  // D192: primary or not, in the URL and the API query.
+  it("keeps the primary choice", () => {
+    const f = { ...DEFAULT_FILTERS, primary: "true" as const, contractLength: "MULTI_YEAR" as const };
+    expect(filtersToSearch(f).toString()).toBe("contractLength=MULTI_YEAR&primary=true");
+    expect(filtersFromSearch(filtersToSearch(f))).toEqual(f);
+    expect(filtersFromSearch(new URLSearchParams("primary=maybe")).primary).toBe("");
+    expect(new URLSearchParams(reportQuery(f, 1, 50, today)).get("primary")).toBe("true");
+    expect(appliedFilters(f)).toEqual(["Multi-year", "Primary quotes"]);
+    expect(moreFilterCount(f)).toBe(2);
+  });
+
   it("drops what it doesn't know", () => {
     const f = filtersFromSearch(new URLSearchParams("status=MAYBE&channel=X&sort=NOPE&page=-3&from=yesterday&dealKind=FREE"));
     expect(f).toEqual(DEFAULT_FILTERS);
@@ -111,8 +133,8 @@ describe("export", () => {
   const row: ReportRow = {
     quoteId: 7, quoteNumber: "Q-26-00007", versionNumber: 2, status: "SUBMITTED", accountName: "Northwind, Inc.",
     opportunityName: "Renewal 2027", region: "NA", partnerName: null, channel: "DIRECT", dealKind: "RENEWAL", recordTypeName: "Renewal", currency: "EUR",
-    tcv: "80000.00", tcvConverted: "100000.00", arrConverted: "33333.33", maxDiscretionaryPercent: "12.50",
-    ownerEmail: "rep@wso2.com", createdAt: "2026-10-01T09:00:00Z", submittedAt: "2026-10-02T09:00:00Z", approvedAt: null,
+    years: 3, startDate: "2027-01-01", endDate: "2029-12-31", isPrimary: false, tcv: "80000.00", tcvConverted: "100000.00", arrConverted: "33333.33", maxDiscretionaryPercent: "12.50",
+    ownerEmail: "rep@example.com", createdAt: "2026-10-01T09:00:00Z", submittedAt: "2026-10-02T09:00:00Z", approvedAt: null,
     daysInApproval: 1.5, waitingOn: ["Deal Desk", "Legal"],
   };
 
@@ -123,7 +145,16 @@ describe("export", () => {
     expect(csv[1]).toContain("In approval");
     expect(csv[1]).toContain("Deal Desk, Legal");
     expect(csv[1]).toContain(",100000,");
+    expect(csv[0]).toContain("Deal,Years,Subscription start,Subscription end,Currency"); // D191, D200
+    expect(csv[0]).toMatch(/^Quote,Primary,Version/); // D192
+    expect(csv[1]).toMatch(/^Q-26-00007,No,2/);
+    expect(csv[1]).toContain("Renewal,3,2027-01-01,2029-12-31,EUR"); // dates without a time
     expect(csv[1]).toContain("2026-10-02T09:00:00.000Z");
+  });
+
+  it("leaves the subscription dates empty when the quote has none (D200)", () => {
+    const csv = reportCsv([{ ...row, years: null, startDate: null, endDate: null }], "USD").split("\r\n");
+    expect(csv[1]).toContain("Renewal,,,,EUR");
   });
 
   it("names the file by date", () => {

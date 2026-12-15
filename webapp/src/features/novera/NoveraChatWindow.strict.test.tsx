@@ -20,6 +20,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NoveraChatWindow from "./NoveraChatWindow";
+import { NoveraHistoryProvider } from "./NoveraHistoryProvider";
 
 // The real useNoveraChat (TanStack mutation), with only the network faked: the
 // bug lived in how the mutation reported back, so the hook must not be mocked.
@@ -44,11 +45,9 @@ describe("NoveraChatWindow in StrictMode (as the app runs in development)", () =
       <StrictMode>
         <QueryClientProvider client={new QueryClient()}>
           <MemoryRouter>
-            <NoveraChatWindow
-              open
-              onClose={vi.fn()}
-              initial={{ question: "Can I bribe the government", nonce: 1 }}
-            />
+            <NoveraHistoryProvider>
+              <NoveraChatWindow initial={{ question: "Can I bribe the government", nonce: 1 }} />
+            </NoveraHistoryProvider>
           </MemoryRouter>
         </QueryClientProvider>
       </StrictMode>,
@@ -66,7 +65,9 @@ describe("NoveraChatWindow in StrictMode (as the app runs in development)", () =
       <StrictMode>
         <QueryClientProvider client={new QueryClient()}>
           <MemoryRouter>
-            <NoveraChatWindow open onClose={vi.fn()} initial={{ question: "Can I bribe the government", nonce: 1 }} />
+            <NoveraHistoryProvider>
+              <NoveraChatWindow initial={{ question: "Can I bribe the government", nonce: 1 }} />
+            </NoveraHistoryProvider>
           </MemoryRouter>
         </QueryClientProvider>
       </StrictMode>,

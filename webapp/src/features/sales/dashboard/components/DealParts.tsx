@@ -24,9 +24,25 @@ import { dealPath } from "../../util/salesPaths";
 import { OPPORTUNITIES_PATH } from "../util/dealListLayout";
 import { OVERVIEW_LIST_LIMIT } from "../util/overviewDeals";
 
-export function Stat({ label, value }: { label: string; value: number }) {
+/** A headline number; with `to` the whole tile is a link to the records it counts. */
+export function Stat({ label, value, to }: { label: string; value: number; to?: string }) {
+  const link = to && value > 0 ? { component: RouterLink, to, "aria-label": `${value} ${label}` } : {};
   return (
-    <Box sx={{ border: 1, borderColor: "divider", borderRadius: "10px", px: 2, py: 1.5, minWidth: 0 }}>
+    <Box
+      {...link}
+      sx={{
+        border: 1,
+        borderColor: "divider",
+        borderRadius: "10px",
+        px: 2,
+        py: 1.5,
+        minWidth: 0,
+        color: "inherit",
+        textDecoration: "none",
+        display: "block",
+        ...(link.to ? { cursor: "pointer", "&:hover, &:focus-visible": { borderColor: "primary.main" } } : {}),
+      }}
+    >
       <Typography variant="h4" component="div" sx={{ fontWeight: 700 }}>
         {value}
       </Typography>
@@ -59,10 +75,10 @@ export function DealLine({ deal, children }: { deal: DealSummary; children?: Rea
   );
 }
 
-export function SeeAll({ count }: { count: number }) {
+export function SeeAll({ count, to = OPPORTUNITIES_PATH }: { count: number; to?: string }) {
   if (count <= OVERVIEW_LIST_LIMIT) return null;
   return (
-    <Link component={RouterLink} to={OPPORTUNITIES_PATH} variant="body2" underline="hover">
+    <Link component={RouterLink} to={to} variant="body2" underline="hover">
       All {count} in Opportunities
     </Link>
   );

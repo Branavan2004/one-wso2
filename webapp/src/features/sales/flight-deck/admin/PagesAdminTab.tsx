@@ -117,9 +117,9 @@ export default function PagesAdminTab({ onMessage }: { onMessage: Notify }) {
       {routes.isError && !routes.data ? (
         <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void routes.refetch()}>Retry</Button>}>Couldn&apos;t load the pages.</Alert>
       ) : !routes.data ? (
-        <Box aria-busy="true" aria-label="Loading the pages">{[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={48} sx={{ mb: 1, borderRadius: 1 }} />)}</Box>
+        <Box aria-busy="true" aria-label="Loading the pages">{[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={48} sx={{ mb: 1, borderRadius: "12px" }} />)}</Box>
       ) : (
-        <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1.5 }}>
+        <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: "14px" }}>
           <Table size="small" aria-label="Pages">
             <TableHead>
               <TableRow>

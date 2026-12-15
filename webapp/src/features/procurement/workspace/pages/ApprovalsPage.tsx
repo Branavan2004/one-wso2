@@ -32,7 +32,9 @@ import {
 import { describeError } from "@api/errors";
 import FilterChips from "../../components/FilterChips";
 import ListPager from "../../components/ListPager";
-import { usePaging } from "../../components/usePaging";
+import ListSearch from "../../components/ListSearch";
+import { useListSearch } from "../../components/useListSearch";
+import { usePaging, useStepBackWhenEmpty } from "../../components/usePaging";
 import { RequestStatusChip } from "../../components/ProcurementChips";
 import { useApprovals } from "../../api/useProcurement";
 import { formatDate } from "../../procurementFormat";
@@ -51,8 +53,10 @@ const FILTERS: { value: RequestStatus | typeof WAITING; label: string }[] = [
 
 export default function ApprovalsPage() {
   const [filter, setFilter] = useState<RequestStatus | typeof WAITING>(WAITING);
-  const paging = usePaging();
-  const approvals = useApprovals(paging.request, filter === WAITING ? undefined : filter);
+  const { text, setText, search } = useListSearch();
+  const paging = usePaging(search);
+  const approvals = useApprovals(paging.request, filter === WAITING ? undefined : filter, search);
+  useStepBackWhenEmpty(paging, Boolean(approvals.data) && !approvals.isFetching && approvals.data!.items.length === 0);
   const navigate = useNavigate();
 
   return (
@@ -63,6 +67,14 @@ export default function ApprovalsPage() {
         value={filter}
         onChange={(next) => {
           setFilter(next);
+          paging.reset();
+        }}
+      />
+      <ListSearch
+        value={text}
+        placeholder="Reference, request or requester"
+        onChange={(next) => {
+          setText(next);
           paging.reset();
         }}
       />
@@ -83,9 +95,11 @@ export default function ApprovalsPage() {
         <Typography color="text.secondary">
           {paging.page > 0
             ? "No requests on this page"
-            : filter === WAITING
-              ? "Nothing is waiting for your decision"
-              : "No requests with this status"}
+            : search
+              ? "No requests match your search"
+              : filter === WAITING
+                ? "Nothing is waiting for your decision"
+                : "No requests with this status"}
         </Typography>
       )}
       {approvals.data && approvals.data.items.length > 0 && (

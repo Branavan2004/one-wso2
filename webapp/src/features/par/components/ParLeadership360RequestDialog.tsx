@@ -297,10 +297,14 @@ export default function ParLeadership360RequestDialog({
           return;
         }
         showSuccess("Successfully sent");
+        // The dialog stays open, the last round too: leaders left out of a send can still be sent, and only the admin
+        // closes it.
         if (round + 1 < roundCount) {
           goToRound(round + 1, true);
         } else {
-          onClose();
+          // A retry that went through: the failure it fixed no longer shows beside the success.
+          setFailures([]);
+          setRoundSent(true);
         }
       },
       onError: (err) => showError(describeError(err)),
@@ -321,7 +325,7 @@ export default function ParLeadership360RequestDialog({
       <Divider />
       <DialogContent sx={{ p: 0 }}>
         {roundSent && (
-          <Alert severity="success" sx={{ mx: 3, mt: 2 }} onClose={() => setRoundSent(false)}>
+          <Alert severity="success" sx={{ mx: 3, mt: 2 }} closeText="Dismiss" onClose={() => setRoundSent(false)}>
             Successfully sent
           </Alert>
         )}
@@ -695,7 +699,7 @@ export default function ParLeadership360RequestDialog({
           {list.isSuccess && leaders.length > 0 ? summary : ""}
         </Typography>
         <Box sx={{ display: "flex", gap: 1 }}>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>Close</Button>
           <Button
             variant="contained"
             disabled={!list.isSuccess || anyLoading || requestCount === 0 || send.isPending}

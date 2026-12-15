@@ -54,8 +54,9 @@ function Fact({ icon, children, info = false }: { icon: ReactNode; children: str
 }
 
 /**
- * An activity on the shelf: where it sits, its name, its yearly limit, who approves it, what it pays, and a
- * Claim this link to the form. An automatic activity says it is added automatically and has no link.
+ * An activity on the shelf: where it sits, its name, its yearly limit, who approves it, what it pays, and,
+ * below the coins, a Claim this link to the form. An automatic activity says it is added automatically and has
+ * no link.
  */
 export default function ActivityCard({ activity, path }: ActivityCardProps): JSX.Element {
   const headingId = `rewards-activity-${activity.id}`;
@@ -90,13 +91,16 @@ export default function ActivityCard({ activity, path }: ActivityCardProps): JSX
             </Typography>
           ) : null}
         </Box>
+        {/* The coins, with the Claim this link below them on every claimable card (an automatic activity has no
+            link), both right-aligned (a narrow amount shares the link's right edge), kept to the right also when the
+            card is too narrow for one line and this moves below the text. */}
         <Box
           sx={{
-            flex: "1 1 200px",
+            flex: "0 0 auto",
+            ml: "auto",
             display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "flex-end",
+            flexDirection: "column",
+            alignItems: "flex-end",
             gap: 1.5,
           }}
         >

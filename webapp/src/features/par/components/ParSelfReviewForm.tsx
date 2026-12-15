@@ -40,27 +40,21 @@ import { employeeDeadlineFor } from "../util/parDepartments";
 import {
   answerHtml,
   answerViewHtml,
-  answerLimitNotice,
   answersToSave,
   anyAnswerOverLimit,
   isQuestionAnswered,
   isSectionAnswered,
   shareBlockers,
-  type AnswerLimitNotice,
 } from "../util/selfReviewForm";
+import { DEFAULT_TEXT_MAX_LENGTH } from "../util/textLimit";
 import { ParCommentView } from "./ParContent";
 import ParRichTextField from "./ParRichTextField";
+import ParTextLimit from "./ParTextLimit";
 
 const AUTOSAVE_DELAY_MS = 1200;
 
-// What's said under an answer about its length.
-function limitMessage(limit: AnswerLimitNotice): string {
-  if (limit.kind === "near") return `${limit.length.toLocaleString()} of ${limit.limit.toLocaleString()} characters`;
-  if (limit.kind === "tooLong") {
-    return `Too long by ${limit.over.toLocaleString()} character${limit.over === 1 ? "" : "s"}. Shorten it to save.`;
-  }
-  return "Too much formatting to save. Remove some formatting or links.";
-}
+// An answer as it's stored, which is what its length is counted on.
+const answerText = (value: unknown) => (typeof value === "string" ? value : "");
 
 // The guided self-review of a PAR 2.0 cycle: the template's sections, which autosave as
 // the employee writes, shared with the lead in one step. Sharing state lives
@@ -354,31 +348,19 @@ export default function ParSelfReviewForm({
                 {section.hint}
               </Typography>
             )}
-            {section.questions.map((q) => {
-              const limit = answerLimitNotice(q, answers);
-              return (
-                <Box key={q.id}>
-                  <ParRichTextField
-                    value={answerHtml(answers[q.id])}
-                    onChange={(html) => setAnswer(q.id, html)}
-                    placeholder={q.placeholder}
-                    ariaLabel={q.text}
-                    disabled={sharing}
-                    minHeight="8rem"
-                  />
-                  {limit && (
-                    <Typography
-                      variant="caption"
-                      color={limit.kind === "near" ? "text.secondary" : "error"}
-                      component="div"
-                      sx={{ mt: 0.5 }}
-                    >
-                      {limitMessage(limit)}
-                    </Typography>
-                  )}
-                </Box>
-              );
-            })}
+            {section.questions.map((q) => (
+              <Box key={q.id}>
+                <ParRichTextField
+                  value={answerHtml(answers[q.id])}
+                  onChange={(html) => setAnswer(q.id, html)}
+                  placeholder={q.placeholder}
+                  ariaLabel={q.text}
+                  disabled={sharing}
+                  minHeight="8rem"
+                />
+                <ParTextLimit value={answerText(answers[q.id])} limit={q.maxLength ?? DEFAULT_TEXT_MAX_LENGTH} />
+              </Box>
+            ))}
           </Box>
         ))}
       </Stack>

@@ -138,6 +138,7 @@ export default function MisShell({
           configured={configured}
           gate={gate}
           gateId={gateId}
+          screen={title}
           prerequisite={prerequisite}
         >
           {children}
@@ -153,12 +154,14 @@ function MisBody({
   configured,
   gate,
   gateId,
+  screen,
   prerequisite,
   children,
 }: {
   configured: boolean;
   gate: ReturnType<typeof useMisGate>;
   gateId: string;
+  screen: string;
   prerequisite?: MisPrerequisite;
   children: ReactNode;
 }) {
@@ -219,7 +222,7 @@ function MisBody({
     // Portfolio can be closed by the backend while the reader still holds
     // the ARR privilege. That is not "you have no Finance MIS access".
     const unavailable = gateId === "mis-analysis" && gate.canSee("mis-arr-build");
-    return <MisLocked unavailable={unavailable} />;
+    return <MisLocked screen={screen} unavailable={unavailable} />;
   }
 
   return <>{children}</>;

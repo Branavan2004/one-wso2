@@ -38,7 +38,8 @@ import { useNotifications } from "@context/notifications/NotificationsContext";
 import type { FormAnswers, FormDefinition, FormQuestion, FormSection } from "../api/leadership360Types";
 import type { Review360Form } from "../api/review360Types";
 import { useReviewForm, useSaveReviewForm, useSubmitReviewForm } from "../api/useReview360";
-import { cleanAnswers, missingRequired } from "../util/leadership360Form";
+import { anyTextAnswerRefused, cleanAnswers, missingRequired, textQuestionLimit } from "../util/leadership360Form";
+import { textLimitMessage, textLimitNotice } from "../util/textLimit";
 import { formatShortDate } from "../util/parDate";
 import { isDeadlinePassed } from "../util/parDeadline";
 import { ratingLabels } from "../util/review360Form";
@@ -150,9 +151,11 @@ function FeedbackForm({
   const editable = !submitted && form.reviewStatus !== "REJECTED" && !deadlinePassed;
   const toSave = cleanAnswers(answers);
   const dirty = JSON.stringify(toSave) !== lastSaved.current;
+  // A written answer over its limit would be refused, so nothing saves or submits until it's shortened.
+  const refused = anyTextAnswerRefused(definition, answers);
 
   useEffect(() => {
-    if (!editable || !dirty || save.isPending || confirming || closing) return;
+    if (!editable || !dirty || save.isPending || confirming || closing || refused) return;
     const timer = window.setTimeout(() => {
       const snapshot = JSON.stringify(toSave);
       save.mutate(toSave, {
@@ -171,7 +174,7 @@ function FeedbackForm({
   // yet; once submitted there's nothing left to save.
   const unsaved = useRef<FormAnswers | null>(null);
   useEffect(() => {
-    unsaved.current = editable && !submit.isPending && !submit.isSuccess ? toSave : null;
+    unsaved.current = editable && !refused && !submit.isPending && !submit.isSuccess ? toSave : null;
   });
   useEffect(
     () => () => {
@@ -190,6 +193,11 @@ function FeedbackForm({
     if (closing) return;
     if (!editable || (!dirty && !save.isPending) || submit.isPending || submit.isSuccess || closeFailed) {
       onClose();
+      return;
+    }
+    // An answer the backend would refuse can't be saved: say so, and closing again leaves without it.
+    if (refused) {
+      setCloseFailed(true);
       return;
     }
     closeSaveStarted.current = false;
@@ -304,7 +312,7 @@ function FeedbackForm({
             {editable ? "Close" : "Done"}
           </Button>
           {editable && (
-            <Button variant="contained" onClick={askToSubmit} disabled={submit.isPending || closing}>
+            <Button variant="contained" onClick={askToSubmit} disabled={submit.isPending || closing || refused}>
               Submit
             </Button>
           )}
@@ -566,6 +574,7 @@ function WrittenAnswer({
   onChange: (value: Answer) => void;
 }) {
   const text = typeof value === "string" ? value : "";
+  const notice = textLimitNotice(text, textQuestionLimit(question));
   if (readOnly) {
     return (
       <Box>
@@ -592,9 +601,12 @@ function WrittenAnswer({
       placeholder={question.placeholder}
       onChange={(e) => onChange(e.target.value)}
       sx={{ "& .MuiFormLabel-asterisk": { color: "error.main" } }}
+      error={notice.kind !== "length"}
+      helperText={textLimitMessage(notice)}
       slotProps={{
         inputLabel: { shrink: true },
-        htmlInput: { maxLength: question.maxLength, "aria-label": labelled ? undefined : question.text },
+        htmlInput: { "aria-label": labelled ? undefined : question.text },
+        formHelperText: { sx: { mx: 0 } },
       }}
     />
   );

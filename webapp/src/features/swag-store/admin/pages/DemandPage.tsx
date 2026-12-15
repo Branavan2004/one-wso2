@@ -33,13 +33,14 @@ import {
   TextField,
   Typography,
 } from "@wso2/oxygen-ui";
-import { XIcon } from "@wso2/oxygen-ui-icons-react";
+import { DownloadIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useDocumentTitle } from "@hooks/useDocumentTitle";
 import type { SwagStoreDemandRow } from "../../api/swagStoreTypes";
 import TintedChip from "../../components/TintedChip";
 import { civilToday, formatCivilDate, formatInstant } from "../../util/civilDate";
-import { groupDemand, restockDate, type DemandProduct } from "../../util/demand";
+import { demandCsv, groupDemand, restockDate, type DemandProduct } from "../../util/demand";
+import { saveCsv } from "../../util/saveCsv";
 import { messageFor } from "../../util/swagStoreError";
 import { useAdminDemand } from "../api/useAdminData";
 import { usePatchVariant } from "../api/useAdminMutations";
@@ -71,9 +72,20 @@ export default function DemandPage(): JSX.Element {
       <Typography variant="overline" color="text.secondary" component="p" sx={{ lineHeight: 1.5 }}>
         Swag Store
       </Typography>
-      <Typography component="h1" variant="h5" sx={{ m: 0 }}>
-        Demand
-      </Typography>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
+        <Typography component="h1" variant="h5" sx={{ m: 0 }}>
+          Demand
+        </Typography>
+        {/* Exports the board as shown: every option people wait for, from the last read. */}
+        <Button
+          variant="outlined"
+          startIcon={<DownloadIcon size={16} />}
+          disabled={products.length === 0}
+          onClick={() => saveCsv("swag-store-demand.csv", demandCsv(products))}
+        >
+          Export CSV
+        </Button>
+      </Box>
       <Typography variant="body2" color="text.secondary" sx={{ maxWidth: "70ch", mt: 0.5, mb: 2 }}>
         People waiting for items that are out of stock. Set a restock date they will see, then receive stock to
         email them.

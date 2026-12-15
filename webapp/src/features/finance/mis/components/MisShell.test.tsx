@@ -97,7 +97,7 @@ describe("the ladder above the page", () => {
 
   it("locks someone holding no MIS privilege at all", () => {
     renderShell({ canSee: () => false });
-    expect(screen.getByText(/don't have access to finance mis/i)).toBeInTheDocument();
+    expect(screen.getByText(/don't have access to ARR Build/i)).toBeInTheDocument();
     expect(screen.queryByText("the real page")).not.toBeInTheDocument();
   });
 
@@ -114,7 +114,7 @@ describe("the ladder above the page", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("heading", { name: "Portfolio isn't available" })).toBeInTheDocument();
-    expect(screen.queryByText(/don't have access to finance mis/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/don't have access/i)).not.toBeInTheDocument();
     expect(screen.queryByText("the real page")).not.toBeInTheDocument();
   });
 });

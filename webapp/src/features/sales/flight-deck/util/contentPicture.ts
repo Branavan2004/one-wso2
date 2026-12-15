@@ -30,7 +30,7 @@ export function sceneOfValue(value: string | null | undefined): Scene | null {
 
 export const isValidPictureValue = (value: string): boolean => {
   const v = value.trim();
-  return v === "" || sceneOfValue(v) !== null || /^https:\/\//i.test(v);
+  return v === "" || sceneOfValue(v) !== null || parseHttps(v) !== null;
 };
 
 const DRIVE_FILE = /^\/(?:a\/[^/]+\/)?file\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]+)(?:\/|$)/;
@@ -89,4 +89,12 @@ export function pictureOf(c: Pick<FlightDeckContent, "contentType" | "contentSub
   if (image) return { kind: "image", url: image.toString() };
   const embed = embedUrlOf(c);
   return embed ? { kind: "embed", url: embed } : { kind: "auto" };
+}
+
+/** The picture saved for a page: the admin's choice (a flight picture or an address), else automatic. */
+export function pictureOfValue(value: string | null | undefined): Picture {
+  const scene = sceneOfValue(value);
+  if (scene) return { kind: "scene", scene };
+  const image = value ? parseHttps(value.trim()) : null;
+  return image ? { kind: "image", url: image.toString() } : { kind: "auto" };
 }

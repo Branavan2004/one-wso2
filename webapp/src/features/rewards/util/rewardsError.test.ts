@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { HttpError } from "@api/http";
-import { errorCodeOf, isOutsideWso2, messageFor, rewardsRetry } from "./rewardsError";
+import { errorCodeOf, isOutsideWso2, messageFor, messageForCode, rewardsRetry } from "./rewardsError";
 
 const failure = (status: number, body: unknown) =>
   new HttpError("https://rewards.example/x", status, typeof body === "string" ? body : JSON.stringify(body));
@@ -37,31 +37,42 @@ describe("errorCodeOf", () => {
   });
 });
 
-describe("messageFor: every code in the error copy table", () => {
-  // Frontend spec 5.5, word for word.
+describe("messageFor: the wording of each error code", () => {
   const fixed: ReadonlyArray<readonly [string, string]> = [
     ["date_in_future", "The date cannot be in the future."],
     ["evidence_required", "Add at least one file or link."],
     ["invalid_link", "Use a full link that starts with https://."],
     ["no_wallet", "You need a wallet to claim coins."],
+    [
+      "no_lead",
+      "HR has no lead on your record, so no one can approve this claim. " +
+        "Ask People Operations to add your lead, then send it again.",
+    ],
     ["wallet_not_owned", "That wallet isn't one of yours any more. Pick another."],
     [
       "organizer_is_self",
       "You can't be the organizer of your own claim. Leave it blank if you organized it.",
     ],
     ["event_name_required", "Enter the hackathon's name."],
-    ["event_name_too_long", "Keep the name under 120 characters."],
+    ["event_name_too_long", "Keep the name to 120 characters or fewer."],
     [
       "organizer_not_found",
       "We couldn't find that person. Leave it blank and People Operations will review it.",
     ],
     ["unsupported_file", "Use a PDF, JPG or PNG."],
-    ["upload_limit", "Remove a file you no longer need, then try again."],
+    [
+      "upload_limit",
+      "Too many of your files are waiting to be sent, perhaps from a claim you didn't finish. " +
+        "Files that aren't sent are cleared within a day. Until then, add a link instead.",
+    ],
     ["not_active_employee", "Only current employees can claim coins."],
     ["hr_unavailable", "We can't check your employee record right now. Try again in a minute."],
     ["evidence_not_configured", "File uploads aren't working right now. You can add a link instead."],
     ["evidence_unavailable", "File uploads aren't working right now. You can add a link instead."],
-    ["state_conflict", "This claim has already been decided."],
+    ["state_conflict", "This claim is no longer waiting, so it can't be withdrawn."],
+    // coins_unavailable and rate_limited use the same retry-in-a-minute wording as hr_unavailable.
+    ["coins_unavailable", "We can't check your wallets right now. Try again in a minute."],
+    ["rate_limited", "Too many requests. Wait a minute, then try again."],
   ];
 
   it.each(fixed)("%s", (code, copy) => {
@@ -120,6 +131,20 @@ describe("messageFor: a code that is not in the table", () => {
   it("does not resolve an inherited property name as a code", () => {
     expect(messageFor(coded("toString", "server words"))).toBe("server words");
     expect(messageFor(coded("constructor", "server words"))).toBe("server words");
+  });
+});
+
+describe("messageForCode", () => {
+  it("is the same wording messageFor gives a failure with that code", () => {
+    expect(messageForCode("evidence_required")).toBe("Add at least one file or link.");
+    expect(messageForCode("date_before_launch", VALUES)).toBe(messageFor(coded("date_before_launch"), VALUES));
+    expect(messageForCode("limit_reached", VALUES)).toBe(messageFor(coded("limit_reached"), VALUES));
+  });
+
+  it("is undefined for a code with no wording, or while a number it names is missing", () => {
+    expect(messageForCode("event_already_claimed")).toBeUndefined();
+    expect(messageForCode("toString")).toBeUndefined();
+    expect(messageForCode("date_outside_window")).toBeUndefined();
   });
 });
 

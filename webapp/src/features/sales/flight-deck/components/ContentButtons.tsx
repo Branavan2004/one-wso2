@@ -17,6 +17,7 @@ import { Box, Button, Tooltip } from "@wso2/oxygen-ui";
 import { DownloadIcon } from "@wso2/oxygen-ui-icons-react";
 import { useContentButtons } from "../api/useContentButtons";
 import type { FlightDeckCustomButton } from "../api/flightDeckTypes";
+import { ADMIN_INK, ADMIN_LINE, ADMIN_PANEL } from "../admin/adminLook";
 import { BUTTON_ICON, downloadUrlOf, webLinkOf } from "../util/buttonActions";
 
 export function runButton(button: FlightDeckCustomButton): void {
@@ -52,7 +53,7 @@ export default function ContentButtons({ contentId, compact = false }: { content
         const name = b.label.trim() || (b.action === "download" ? "Download" : "Open link");
         return (
           <Tooltip key={b.id} title={b.action === "download" ? `${name} (download)` : name}>
-            <Button variant="outlined" size="small" aria-label={name} startIcon={Icon ? <Icon size={compact ? 13 : 15} aria-hidden /> : undefined} onClick={() => runButton(b)} sx={{ minWidth: 0, ...(compact ? { fontSize: 12, py: 0.25, px: 1, borderRadius: 8 } : {}) }}>
+            <Button variant="outlined" size="small" aria-label={name} startIcon={Icon ? <Icon size={compact ? 13 : 15} aria-hidden /> : undefined} onClick={() => runButton(b)} sx={{ "&&&": { minWidth: 0, minHeight: compact ? 32 : 40, px: compact ? 1.5 : 2, py: 0, borderRadius: "999px", fontSize: compact ? 12 : 13, fontWeight: 500, textTransform: "none", letterSpacing: "normal", boxShadow: "none", border: `1px solid ${ADMIN_LINE}`, color: ADMIN_INK, background: ADMIN_PANEL, "&:hover": { background: "var(--fd-panel-hover)", borderColor: "var(--fd-line-strong)" } } }}>
               {b.label.trim()}
             </Button>
           </Tooltip>

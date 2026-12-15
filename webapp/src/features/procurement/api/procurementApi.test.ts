@@ -35,6 +35,11 @@ vi.mock("@api/http", async (importOriginal) => ({
   fetchWithReauth,
 }));
 
+vi.mock("@config/apiConfig", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@config/apiConfig")>()),
+  isProcurementBackendConfigured: () => true,
+}));
+
 import { createProcurementApi } from "./procurementApi";
 import { resetMockProcurementApis } from "./mockProcurementApi";
 
@@ -483,6 +488,26 @@ describe("the Procurement backend adapter", () => {
     answers["/procurement/requests?limit=16&status=ASSIGNED&assignee=pat%40example.com&offset=15"] = [];
     expect((await api().listTeamQueue({ limit: 15, offset: 15 }, { status: "assigned", assignee: "pat@example.com" })).items).toEqual([]);
     expect(asked()).toEqual(["/procurement/requests?limit=16&status=ASSIGNED&assignee=pat%40example.com&offset=15"]);
+  });
+
+  it("sends the search text to the queue and to the approvals", async () => {
+    answers["/procurement/requests?limit=16&search=pr-2026%2000008"] = [];
+    answers["/approvals?limit=16&search=alex%20m"] = [];
+    await api().listTeamQueue(PAGE, { search: "pr-2026 00008" });
+    await api().listApprovals(PAGE, undefined, "alex m");
+    expect(asked()).toEqual(["/procurement/requests?limit=16&search=pr-2026%2000008", "/approvals?limit=16&search=alex%20m"]);
+  });
+
+  it("sends the category, business unit and region to the queue", async () => {
+    answers["/procurement/requests?limit=16&category=NON_IT&businessUnit=BU-1&region=RG-1"] = [];
+    await api().listTeamQueue(PAGE, { category: "NON-IT", businessUnit: "BU-1", region: "RG-1" });
+    expect(asked()).toEqual(["/procurement/requests?limit=16&category=NON_IT&businessUnit=BU-1&region=RG-1"]);
+  });
+
+  it("asks the queue for the rejected requests", async () => {
+    answers["/procurement/requests?limit=16&status=REJECTED"] = [];
+    await api().listTeamQueue(PAGE, { status: "rejected" });
+    expect(asked()).toEqual(["/procurement/requests?limit=16&status=REJECTED"]);
   });
 
   it("reads one page of the queue, narrowed by priority", async () => {

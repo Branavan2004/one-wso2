@@ -22,6 +22,8 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  MenuItem,
+  Select,
   Switch,
   TextField,
   Tooltip,
@@ -29,6 +31,7 @@ import {
 } from "@wso2/oxygen-ui";
 import { Copy, Trash2 } from "@wso2/oxygen-ui-icons-react";
 import type { FieldDef, MemberStatus } from "../eventsTypes";
+import { DEFAULT_TOUCH } from "../rules/schema";
 import ColumnEditor from "./ColumnEditor";
 import { fieldInput, fieldLabel, primaryBtn, quietBtn } from "./eventsStyles";
 
@@ -47,14 +50,18 @@ export default function StatusEditor({
   onDuplicate,
   onDelete,
   onError,
+  touchSources,
 }: {
   status: MemberStatus;
   fields: FieldDef[];
+  /** The values Salesforce allows for the source, as last synced; undefined while loading. */
+  touchSources?: string[];
   onSaveStatus: (patch: {
     name: string;
     score: number;
     enabled: boolean;
     sf_member_status: string | null;
+    touch_source: string;
   }) => Promise<void>;
   onSaveFields: (fields: FieldDef[]) => Promise<void>;
   onDuplicate: (name: string) => Promise<void>;
@@ -68,6 +75,11 @@ export default function StatusEditor({
   const [score, setScore] = useState(String(status.score));
   const [enabled, setEnabled] = useState(status.enabled);
   const [sfStatus, setSfStatus] = useState(status.sf_member_status ?? "");
+  // The source as saved; one with none is on the default.
+  const stored = status.touch_source || DEFAULT_TOUCH;
+  const [touch, setTouch] = useState(stored);
+  // A stored source Salesforce no longer has is still shown, so it can be seen and changed.
+  const touchOptions = [...(touchSources ?? []), ...(touchSources?.includes(stored) ? [] : [stored])];
   const [saving, setSaving] = useState(false);
 
   const [draft, setDraft] = useState<FieldDef[]>(() => structuredClone(fields));
@@ -79,7 +91,8 @@ export default function StatusEditor({
     name !== status.name ||
     score !== String(status.score) ||
     enabled !== status.enabled ||
-    sfStatus.trim() !== (status.sf_member_status ?? "");
+    sfStatus.trim() !== (status.sf_member_status ?? "") ||
+    touch !== stored;
 
   async function run(action: () => Promise<void>, setFlag: (v: boolean) => void) {
     setFlag(true);
@@ -129,6 +142,23 @@ export default function StatusEditor({
             onChange={(e) => setSfStatus(e.target.value)}
           />
         </Box>
+        <Box sx={{ width: 190 }}>
+          <Typography sx={fieldLabel}>Salesforce source</Typography>
+          <Select
+            size="small"
+            fullWidth
+            value={touch}
+            sx={fieldInput}
+            inputProps={{ "aria-label": "Salesforce source" }}
+            onChange={(e) => setTouch(String(e.target.value))}
+          >
+            {touchOptions.map((v) => (
+              <MenuItem key={v} value={v} sx={{ fontSize: 13 }}>
+                {v}
+              </MenuItem>
+            ))}
+          </Select>
+        </Box>
         <Box sx={{ pt: 2.2 }}>
           <Tooltip
             arrow
@@ -170,6 +200,7 @@ export default function StatusEditor({
                 score: Number.parseInt(score, 10) || 0,
                 enabled,
                 sf_member_status: sfStatus.trim() || null,
+                touch_source: touch,
               });
             }, setSaving)
           }
@@ -189,6 +220,7 @@ export default function StatusEditor({
               setScore(String(status.score));
               setEnabled(status.enabled);
               setSfStatus(status.sf_member_status ?? "");
+              setTouch(stored);
             }}
           >
             Discard

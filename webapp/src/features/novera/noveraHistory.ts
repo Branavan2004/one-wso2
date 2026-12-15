@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SIGNING_OUT_EVENT } from "@constants/appEvents";
 import { useAsgardeoSub } from "@hooks/useAsgardeoSub";
 
@@ -299,8 +299,14 @@ export function useNoveraHistory() {
   // in StrictMode (development), and that second run would save this render's
   // list over a chat added since, e.g. the question the search hands to Novera,
   // sent by the window's own effect in between, which then disappeared.
+  //
+  // A layout effect, so it runs before any component's regular effects. The
+  // chats are shared from a provider above the chat (NoveraHistoryProvider), and
+  // a parent's regular effects run after its children's: as a regular effect
+  // this would save this render's (empty) list after the chat had already added
+  // the question the search handed over, and that chat would disappear.
   const savedFor = useRef<string | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!history.sub || savedFor.current === history.sub) return;
     savedFor.current = history.sub;
     save(history.sub, history.chats);

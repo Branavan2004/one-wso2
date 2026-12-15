@@ -16,7 +16,7 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { Box, Button, Stack, Typography } from "@wso2/oxygen-ui";
+import { Box, Button } from "@wso2/oxygen-ui";
 import { EyeIcon, EyeOffIcon, FolderPlusIcon, LayoutListIcon, LinkIcon, MoveIcon, PencilIcon, Trash2Icon } from "@wso2/oxygen-ui-icons-react";
 import { useRoutes } from "../api/useFlightDeckPages";
 import type { FlightDeckRoute } from "../api/flightDeckTypes";
@@ -26,6 +26,8 @@ import ContentEditorDialog from "./ContentEditorDialog";
 import { HomeUsageNote } from "./HomeUsage";
 import MovePagesDialog from "./MovePagesDialog";
 import PageDialog from "./PageDialog";
+import { useBalancedRow } from "../util/useBalancedRow";
+import { adminDangerPillSx, adminPillSx } from "./adminLook";
 import SectionDialog from "./SectionDialog";
 import { pageRows } from "./pageAdmin";
 import { serverReason } from "./serverReason";
@@ -36,6 +38,7 @@ type Dialog = "subpage" | "section" | "tile" | "edit" | "move" | "delete" | null
 
 /** What an admin can do to the page they are looking at, the same things the Pages tab of the Admin Panel does, without leaving the page. */
 export default function PageAdminBar({ route, onNotice }: { route: FlightDeckRoute; onNotice: (message: string, severity: "success" | "error") => void }) {
+  const { attach: rowRef, sx: rowSx } = useBalancedRow(7, 150, 220, 8, "center");
   const navigate = useNavigate();
   const routes = useRoutes();
   const update = useUpdatePage();
@@ -73,17 +76,16 @@ export default function PageAdminBar({ route, onNotice }: { route: FlightDeckRou
   const deleteText = `“${name}” will be deleted${below > 0 ? `, with the ${below} ${below === 1 ? "page" : "pages"} under it,` : ""} and every section and content on ${below > 0 ? "them" : "it"}. This can't be undone.`;
 
   return (
-    <Box sx={{ p: 1.75, mb: 3, borderRadius: "12px", border: 1, borderColor: "divider", bgcolor: "action.hover" }} data-testid="page-admin-bar">
-      <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.6 }}>For admins</Typography>
-      <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 0.5, flexWrap: "wrap" }}>
-        <Button size="small" variant="outlined" startIcon={<FolderPlusIcon size={14} aria-hidden />} disabled={busy} onClick={() => setDialog("subpage")}>Add page</Button>
-        <Button size="small" variant="outlined" startIcon={<LayoutListIcon size={14} aria-hidden />} disabled={busy} onClick={() => setDialog("section")}>Add section</Button>
-        <Button size="small" variant="outlined" startIcon={<LinkIcon size={14} aria-hidden />} disabled={busy} onClick={() => setDialog("tile")}>Add tile</Button>
-        <Button size="small" startIcon={<PencilIcon size={14} aria-hidden />} disabled={busy || !row} onClick={() => setDialog("edit")}>Edit page</Button>
-        <Button size="small" startIcon={visible ? <EyeOffIcon size={14} aria-hidden /> : <EyeIcon size={14} aria-hidden />} disabled={busy} onClick={() => void toggleHidden()}>{visible ? "Hide page" : "Show page"}</Button>
-        <Button size="small" startIcon={<MoveIcon size={14} aria-hidden />} disabled={busy || !row} onClick={() => setDialog("move")}>Move page</Button>
-        <Button size="small" color="error" startIcon={<Trash2Icon size={14} aria-hidden />} disabled={busy} onClick={() => { setProblem(null); setDialog("delete"); }}>Delete page</Button>
-      </Stack>
+    <Box role="group" aria-label="Admin actions for this page" sx={{ mb: 3 }} data-testid="page-admin-bar">
+      <Box ref={rowRef} sx={rowSx}>
+        <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<FolderPlusIcon size={14} aria-hidden />} disabled={busy} onClick={() => setDialog("subpage")}>Add page</Button>
+        <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<LayoutListIcon size={14} aria-hidden />} disabled={busy} onClick={() => setDialog("section")}>Add section</Button>
+        <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<LinkIcon size={14} aria-hidden />} disabled={busy} onClick={() => setDialog("tile")}>Add link</Button>
+        <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<PencilIcon size={14} aria-hidden />} disabled={busy || !row} onClick={() => setDialog("edit")}>Edit page</Button>
+        <Button size="small" variant="outlined" sx={adminPillSx} startIcon={visible ? <EyeOffIcon size={14} aria-hidden /> : <EyeIcon size={14} aria-hidden />} disabled={busy} onClick={() => void toggleHidden()}>{visible ? "Hide page" : "Show page"}</Button>
+        <Button size="small" variant="outlined" sx={adminPillSx} startIcon={<MoveIcon size={14} aria-hidden />} disabled={busy || !row} onClick={() => setDialog("move")}>Move page</Button>
+        <Button size="small" variant="outlined" sx={adminDangerPillSx} startIcon={<Trash2Icon size={14} aria-hidden />} disabled={busy} onClick={() => { setProblem(null); setDialog("delete"); }}>Delete page</Button>
+      </Box>
 
       {dialog === "subpage" && <PageDialog mode="add" parentId={route.routeId} tree={routes.data} onClose={() => setDialog(null)} onDone={done} />}
       {dialog === "edit" && row && <PageDialog mode="edit" row={row} tree={routes.data} onClose={() => setDialog(null)} onDone={done} />}

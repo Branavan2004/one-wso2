@@ -136,8 +136,8 @@ import PerspectiveLanding from "@components/perspective-landing/PerspectiveLandi
 import SriLankaRoute from "@components/route-guards/SriLankaRoute";
 import AmplifyEditorRoute from "@components/route-guards/AmplifyEditorRoute";
 import AmplifyDashboardRoute from "@components/route-guards/AmplifyDashboardRoute";
-import AmplifyAdminRoute from "@components/route-guards/AmplifyAdminRoute";
 import CelebratePage from "@features/amplify/pages/CelebratePage";
+import MyPointsPage from "@features/amplify/pages/MyPointsPage";
 import NewPostPage from "@features/amplify/pages/NewPostPage";
 import CurrentPostsPage from "@features/amplify/pages/CurrentPostsPage";
 import PastLeaderboardPage from "@features/amplify/pages/PastLeaderboardPage";
@@ -147,6 +147,15 @@ import OperationsPage from "@features/amplify/pages/dashboards/OperationsBoard";
 import PostPerformancePage from "@features/amplify/pages/dashboards/PostPerformanceBoard";
 import ParticipationPage from "@features/amplify/pages/dashboards/ParticipationBoard";
 import ScorecardPage from "@features/amplify/pages/dashboards/ScorecardBoard";
+import InfluencePage from "@features/amplify/pages/dashboards/InfluenceBoard";
+import {
+  AmplifyAdminRoute,
+  AmplifyCanAdminRoute,
+  AmplifyPointsRoute,
+} from "@components/route-guards/AmplifyGrantRoute";
+import PointsCorrectionsPage from "@features/amplify/pages/PointsCorrectionsPage";
+import AmplifyAdminPage from "@features/amplify/pages/AmplifyAdminPage";
+import { isAmplifyPhase3Enabled } from "@features/amplify/util/phase3";
 import MasterDataRoute from "@components/route-guards/MasterDataRoute";
 import AdCampaignsAnalyticsPage from "@features/marketing-ops/ad-campaigns/pages/AdCampaignsAnalyticsPage";
 import CampaignTrackerPage from "@features/marketing-ops/ad-campaigns/pages/CampaignTrackerPage";
@@ -182,6 +191,7 @@ import IsacLeadDetailPage from "@features/marketing-ops/isac/leads/LeadDetailPag
 import IsacAdvancedSearchPage from "@features/marketing-ops/isac/search/AdvancedSearchPage";
 import IsacDataManagementPage from "@features/marketing-ops/isac/admin/DataManagementPage";
 import IsacActivityLogPage from "@features/marketing-ops/isac/admin/ActivityLogPage";
+import IsacIndustryMappingPage from "@features/marketing-ops/isac/admin/IndustryMappingPage";
 import {
   CrmUploadPipelinesPage,
   CrmUploadRecordsPage,
@@ -223,11 +233,16 @@ const LibraryPage = lazy(() => import("@features/sales/smartSearch/pages/Library
 const SalesOverviewPage = lazy(() => import("@features/sales/dashboard/pages/SalesOverviewPage"));
 // Flight Deck Home, and the page a link to a not-yet-moved Flight Deck page lands on: loaded when opened.
 const FlightDeckHomePage = lazy(() => import("@features/sales/flight-deck/pages/FlightDeckHomePage"));
+const JourneyPage = lazy(() => import("@features/sales/flight-deck/pages/JourneyPage"));
 const FlightDeckSoonPage = lazy(() => import("@features/sales/flight-deck/pages/FlightDeckSoonPage"));
 const MyBoardPage = lazy(() => import("@features/sales/flight-deck/pages/MyBoardPage"));
 const MustReadsPage = lazy(() => import("@features/sales/flight-deck/pages/MustReadsPage"));
+const GeneratedJourneysPage = lazy(() => import("@features/sales/flight-deck/pages/GeneratedJourneysPage"));
+const GeneratedJourneyPage = lazy(() => import("@features/sales/flight-deck/pages/GeneratedJourneyPage"));
 const FlightDeckLibraryPage = lazy(() => import("@features/sales/flight-deck/pages/FlightDeckLibraryPage"));
 const FlightDeckPagePage = lazy(() => import("@features/sales/flight-deck/pages/FlightDeckPagePage"));
+import OverviewRedirect from "@features/sales/dashboard/components/OverviewRedirect";
+import AdminLanding from "@features/sales/flight-deck/admin/AdminLanding";
 const FlightDeckAdminPage = lazy(() => import("@features/sales/flight-deck/pages/FlightDeckAdminPage"));
 const SmartSearchIndexPage = lazy(() => import("@features/sales/flight-deck/pages/SmartSearchIndexPage"));
 const InsightsPage = lazy(() => import("@features/sales/flight-deck/pages/InsightsPage"));
@@ -263,6 +278,7 @@ import MisSession from "@features/finance/mis/components/MisSession";
 import { misPaths } from "@constants/misApps";
 import { MIS_PERIODS } from "@features/finance/mis/util/misViewVocabulary";
 import MisArrAnalysisPage from "@features/finance/mis/pages/MisArrAnalysisPage";
+import MisTopLineAnalysisPage from "@features/finance/mis/pages/MisTopLineAnalysisPage";
 import MisAnalysisRedirect from "@features/finance/mis/pages/MisAnalysisRedirect";
 import ExpenseClaimsTab from "@features/finance/expense/pages/ExpenseHistoryPage";
 import ClaimApprovalPage, {
@@ -280,7 +296,7 @@ import { adminRoutes } from "@features/security/grc/modules/admin/routes";
 import { evidenceRoutes } from "@features/security/evidence-portal/routes";
 import { cado2Routes } from "@features/sales/cado2/routes";
 import { swagStoreAdminRoutes, swagStoreShopRoutes } from "@features/swag-store/routes";
-import { rewardsRoutes } from "@features/rewards/routes";
+import { rewardsAdminRoutes, rewardsRoutes } from "@features/rewards/routes";
 import { engagementRoutes, myEngagementRoutes } from "@features/finance/engagement-app/routes";
 import { procurementRoutes } from "@features/procurement/routes";
 import { procurementWorkspaceRoutes } from "@features/procurement/workspace/routes";
@@ -631,12 +647,16 @@ export default function App() {
               element={<MisArrBuildPage period={MIS_PERIODS.MONTHLY} />}
             />
             <Route path="finance/mis/portfolio" element={<MisArrAnalysisPage />} />
+            <Route path="finance/mis/top-line-analysis/*" element={<MisTopLineAnalysisPage />} />
             <Route path={misPaths.legacyAnalysis} element={<MisAnalysisRedirect />} />
           </Route>
           <Route path="people-ops" element={<PerspectiveLanding />} />
           {/* People Ops → Swag Store: the store team's screens. Its own shell
               checks the store's roles; People Ops' admin privilege plays no part. */}
           {isPreviewEnabled("swagStore") && swagStoreAdminRoutes}
+          {/* People Ops → Rewards: the approvers' screens. Its own shell checks
+              Rewards' roles; People Ops' admin privilege plays no part. */}
+          {isPreviewEnabled("rewards") && rewardsAdminRoutes}
           {/* People Ops → Org Chart: the company's reporting hierarchy, ported
               from the standalone org-chart app. Unlike every other People Ops
               screen, this is NOT admin-gated — it has its own access model.
@@ -1158,11 +1178,10 @@ export default function App() {
             <Route path="events-notifications" element={<EventsNotificationsPage />} />
             {isPreviewEnabled("isac") && <Route path="isac-data" element={<IsacDataManagementPage />} />}
             {isPreviewEnabled("isac") && <Route path="isac-activity" element={<IsacActivityLogPage />} />}
+            {isPreviewEnabled("isac") && <Route path="isac-industry-mapping" element={<IsacIndustryMappingPage />} />}
           </Route>
-          {/* Events → Lead Import. Held back by the `eventsLeadImport` preview flag. */}
-          {isPreviewEnabled("eventsLeadImport") && (
-            <Route path="marketing-ops/events/lead-import" element={<EventsLeadImportPage />} />
-          )}
+          {/* Events → Lead Import. */}
+          <Route path="marketing-ops/events/lead-import" element={<EventsLeadImportPage />} />
           <Route path="marketing-ops/events/mine" element={<EventsMinePage />} />
           <Route path="marketing-ops/events/review" element={<EventsReviewPage />} />
           {/* ISAC, hosted here rather than linked to. Leads is the first screen
@@ -1235,14 +1254,18 @@ export default function App() {
           {/* Sales → Overview, behind the `salesDashboard` flag. Not inside SalesShell: its sections do not all
               depend on the Echo backend, and each handles its own access. */}
           {isPreviewEnabled("salesDashboard") && (
-            <Route
-              path="sales/dashboard"
-              element={
-                <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
-                  <SalesOverviewPage />
-                </Suspense>
-              }
-            />
+            <>
+              {/* The Overview's earlier address, which someone may have pinned. */}
+              <Route path="sales/dashboard" element={<OverviewRedirect />} />
+              <Route
+                path="sales/overview"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <SalesOverviewPage />
+                  </Suspense>
+                }
+              />
+            </>
           )}
           {/* Echo → Meetings: the recorded meetings. Scheduling stays in the
               calendar add-on. No route-level guard: the backend behind
@@ -1267,9 +1290,8 @@ export default function App() {
               docs/ported-apps/engagement-app.md. */}
           {isEngagementAppBackendConfigured() && engagementRoutes}
           {isEngagementAppBackendConfigured() && myEngagementRoutes}
-          {/* Me → Procurement, behind the `procurement` preview flag. */}
-          {isPreviewEnabled("procurement") && procurementRoutes}
-          {isPreviewEnabled("procurement") && procurementWorkspaceRoutes}
+          {procurementRoutes}
+          {procurementWorkspaceRoutes}
           {/* Deals — MEDDPICC per Opportunity, from the MEDDPICC backend (shows a
               not-connected state when ONE_WSO2_ECHO_BACKEND_URL is unset). */}
           <Route path="sales/deals" element={<SalesDealsPage />} />
@@ -1317,7 +1339,8 @@ export default function App() {
                   </Suspense>
                 }
               />
-              {/* Admin Panel, for Flight Deck admins. */}
+              {/* Admin, for Flight Deck admins: the Admin row's address forwards to the editor. */}
+              <Route path="sales/admin-panel" element={<AdminLanding />} />
               <Route
                 path="sales/admin-panel/flight-deck-editor"
                 element={
@@ -1358,6 +1381,54 @@ export default function App() {
                   </Suspense>
                 }
               />
+              {isPreviewEnabled("aiSalesJourney") && (
+                <>
+              <Route
+                path="sales/flight-deck/journeys"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <GeneratedJourneysPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="sales/flight-deck/journeys/:product"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <GeneratedJourneyPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="sales/flight-deck/journeys/:product/:stage"
+                element={
+                  <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                    <GeneratedJourneyPage />
+                  </Suspense>
+                }
+              />
+                </>
+              )}
+              {isPreviewEnabled("salesJourney") && (
+                <>
+                <Route
+                  path="sales/flight-deck/journey/:product"
+                  element={
+                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                      <JourneyPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="sales/flight-deck/journey/:product/:stage"
+                  element={
+                    <Suspense fallback={<Skeleton variant="rectangular" height={260} sx={{ borderRadius: 1.5 }} />}>
+                      <JourneyPage />
+                    </Suspense>
+                  }
+                />
+                </>
+              )}
               <Route
                 path="sales/flight-deck/soon"
                 element={
@@ -1398,6 +1469,9 @@ export default function App() {
             <>
               <Route path="amplify" element={<PerspectiveLanding />} />
               <Route path="amplify/celebrate" element={<CelebratePage />} />
+              {/* My points & Coins: every employee's own points, like Celebrate.
+                  Phase 2-4, behind the `amplifyPhase3` preview flag. */}
+              {isAmplifyPhase3Enabled() && <Route path="amplify/my-points" element={<MyPointsPage />} />}
               <Route
                 path="amplify/new-post"
                 element={
@@ -1415,13 +1489,13 @@ export default function App() {
                 }
               />
               {/* Past Leaderboards: CAN_ADMIN only (GET /me).
-                  AmplifyAdminRoute sends everyone else to Celebrate. */}
+                  AmplifyCanAdminRoute sends everyone else to Celebrate. */}
               <Route
                 path="amplify/past-leaderboards"
                 element={
-                  <AmplifyAdminRoute>
+                  <AmplifyCanAdminRoute>
                     <PastLeaderboardPage />
-                  </AmplifyAdminRoute>
+                  </AmplifyCanAdminRoute>
                 }
               />
               {/* Dashboarding: CAN_DASHBOARD only (GET /me).
@@ -1434,6 +1508,8 @@ export default function App() {
                   ["posts", PostPerformancePage],
                   ["participation", ParticipationPage],
                   ["scorecard", ScorecardPage],
+                  // Influence (#2576): phase 2-4, behind the `amplifyPhase3` preview flag.
+                  ...(isAmplifyPhase3Enabled() ? ([["influence", InfluencePage]] as const) : []),
                 ] as const
               ).map(([slug, Page]) => (
                 <Route
@@ -1446,6 +1522,31 @@ export default function App() {
                   }
                 />
               ))}
+              {/* The PO team's screens, each on its own grant (GET /me):
+                  Points & corrections CAN_ADJUST_POINTS, Amplify Admin
+                  CAN_POINT_RULES or CAN_ADMIN. Each guard sends everyone else
+                  to Celebrate. Phase 3, behind the `amplifyPhase3` preview
+                  flag: without it these paths are unknown routes. */}
+              {isAmplifyPhase3Enabled() && (
+                <>
+                  <Route
+                    path="amplify/points"
+                    element={
+                      <AmplifyPointsRoute>
+                        <PointsCorrectionsPage />
+                      </AmplifyPointsRoute>
+                    }
+                  />
+                  <Route
+                    path="amplify/admin"
+                    element={
+                      <AmplifyAdminRoute>
+                        <AmplifyAdminPage />
+                      </AmplifyAdminRoute>
+                    }
+                  />
+                </>
+              )}
               <Route path="amplify/connect/callback" element={<LinkedInCallbackPage />} />
             </>
           )}
@@ -1462,9 +1563,8 @@ export default function App() {
           {/* Behind the same preview flag as its rail entry, so the page is not
               reachable by URL either. */}
           {isPreviewEnabled("nda") && <Route path="legal/nda" element={<NdaPage />} />}
-          {/* Novera as a full page. Behind its preview flag, like the button and the
-              Ask Novera panel that lead here, so the page is not reachable by URL either. */}
-          {isPreviewEnabled("novera") && <Route path="novera" element={<NoveraPage />} />}
+          {/* Novera, the assistant: an app with its chats in the side rail. */}
+          <Route path="novera" element={<NoveraPage />} />
           {/* Every result of a search: Enter in the top-bar search, or "Show all results". */}
           <Route path="search" element={<SearchResultsPage />} />
           {/* Security — the GRC platform's Risk Hub and Admin Console, lifted

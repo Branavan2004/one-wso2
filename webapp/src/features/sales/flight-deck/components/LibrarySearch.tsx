@@ -16,11 +16,9 @@
 import { useState } from "react";
 import { Autocomplete, Box, Button, Chip, TextField } from "@wso2/oxygen-ui";
 import { SearchIcon, TagIcon } from "@wso2/oxygen-ui-icons-react";
-import { FLIGHT } from "../flight/art";
-import { chamfer, HUD } from "../flight/bold";
-import { HUD_INK } from "../flight/kit";
 import { useTags, type LibraryQuery } from "../api/useLibrary";
 import type { FlightDeckTag } from "../api/flightDeckTypes";
+import { SORA } from "../flight/primitives";
 
 export const LIBRARY_SEARCH_MAX_LENGTH = 200;
 
@@ -62,9 +60,9 @@ export default function LibrarySearch({ onSearch, initial }: { onSearch: (query:
         e.preventDefault();
         search();
       }}
-      sx={{ display: "flex", alignItems: "center", gap: 1, pl: 2.5, pr: 0.75, py: 0.75, maxWidth: 680, borderRadius: "2px", clipPath: chamfer(12), bgcolor: "rgba(6,11,23,.82)", border: 1, borderColor: "rgba(56,189,248,.55)", boxShadow: "inset 0 0 24px -8px rgba(56,189,248,.35)", backdropFilter: "blur(8px)", transition: "box-shadow 200ms ease, border-color 200ms ease", "&:focus-within": { borderColor: HUD, boxShadow: "inset 0 0 30px -6px rgba(56,189,248,.5)" } }}
-    >
-      <Box sx={{ color: HUD_INK, display: "flex" }}><SearchIcon size={18} /></Box>
+      sx={{ width: "100%", maxWidth: 560, display: "flex", alignItems: "center", gap: 1.5, p: "7px 7px 7px 22px", boxSizing: "border-box", borderRadius: "999px", bgcolor: "var(--fd-panel)", boxShadow: "0 20px 50px rgba(0,0,0,0.35)", "&:focus-within": { boxShadow: "0 0 0 3px var(--fd-hero-accent), 0 20px 50px rgba(0,0,0,0.35)" } }}
+>
+      <Box sx={{ color: "var(--fd-blue)", display: "flex", flex: "none" }}><SearchIcon size={20} strokeWidth={1.8} /></Box>
       <Autocomplete<FlightDeckTag, true, false, true>
         multiple
         freeSolo
@@ -83,16 +81,16 @@ export default function LibrarySearch({ onSearch, initial }: { onSearch: (query:
         renderTags={(value, getTagProps) =>
           value.map((option, index) => {
             const { key, ...rest } = getTagProps({ index });
-            return <Chip key={key} {...rest} size="small" icon={<TagIcon size={13} />} label={typeof option === "string" ? option : option.tagName} variant="outlined" sx={{ color: "#F8FAFC", borderColor: "rgba(56,189,248,.5)", "& .MuiChip-deleteIcon": { color: "#F8FAFC" } }} />;
+            return <Chip key={key} {...rest} size="small" icon={<TagIcon size={13} />} label={typeof option === "string" ? option : option.tagName} variant="outlined" sx={{ color: "var(--fd-ink)", borderColor: "var(--fd-line-strong)", "& .MuiChip-deleteIcon": { color: "var(--fd-ink)" } }} />;
           })
         }
         renderInput={(params) => (
           <TextField
             {...params}
             variant="standard"
-            placeholder="Search decks, videos, battlecards…"
+            placeholder="Search decks, videos, comparisons…"
             slotProps={{ htmlInput: { ...params.inputProps, "aria-label": "Search the Content Library", maxLength: LIBRARY_SEARCH_MAX_LENGTH } }}
-            sx={{ "& .MuiInput-underline:before, & .MuiInput-underline:after, & .MuiInput-underline:hover:not(.Mui-disabled):before": { display: "none" }, "& input": { color: "#F8FAFC", fontSize: 16, py: 0.75 }, "& input::placeholder": { color: "rgba(203,213,225,.7)", opacity: 1 } }}
+            sx={{ "& .MuiInput-underline:before, & .MuiInput-underline:after, & .MuiInput-underline:hover:not(.Mui-disabled):before": { display: "none" }, "& input": { color: "var(--fd-ink)", fontSize: 16, py: 0.75, fontFamily: SORA }, "& input::placeholder": { color: "var(--fd-muted)", opacity: 1 } }}
           />
         )}
         onKeyDown={(e) => {
@@ -104,7 +102,7 @@ export default function LibrarySearch({ onSearch, initial }: { onSearch: (query:
           }
         }}
       />
-      <Button type="submit" variant="contained" disabled={!query} sx={{ borderRadius: "2px", clipPath: chamfer(8), px: 3.25, py: 1.15, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", background: `linear-gradient(90deg, ${FLIGHT.burner}, ${FLIGHT.flare})`, "&.Mui-disabled": { color: "rgba(255,255,255,.7)", opacity: 0.6 } }}>
+      <Button type="submit" variant="contained" disabled={!query} sx={{ "&&&": { flex: "none", minHeight: 50, px: 3, borderRadius: "999px", fontFamily: SORA, fontSize: 15, fontWeight: 600, textTransform: "none", letterSpacing: "normal", whiteSpace: "nowrap", boxShadow: "none", background: "var(--fd-accent)", color: "var(--fd-accent-ink)", "&:hover": { background: "var(--fd-accent-hover)" }, "&.Mui-disabled": { background: "var(--fd-accent)", color: "var(--fd-accent-ink)", opacity: 1 } } }}>
         Search
       </Button>
     </Box>

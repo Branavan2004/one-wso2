@@ -131,7 +131,7 @@ export default function ImageCropper({ src, value, onChange }: { src: string; va
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
-        sx={{ position: "relative", width: "100%", height: viewHeight, overflow: "hidden", borderRadius: 1.5, border: 1, borderColor: "divider", bgcolor: "action.hover", cursor: "grab", touchAction: "none", userSelect: "none" }}
+        sx={{ position: "relative", width: "100%", height: viewHeight, overflow: "hidden", borderRadius: "14px", border: 1, borderColor: "divider", bgcolor: "action.hover", cursor: "grab", touchAction: "none", userSelect: "none" }}
       >
         <Box
           component="img"

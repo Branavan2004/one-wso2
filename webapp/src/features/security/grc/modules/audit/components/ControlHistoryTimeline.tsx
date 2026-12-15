@@ -30,6 +30,7 @@ import { useMemo, type JSX } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { useAuthApiClient } from "@features/security/grc/shim/useAuthApiClient";
 import { BACKEND_BASE_URL } from "@features/security/grc/shim/apiConfig";
+import { trailActor } from "@features/security/grc/modules/audit/utils/auditor";
 import { useGetTrail, type TrailEntry, type TrailDetails } from "@features/security/grc/modules/audit/api/useGetTrail";
 import { useGetEvidence } from "@features/security/grc/modules/audit/api/useGetEvidence";
 import { useGetPopulation } from "@features/security/grc/modules/audit/api/useGetPopulation";
@@ -43,6 +44,7 @@ import {
 import ControlStatusChip from "@features/security/grc/modules/audit/components/ControlStatusChip";
 import { CONTROL_STATUS_LABELS } from "@features/security/grc/modules/audit/utils/controlStatus";
 import { formatTimestamp } from "@features/security/grc/modules/audit/utils/format";
+import { readDetails } from "@features/security/grc/modules/audit/utils/trailDetails";
 import type { ControlStatus, RequirementType } from "@features/security/grc/modules/audit/types/audit";
 
 // ─── Event model ──────────────────────────────────────────────────────────────
@@ -76,21 +78,6 @@ const TONE: Record<EventTone, { color: string; icon: JSX.Element }> = {
 
 // ─── Detail helpers ───────────────────────────────────────────────────────────
 
-/** Normalizes the trail `details` field, which may arrive as an object or a
- *  JSON string depending on how the store round-trips the JSON column. */
-function readDetails(d: TrailDetails | null | undefined): TrailDetails {
-  if (!d) return {};
-  if (typeof d === "string") {
-    try {
-      const parsed = JSON.parse(d) as unknown;
-      return typeof parsed === "object" && parsed !== null ? (parsed as TrailDetails) : {};
-    } catch {
-      return {};
-    }
-  }
-  return d;
-}
-
 /** Returns the status only when it's a known control status (else undefined), so
  *  we never hand ControlStatusChip an unmapped key. */
 function asStatus(v: unknown): ControlStatus | undefined {
@@ -109,7 +96,7 @@ function trailToEvent(e: TrailEntry, fileNamesByEvidenceId: Map<number, string[]
   const from = asStatus(d.from);
   const to = asStatus(d.to);
   const viaNote = typeof d.via === "string" && VIA_LABELS[d.via] ? `via ${VIA_LABELS[d.via]}` : undefined;
-  const base = { id: `t-${e.id}`, at: e.createdAt, actor: e.createdByName || e.createdBy };
+  const base = { id: `t-${e.id}`, at: e.createdAt, actor: trailActor(e) };
 
   // New UPLOADED/RESUBMITTED entries carry file names directly (d.files);
   // older ones predate that and only have {via, issuer}, so fall back to
@@ -131,6 +118,19 @@ function trailToEvent(e: TrailEntry, fileNamesByEvidenceId: Map<number, string[]
       return { ...base, tone: "uploaded", title: "Evidence submitted for internal review", body: withFiles(viaNote) };
     case "RESUBMITTED":
       return { ...base, tone: "resubmitted", title: "Evidence resubmitted", body: withFiles(viaNote) };
+    case "DELETED":
+      // Evidence removals carry via/issuer (RecordEvidenceAction). A control
+      // delete records controlNumber/forced before the entity runs it, so a
+      // refused (409) delete leaves such an entry on a control that still exists.
+      if (d.controlNumber !== undefined || typeof d.via !== "string") {
+        return { ...base, tone: "created", title: "Control deletion attempted" };
+      }
+      return {
+        ...base,
+        tone: "created",
+        title: d.files && d.files.length > 0 ? "Evidence file removed" : "Evidence submission removed",
+        body: d.files && d.files.length > 0 ? withFiles(viaNote) : viaNote,
+      };
     case "APPROVED": {
       const title =
         to === "COMPLETE"

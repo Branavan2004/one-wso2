@@ -152,6 +152,9 @@ export interface CreateGrantPayload {
   roleId: number;
   scopeType: "GLOBAL" | "RISK_TEAM" | "AUDIT_TEAM";
   scopeId: number;
+  // Only for the External Auditor Admin role: the auditors (platform user ids)
+  // this admin manages. The backend rejects it for any other role.
+  managedAuditorIds?: number[];
 }
 
 // createGrant grants a (role, scope) pair to a user. Idempotent on the
@@ -163,6 +166,52 @@ export async function createGrant(authFetch: AuthFetch, userId: number, payload:
     body: JSON.stringify(payload),
   });
   await handleResponse(res);
+}
+
+// Role names the External Auditor Admin feature keys off (backend constants).
+export const EXTERNAL_AUDITOR_ROLE = "grc-platform-audit-external-auditor";
+export const EXTERNAL_AUDITOR_ADMIN_ROLE = "grc-platform-audit-external-auditor-admin";
+
+export interface ManagedAuditor {
+  id: number;
+  uuid: string;
+}
+
+// fetchManagedAuditors returns the auditors an External Auditor Admin manages.
+export async function fetchManagedAuditors(authFetch: AuthFetch, userId: number): Promise<ManagedAuditor[]> {
+  const res = await authFetch(`${BACKEND_BASE_URL}/api/v1/admin/users/${userId}/managed-auditors`);
+  const body = await handleResponse<{ auditors?: ManagedAuditor[] | null }>(res);
+  return body.auditors ?? [];
+}
+
+// setManagedAuditors replaces the admin's whole managed-auditor set (an empty
+// list clears it).
+export async function setManagedAuditors(
+  authFetch: AuthFetch,
+  userId: number,
+  auditorIds: number[],
+): Promise<ManagedAuditor[]> {
+  const res = await authFetch(`${BACKEND_BASE_URL}/api/v1/admin/users/${userId}/managed-auditors`, {
+    method: "PUT",
+    body: JSON.stringify({ auditorIds }),
+  });
+  const body = await handleResponse<{ auditors?: ManagedAuditor[] | null }>(res);
+  return body.auditors ?? [];
+}
+
+// auditorCandidates picks, from the admin users list, the people an External
+// Auditor Admin can manage: ACTIVE EXTERNAL users holding the external-auditor
+// role and not themselves an auditor admin (no nesting). excludeUserId drops
+// the admin themself.
+export function auditorCandidates(users: AdminUser[], excludeUserId?: number): AdminUser[] {
+  return users.filter(
+    (u) =>
+      u.userType === "EXTERNAL" &&
+      u.status === "ACTIVE" &&
+      u.id !== excludeUserId &&
+      u.grants.some((g) => g.roleName === EXTERNAL_AUDITOR_ROLE) &&
+      !u.grants.some((g) => g.roleName === EXTERNAL_AUDITOR_ADMIN_ROLE),
+  );
 }
 
 // revokeGrant deactivates a specific grant row (never deletes it).

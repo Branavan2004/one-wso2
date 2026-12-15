@@ -15,8 +15,15 @@
 // under the License.
 
 import type { JSX } from "react";
-import { Alert, AlertTitle, type SxProps, type Theme } from "@wso2/oxygen-ui";
+import { Alert, AlertTitle, Box, type SxProps, type Theme } from "@wso2/oxygen-ui";
 import { useFeatureFlags } from "@features/sales/cado2/quotes/api/useQuoteApi";
+
+/**
+ * What happens to a multi-year quote in Salesforce for now (D189, D194):
+ * written once, here and in the Make primary dialog, so both say the same.
+ */
+export const MULTI_YEAR_SALESFORCE_NOTE =
+  "QuickQuote doesn't write multi-year quotes to Salesforce for now; RevOps updates the opportunity.";
 
 /**
  * The multi-year notice: shown only for two or more years, and only while
@@ -26,14 +33,34 @@ import { useFeatureFlags } from "@features/sales/cado2/quotes/api/useQuoteApi";
  * answer isn't trusted). Named for screen readers by its title, or its
  * message without one.
  */
-export default function MultiYearNotice({ yearCount, sx }: { yearCount: number; sx?: SxProps<Theme> }): JSX.Element | null {
+export default function MultiYearNotice({
+  yearCount,
+  sx,
+  note,
+}: {
+  yearCount: number;
+  sx?: SxProps<Theme>;
+  /**
+   * A further paragraph in the same box (2026-12-08: the Submit dialog's
+   * "not written to Salesforce", D194). Shown with or without the notice.
+   */
+  note?: string;
+}): JSX.Element | null {
   const flags = useFeatureFlags();
-  const notice = flags.data?.multiYearNotice;
-  if (yearCount < 2 || flags.isError || !notice?.message) return null;
+  const notice = flags.isError ? undefined : flags.data?.multiYearNotice;
+  const message = notice?.message ?? "";
+  if (yearCount < 2 || (!message && !note)) return null;
+  // Without the notice, the note alone, under the notice's usual title.
+  const title = message ? notice?.title : "Multi-year deal";
   return (
-    <Alert severity="warning" aria-label={notice.title || notice.message} sx={sx}>
-      {notice.title ? <AlertTitle>{notice.title}</AlertTitle> : null}
-      {notice.message}
+    <Alert severity="warning" aria-label={title || message || note} sx={sx}>
+      {title ? <AlertTitle>{title}</AlertTitle> : null}
+      {message}
+      {note ? (
+        <Box component="p" sx={{ m: 0, mt: message ? 1 : 0 }}>
+          {note}
+        </Box>
+      ) : null}
     </Alert>
   );
 }

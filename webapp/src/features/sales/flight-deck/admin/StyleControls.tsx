@@ -32,7 +32,7 @@ export default function StyleControls({ label, sample, value, onChange }: { labe
   const bold = value.fontWeight === "bolder" || value.fontWeight === "bold";
   const italic = value.fontStyle === "italic";
   return (
-    <Box role="group" aria-label={label} sx={{ border: 1, borderColor: "divider", borderRadius: 1.5, p: 1.5 }}>
+    <Box role="group" aria-label={label} sx={{ border: 1, borderColor: "divider", borderRadius: "14px", p: 1.5 }}>
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}>
         <Typography variant="body2" sx={{ fontWeight: 700 }}>{label}</Typography>
         <Button size="small" disabled={!hasStyle(value)} onClick={() => onChange({})}>Clear styling</Button>
@@ -59,7 +59,7 @@ export default function StyleControls({ label, sample, value, onChange }: { labe
           {STYLE_FONTS.map((f) => <MenuItem key={f} value={f}>{f}</MenuItem>)}
         </TextField>
       </Stack>
-      <Box aria-label={`Sample of ${label}`} sx={{ mt: 1.5, p: 1, borderRadius: 1, bgcolor: "action.hover", overflowX: "auto" }}>
+      <Box aria-label={`Sample of ${label}`} sx={{ mt: 1.5, p: 1, borderRadius: "12px", bgcolor: "action.hover", overflowX: "auto" }}>
         <span style={cssOf(value)}>{sample || "Sample text"}</span>
       </Box>
     </Box>

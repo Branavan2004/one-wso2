@@ -15,7 +15,7 @@
 
 import { useState } from "react";
 import { Link } from "react-router";
-import { Alert, Box, Button, Snackbar, Typography } from "@wso2/oxygen-ui";
+import { Alert, Box, Button, Snackbar } from "@wso2/oxygen-ui";
 import { ArrowLeftIcon, PinIcon, PlusIcon, StarIcon } from "@wso2/oxygen-ui-icons-react";
 import { useContentActions } from "../api/useContentActions";
 import type { FlightDeckContent } from "../api/flightDeckTypes";
@@ -26,13 +26,15 @@ import { usePageTimeTracker } from "../api/usePageTimeTracker";
 import BoardPanel from "../components/BoardPanel";
 import ItemPanel from "../components/ItemPanel";
 import ScrollToTop from "../components/ScrollToTop";
+import BrandBar from "../components/BrandBar";
+import { PageHero } from "../components/WingmanHero";
 import { NIGHT_CANVAS_SX } from "../flight/bold";
-import { Eyebrow } from "../flight/kit";
 import { SALES_FLIGHT_DECK_HOME_PATH, SALES_FLIGHT_DECK_BOARD_PATH } from "../flightDeckPaths";
+import { withFlightScope } from "../flight/FlightScope";
 
 const ESSENTIALS_SECTION_ID = -4;
 
-export default function MyBoardPage() {
+function MyBoardPage() {
   const { configured, subState, retryIdentity } = useFlightDeckBasis();
   usePageTimeTracker(SALES_FLIGHT_DECK_BOARD_PATH);
   const [problem, setProblem] = useState<string | null>(null);
@@ -68,12 +70,10 @@ export default function MyBoardPage() {
   return (
     <Box sx={{ position: "relative", flex: "1 0 auto", m: -3, p: 3, minWidth: 0, overflowX: "clip", ...NIGHT_CANVAS_SX }}>
       <ScrollToTop />
+      <BrandBar />
       <Box sx={{ maxWidth: 1200, mx: "auto" }}>
         <Button component={Link} to={SALES_FLIGHT_DECK_HOME_PATH} startIcon={<ArrowLeftIcon size={16} />} sx={{ mb: 2 }}>Home</Button>
-        <Box sx={{ mb: 4 }}>
-          <Eyebrow>Flight Deck</Eyebrow>
-          <Typography className="stencil" component="h1" sx={{ fontSize: { xs: 36, md: 56 }, lineHeight: 1, mt: 1 }}>My Board</Typography>
-        </Box>
+        <PageHero title="My Board" scene="deck" />
         {body}
       </Box>
       {adding && <ContentEditorDialog row={null} open fixedSection={{ id: ESSENTIALS_SECTION_ID, label: "Essentials" }} onClose={() => setAdding(false)} onDone={setAdded} />}
@@ -87,3 +87,5 @@ export default function MyBoardPage() {
     </Box>
   );
 }
+
+export default withFlightScope(MyBoardPage);

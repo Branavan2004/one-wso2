@@ -27,7 +27,9 @@
 //        leave-app (leaveTypes.ts LEAVE_PRIVILEGE.PEOPLE_OPS_TEAM): a People
 //        Ops team member.
 //
-// Only 987 is read here. The Flash Dashboard stays in the MIS app,
+//   654  MIS: "may see Top Line Analysis". Held independently of 987.
+//
+// 987 and 654 are read here. The Flash Dashboard stays in the MIS app,
 // so 789 arrives in the same array and opens nothing in One WSO2 — which is why
 // it has no constant below: a name for it would be one step from a check.
 //
@@ -37,6 +39,9 @@
 // has a gate of its own; its backends are left as they are.
 export const MIS_PRIVILEGE = {
   ARR_DASHBOARD: 987,
+  TOP_LINE_ANALYSIS: 654,
+  // The Discounts Provided tab of Top Line Analysis: held on top of 654, and only used while the service switches the tab on.
+  DISCOUNTS_PROVIDED: 456,
 } as const;
 
 // The /user-info body. The Ballerina record declares the five strings as

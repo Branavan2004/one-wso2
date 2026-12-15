@@ -85,7 +85,7 @@ const survey: Leadership360CurrentSurvey = {
   },
 };
 
-const leader = { workEmail: "lead@wso2.com", employeeName: "Ada Lead", jobRole: "Director", employeeThumbnail: null };
+const leader = { workEmail: "lead@example.com", employeeName: "Ada Lead", jobRole: "Director", employeeThumbnail: null };
 
 function renderDialog(
   props: {
@@ -101,14 +101,14 @@ function renderDialog(
       onClose={onClose}
       survey={survey}
       leader={leader}
-      workEmail="me@wso2.com"
+      workEmail="me@example.com"
       onSubmitted={() => {}}
       {...props}
     />,
   );
 }
 
-const LOCAL_KEY = "par-l360-anonymous-draft:me@wso2.com:7:lead@wso2.com";
+const LOCAL_KEY = "par-l360-anonymous-draft:me@example.com:7:lead@example.com";
 
 beforeEach(() => {
   submitMutate.mockReset();
@@ -170,7 +170,7 @@ describe("Leadership360FeedbackDialog", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Submit" }).at(-1)!);
     await waitFor(() =>
       expect(submitMutate).toHaveBeenCalledWith(
-        { leaderEmail: "lead@wso2.com", answers: { relationship: "DIRECT_LEAD", integrity: 4 }, anonymous: false },
+        { leaderEmail: "lead@example.com", answers: { relationship: "DIRECT_LEAD", integrity: 4 }, anonymous: false },
         expect.anything(),
       ),
     );
@@ -196,7 +196,7 @@ describe("Leadership360FeedbackDialog", () => {
     await act(async () => finishDraft());
     await waitFor(() =>
       expect(submitMutate).toHaveBeenCalledWith(
-        { leaderEmail: "lead@wso2.com", answers: { relationship: "DIRECT_LEAD", integrity: 4 }, anonymous: false },
+        { leaderEmail: "lead@example.com", answers: { relationship: "DIRECT_LEAD", integrity: 4 }, anonymous: false },
         expect.anything(),
       ),
     );
@@ -204,6 +204,24 @@ describe("Leadership360FeedbackDialog", () => {
     // A failed submission unlocks them again.
     act(() => submitMutate.mock.calls[0][1].onError());
     expect(screen.getByRole("button", { name: "5 of 5" })).toBeEnabled();
+  });
+
+  it("shows how long the written feedback is from the start, and neither saves nor submits it over the limit", () => {
+    vi.useFakeTimers();
+    try {
+      renderDialog();
+      expect(screen.getByText("0 of 10,000 characters")).toBeInTheDocument();
+      const box = screen.getByRole("textbox", { name: "Anything else?" });
+      expect(box).not.toHaveAttribute("maxlength");
+      fireEvent.change(box, { target: { value: "x".repeat(10001) } });
+      expect(screen.getByText("Too long by 1 character. Shorten it to save.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+      act(() => vi.advanceTimersByTime(6000));
+      expect(draftMutateAsync).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps an anonymous draft in this browser only", () => {
@@ -224,13 +242,13 @@ describe("Leadership360FeedbackDialog", () => {
   });
 
   it("opens a named draft as named, and removes it from the server when switched to anonymous", async () => {
-    renderDialog({ draft: { leaderEmail: "lead@wso2.com", answers: { integrity: 3 }, anonymous: false } });
+    renderDialog({ draft: { leaderEmail: "lead@example.com", answers: { integrity: 3 }, anonymous: false } });
     expect(named()).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(anonymousOption());
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(JSON.parse(window.localStorage.getItem(LOCAL_KEY) ?? "null")).toEqual({ integrity: 3 });
     await waitFor(() =>
-      expect(draftMutateAsync).toHaveBeenCalledWith({ leaderEmail: "lead@wso2.com", answers: {}, anonymous: true }),
+      expect(draftMutateAsync).toHaveBeenCalledWith({ leaderEmail: "lead@example.com", answers: {}, anonymous: true }),
     );
   });
 
@@ -274,7 +292,7 @@ describe("Leadership360FeedbackDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(draftMutateAsync).toHaveBeenCalledTimes(2);
     expect(draftMutateAsync).toHaveBeenLastCalledWith({
-      leaderEmail: "lead@wso2.com",
+      leaderEmail: "lead@example.com",
       answers: { integrity: 4 },
       anonymous: false,
     });
@@ -295,7 +313,7 @@ describe("Leadership360FeedbackDialog", () => {
       expect(onClose).not.toHaveBeenCalled();
       await waitFor(() => expect(onClose).toHaveBeenCalled());
       expect(draftMutateAsync).toHaveBeenCalledWith({
-        leaderEmail: "lead@wso2.com",
+        leaderEmail: "lead@example.com",
         answers: { integrity: 4 },
         anonymous: false,
       });
@@ -317,7 +335,7 @@ describe("Leadership360FeedbackDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => finishNamed());
     await waitFor(() =>
-      expect(draftMutateAsync).toHaveBeenLastCalledWith({ leaderEmail: "lead@wso2.com", answers: {}, anonymous: true }),
+      expect(draftMutateAsync).toHaveBeenLastCalledWith({ leaderEmail: "lead@example.com", answers: {}, anonymous: true }),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });

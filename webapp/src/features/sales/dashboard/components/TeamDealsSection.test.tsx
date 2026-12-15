@@ -22,10 +22,13 @@ import type { DealSummary } from "../../meddpicc/types";
 type Result = { data: { items: unknown[] } | undefined; error: unknown; isLoading: boolean };
 const state = vi.hoisted(() => ({
   configured: true,
+  approvals: false,
   calls: [] as unknown[],
   results: ((): Result => ({ data: { items: [] }, error: null, isLoading: false })) as (params: Record<string, unknown>) => Result,
 }));
 
+vi.mock("../util/useApprovalFlowAccess", () => ({ useApprovalFlowAccess: () => state.approvals }));
+vi.mock("./ApprovalFlowSection", () => ({ default: ({ region }: { region?: string }) => <div>approval flow {region}</div> }));
 vi.mock("../../meddpicc/api/useMeddpiccData", () => ({
   isEchoBackendConfigured: () => state.configured,
   useDeals: (params: Record<string, unknown>) => {
@@ -63,6 +66,7 @@ const wrap = (node: React.ReactNode) => render(<MemoryRouter>{node}</MemoryRoute
 
 beforeEach(() => {
   state.configured = true;
+  state.approvals = false;
   state.calls = [];
   state.results = () => ok([]);
   window.localStorage.clear();
@@ -79,6 +83,16 @@ describe("GlobalDealsSection", () => {
     expect(within(table).getByRole("rowheader", { name: "EU" })).toBeInTheDocument();
     expect(within(table).getByRole("rowheader", { name: "No region" })).toBeInTheDocument();
     expect(screen.getByText("Open deals").previousSibling).toHaveTextContent("4");
+  });
+
+  it("opens a region's deals from its row and every deal from the tiles", () => {
+    state.results = () => ok([deal("a", { salesRegion: "EU", pendingCount: 1 }), deal("c", { salesRegion: "APAC" })]);
+    wrap(<GlobalDealsSection now={NOW} />);
+    expect(screen.getByRole("link", { name: /^2 Open deals/ })).toHaveAttribute("href", "/sales/deals?scope=all");
+    const eu = within(screen.getByRole("rowheader", { name: "EU" }).closest("tr") as HTMLElement);
+    const [open, proposals] = eu.getAllByRole("link");
+    expect(open).toHaveAttribute("href", "/sales/deals?scope=all&region=EU");
+    expect(proposals).toHaveAttribute("href", "/sales/deals?scope=all&region=EU&show=proposals");
   });
 
   it("shows nothing when the backend refuses the caller", () => {
@@ -108,6 +122,29 @@ describe("RegionDealsSection", () => {
     const table = screen.getByRole("table", { name: "By owner" });
     expect(within(table).getByRole("rowheader", { name: "Ann" })).toBeInTheDocument();
     expect(within(table).getByRole("rowheader", { name: "Bob" })).toBeInTheDocument();
+  });
+
+  it("shows the region's quote approvals without asking for deals when the Echo backend is not configured", () => {
+    state.configured = false;
+    state.approvals = true;
+    window.localStorage.setItem("sales-overview-region", "EU");
+    wrap(<RegionDealsSection now={NOW} />);
+    expect(screen.getByText("approval flow EU")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Region" })).toHaveTextContent("EU");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("asks for a region instead of claiming the person owns no deals when only approvals are available", () => {
+    state.configured = false;
+    state.approvals = true;
+    wrap(<RegionDealsSection now={NOW} />);
+    expect(screen.getByText("Pick the region to see its quote approvals.")).toBeInTheDocument();
+    expect(screen.queryByText(/own no open deals/)).not.toBeInTheDocument();
+  });
+
+  it("shows nothing when neither deals nor approvals are available", () => {
+    state.configured = false;
+    expect(wrap(<RegionDealsSection now={NOW} />).container).toBeEmptyDOMElement();
   });
 
   it("does not ask for every deal while no region is known, and asks the person to pick one", () => {

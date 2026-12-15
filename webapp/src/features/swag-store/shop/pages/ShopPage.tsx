@@ -39,7 +39,7 @@ export default function ShopPage(): JSX.Element {
             Swag Store
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ maxWidth: "70ch", mb: 0 }}>
-            Spend your O2C coins on WSO2 swag, and pick your order up at your office.
+            Spend your O2C coins on Choreo Labs swag, and pick your order up at your office.
           </Typography>
         </Box>
         <Box sx={{ flex: "0 1 auto", minWidth: 0 }}>

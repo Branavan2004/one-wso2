@@ -71,6 +71,28 @@ export function dealsNeedingAttention(deals: DealSummary[]): DealSummary[] {
     );
 }
 
+/** The slices of a deal list the Overview's numbers stand for, and Opportunities can show. */
+export const DEAL_SHOWS = ["attention", "proposals", "closing"] as const;
+export type DealShow = (typeof DEAL_SHOWS)[number];
+
+export function parseDealShow(value: string | null): DealShow | null {
+  return DEAL_SHOWS.find((show) => show === value) ?? null;
+}
+
+/** The open deals in one slice, counted the same way as the Overview's numbers. */
+export function filterDealsBy(deals: DealSummary[], show: DealShow | null, now: Date): DealSummary[] {
+  switch (show) {
+    case "attention":
+      return dealsNeedingAttention(deals);
+    case "proposals":
+      return deals.filter((deal) => isOpen(deal) && deal.pendingCount > 0);
+    case "closing":
+      return closingSoonDeals(deals, now);
+    default:
+      return deals;
+  }
+}
+
 /** The headline numbers for a list of deals. */
 export function summariseDeals(deals: DealSummary[], now: Date): DealsOverview {
   const open = deals.filter(isOpen);
@@ -99,6 +121,9 @@ export function mostCommonRegion(deals: DealSummary[]): string | null {
 export interface DealGroupRow {
   key: string;
   label: string;
+  /** The owner's email or the region to filter Opportunities by; null when the group has none. */
+  owner: string | null;
+  region: string | null;
   open: number;
   flagged: number;
   withProposals: number;
@@ -112,13 +137,13 @@ export interface DealGroupRow {
 function groupDeals(
   deals: DealSummary[],
   now: Date,
-  keyOf: (deal: DealSummary) => { key: string; label: string },
+  keyOf: (deal: DealSummary) => { key: string; label: string; owner: string | null; region: string | null },
 ): DealGroupRow[] {
   const closing = new Set(closingSoonDeals(deals, now).map((deal) => deal.opportunityId));
   const rows = new Map<string, DealGroupRow>();
   for (const deal of deals.filter(isOpen)) {
-    const { key, label } = keyOf(deal);
-    const row = rows.get(key) ?? { key, label, open: 0, flagged: 0, withProposals: 0, closingSoon: 0, value: {}, lastCallAt: null };
+    const { key, label, owner, region } = keyOf(deal);
+    const row = rows.get(key) ?? { key, label, owner, region, open: 0, flagged: 0, withProposals: 0, closingSoon: 0, value: {}, lastCallAt: null };
     row.open += 1;
     if (flagCount(deal) > 0) row.flagged += 1;
     if (deal.pendingCount > 0) row.withProposals += 1;
@@ -139,10 +164,17 @@ export function dealsByOwner(deals: DealSummary[], now: Date): DealGroupRow[] {
     // Owners without an email are told apart by name, so they do not merge into one row.
     key: deal.ownerEmail ? `email:${deal.ownerEmail.toLowerCase()}` : `name:${deal.ownerName ?? ""}`,
     label: deal.ownerName ?? deal.ownerEmail ?? "No owner",
+    owner: deal.ownerEmail,
+    region: null,
   }));
 }
 
 /** Open deals per Sales Region, most deals first. Deals with no region are grouped as "No region". */
 export function dealsByRegion(deals: DealSummary[], now: Date): DealGroupRow[] {
-  return groupDeals(deals, now, (deal) => ({ key: deal.salesRegion ?? "", label: deal.salesRegion ?? "No region" }));
+  return groupDeals(deals, now, (deal) => ({
+    key: deal.salesRegion ?? "",
+    label: deal.salesRegion ?? "No region",
+    owner: null,
+    region: deal.salesRegion ?? null,
+  }));
 }

@@ -91,6 +91,8 @@ function OptionForm({
   const [label, setLabel] = useState(option?.label ?? "");
   const [isActive, setIsActive] = useState(option?.isActive ?? true);
   const saving = add.isPending || change.isPending;
+  const labelLocked = option !== null && kind === "BUSINESS_UNIT";
+  const labelHelp = labelLocked ? "The name of a business unit cannot be changed." : "What requesters see.";
   const failure = add.error ?? change.error;
   const clearSaveError = () => {
     add.reset();
@@ -149,13 +151,13 @@ function OptionForm({
             label="Label"
             placeholder="For example API Manager"
             value={label}
-            disabled={saving}
+            disabled={saving || labelLocked}
             onChange={(e) => {
               clearSaveError();
               setLabel(e.target.value);
             }}
             slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_OPTION_LABEL_LENGTH } }}
-            helperText="What requesters see."
+            helperText={labelHelp}
           />
           {option && (
             <FormControlLabel
@@ -278,9 +280,11 @@ export default function ReferenceOptionsSettings() {
               }}
             />
             <Box sx={{ flex: 1 }} />
-            <Button variant="contained" onClick={() => openDialog("new")}>
-              Add option
-            </Button>
+            {kind !== "BUSINESS_UNIT" && (
+              <Button variant="contained" onClick={() => openDialog("new")}>
+                Add option
+              </Button>
+            )}
           </Stack>
           {inList.length === 0 ? (
             <Alert severity="info">This list has no options yet.</Alert>

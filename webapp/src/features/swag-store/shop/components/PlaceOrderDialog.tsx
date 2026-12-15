@@ -17,6 +17,7 @@
 import type { JSX } from "react";
 import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@wso2/oxygen-ui";
 import { formatCoins } from "../../util/coins";
+import FinalSaleNote from "./FinalSaleNote";
 
 interface PlaceOrderDialogProps {
   readonly open: boolean;
@@ -49,9 +50,7 @@ export default function PlaceOrderDialog({
         <Typography>
           You&apos;ll pay {formatCoins(total)} from {walletText}, and pick the order up at {officeName}.
         </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Paid orders are final. There are no cancellations, returns or refunds.
-        </Typography>
+        <FinalSaleNote />
         {error && <Alert severity="error">{error}</Alert>}
       </DialogContent>
       <DialogActions>

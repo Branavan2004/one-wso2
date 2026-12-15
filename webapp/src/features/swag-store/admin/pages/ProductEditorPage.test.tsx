@@ -15,7 +15,7 @@
 // under the License.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
@@ -55,6 +55,7 @@ vi.mock("../../util/photoResize", async (importOriginal) => ({
 }));
 
 import { HttpError } from "@api/http";
+import { FLASH_LONG_MS, FLASH_MS } from "../../components/FlashAlert";
 import ProductEditorPage from "./ProductEditorPage";
 
 const originalConfig = window.config;
@@ -322,6 +323,106 @@ describe("an existing product", () => {
     expect(await screen.findByText(/Options saved/)).toBeInTheDocument();
   });
 
+  it("gives the values of an option named like a colour a swatch, picked with the colour picker", async () => {
+    // jsdom has no colour picker to open.
+    const showPicker = vi.fn();
+    Object.defineProperty(HTMLInputElement.prototype, "showPicker", { configurable: true, value: showPicker });
+    try {
+      backend();
+      http.authedPut.mockResolvedValue(adminProduct());
+      renderPage();
+      const options = await screen.findByRole("region", { name: "Options" });
+      expect(within(options).queryByRole("button", { name: /^Add a swatch/ })).not.toBeInTheDocument();
+
+      await userEvent.click(within(options).getByRole("button", { name: "Add option" }));
+      const names = within(options).getAllByRole("textbox", { name: "Option name" });
+      await userEvent.type(names[names.length - 1], "Colour");
+      await userEvent.type(within(options).getByRole("textbox", { name: "Colour value 1" }), "Navy");
+      await userEvent.click(within(options).getByRole("button", { name: "Add a swatch for Navy" }));
+      expect(showPicker).toHaveBeenCalledTimes(1);
+      // Until a colour is picked there is no swatch, so a dismissed picker adds none.
+      expect(within(options).getByRole("button", { name: "Add a swatch for Navy" })).toBeInTheDocument();
+      expect(within(options).queryByText("#000000")).not.toBeInTheDocument();
+      const swatch = within(options).getByLabelText("Swatch for Navy");
+      fireEvent.change(swatch, { target: { value: "#1a2b3c" } });
+      expect(within(options).getByText("#1A2B3C")).toBeInTheDocument();
+      expect(within(options).queryByRole("button", { name: "Add a swatch for Navy" })).not.toBeInTheDocument();
+      // The same input is now the visible swatch, and focus moved to it from the button it replaced.
+      expect(within(options).getByLabelText("Swatch for Navy")).toBe(swatch);
+      expect(swatch).toHaveFocus();
+
+      await userEvent.click(within(options).getByRole("button", { name: "Save options" }));
+      expect(http.authedPut).toHaveBeenCalledWith("/admin/products/p-hoodie/options", "token", {
+        options: [
+          { name: "Size", values: [{ value: "S" }, { value: "M" }] },
+          { name: "Colour", values: [{ value: "Navy", swatchHex: "#1A2B3C" }] },
+        ],
+      });
+    } finally {
+      delete (HTMLInputElement.prototype as { showPicker?: unknown }).showPicker;
+    }
+  });
+
+  it("removes a swatch, and keeps one in sight on an option not named like a colour", async () => {
+    backend(
+      adminProduct({
+        options: [
+          { name: "Colour", values: [{ id: "black", value: "Black", swatchHex: "#111111" }] },
+          { name: "Finish", values: [{ id: "matte", value: "Matte", swatchHex: "#222222" }] },
+        ],
+      }),
+    );
+    http.authedPut.mockResolvedValue(adminProduct());
+    renderPage();
+    const options = await screen.findByRole("region", { name: "Options" });
+    expect(within(options).getByLabelText("Swatch for Matte")).toHaveValue("#222222");
+
+    await userEvent.click(within(options).getByRole("button", { name: "Remove the swatch for Black" }));
+    // Focus moves from the removed button to the one that replaced it.
+    expect(within(options).getByRole("button", { name: "Add a swatch for Black" })).toHaveFocus();
+    await userEvent.click(within(options).getByRole("button", { name: "Remove the swatch for Matte" }));
+    // Finish isn't named like a colour, so with its last swatch gone the field goes too, and focus moves to the value.
+    expect(within(options).queryByRole("button", { name: "Add a swatch for Matte" })).not.toBeInTheDocument();
+    expect(within(options).getByRole("textbox", { name: "Finish value 1" })).toHaveFocus();
+
+    await userEvent.click(within(options).getByRole("button", { name: "Save options" }));
+    expect(http.authedPut).toHaveBeenCalledWith("/admin/products/p-hoodie/options", "token", {
+      options: [
+        { name: "Colour", values: [{ value: "Black" }] },
+        { name: "Finish", values: [{ value: "Matte" }] },
+      ],
+    });
+  });
+
+  it("gives each options save its notice's full time, even when nothing changed in between", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      backend();
+      http.authedPut.mockResolvedValue(adminProduct());
+      renderPage();
+      const options = await screen.findByRole("region", { name: "Options" });
+      const notice = /Options saved/;
+      await userEvent.click(within(options).getByRole("button", { name: "Save options" }));
+      expect(await screen.findByText(notice)).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FLASH_MS - 500);
+      });
+      await userEvent.click(within(options).getByRole("button", { name: "Save options" }));
+      await waitFor(() => expect(http.authedPut).toHaveBeenCalledTimes(2));
+      // Past the first save's end, the second save's notice is still up.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(screen.getByText(notice)).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FLASH_MS);
+      });
+      expect(screen.queryByText(notice)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says what saving options does to the variants already there", async () => {
     backend();
     renderPage();
@@ -392,6 +493,43 @@ describe("an existing product", () => {
       note: "Delivery 12",
     });
     expect(await screen.findByText("Stock saved. 3 people waiting for it were emailed.")).toBeInTheDocument();
+  });
+
+  it("gives each stock save its notice's full time, even when the message is the same", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      backend();
+      http.authedPost.mockResolvedValue({ onHand: 5, reserved: 0, free: 5, notified: 3 });
+      renderPage();
+      const receive = async () => {
+        const row = await screen.findByRole("row", { name: /HOODIE-M/ });
+        await userEvent.click(within(row).getByRole("button", { name: "Stock for HOODIE-M" }));
+        const dialog = screen.getByRole("dialog", { name: "Stock for HOODIE-M" });
+        await userEvent.type(within(dialog).getByRole("spinbutton", { name: "Quantity" }), "5");
+        await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      };
+      const notice = "Stock saved. 3 people waiting for it were emailed.";
+      await receive();
+      expect(await screen.findByText(notice)).toBeInTheDocument();
+      // The long time, not the 2 s default: there is more to read.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FLASH_LONG_MS - 500);
+      });
+      expect(screen.getByText(notice)).toBeInTheDocument();
+      await receive();
+      // Past the first save's end, the second save's notice is still up.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(screen.getByText(notice)).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FLASH_LONG_MS);
+      });
+      expect(screen.queryByText(notice)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("edits a variant's SKU, price change and restock date", async () => {

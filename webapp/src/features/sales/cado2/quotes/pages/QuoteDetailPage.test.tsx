@@ -237,6 +237,21 @@ describe("QuoteDetailPage — primary quote", () => {
     expect(setPrimary.mutate).toHaveBeenCalledWith({ quoteId: submitted.quote.id, primary: true }, expect.anything());
   });
 
+  // D189, D194 (temporary): a multi-year quote isn't written to Salesforce; the dialog says who updates it.
+  it("says a multi-year quote made primary isn't written to Salesforce", async () => {
+    const user = userEvent.setup();
+    opportunityQuotes.data = [oq(submitted.quote.id, false, "Q-26-00005")];
+    const twoYears = { ...submitted, version: { ...submitted.version, yearCount: 2 } };
+    show({ ...submitted.quote, multiYearSyncOff: true }, twoYears);
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Make primary" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(
+      "QuickQuote doesn't write multi-year quotes to Salesforce for now; RevOps updates the opportunity.",
+    );
+    expect(dialog).not.toHaveTextContent("Its products are written to the opportunity");
+  });
+
   it("marks the primary quote and lets it be released", async () => {
     const user = userEvent.setup();
     show({ ...submitted.quote, isPrimary: true }, submitted);

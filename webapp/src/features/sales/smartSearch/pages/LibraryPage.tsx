@@ -16,8 +16,10 @@
 
 import { useEffect, useState, type JSX, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { Alert, Box } from "@wso2/oxygen-ui";
-import PerspectiveHeader from "@components/perspective-header/PerspectiveHeader";
+import { Alert, Box, Typography } from "@wso2/oxygen-ui";
+import BrandBar from "@features/sales/flight-deck/components/BrandBar";
+import { PageHero } from "@features/sales/flight-deck/components/WingmanHero";
+import { NIGHT_CANVAS_SX } from "@features/sales/flight-deck/flight/bold";
 import { isSmartSearchBackendConfigured } from "@config/apiConfig";
 import LibraryResults from "../components/LibraryResults";
 import LibraryStart from "../components/LibraryStart";
@@ -30,12 +32,19 @@ import {
   libraryPath,
   SMART_SEARCH_SOURCE_NAME,
 } from "../smartSearchPaths";
+import { withFlightScope } from "@features/sales/flight-deck/flight/FlightScope";
 
 // The page is centred and capped, so it looks the same with the side menu open or collapsed, and on wide screens.
 const PAGE_MAX_WIDTH = 1200;
 
 function PageFrame({ children }: { readonly children: ReactNode }): JSX.Element {
-  return <Box sx={{ width: "100%", maxWidth: PAGE_MAX_WIDTH, mx: "auto" }}>{children}</Box>;
+  // The same frame as the Flight Deck pages: its colours, round controls and the logo row.
+  return (
+    <Box sx={{ position: "relative", flex: "1 0 auto", m: -3, p: 3, pb: 6, minWidth: 0, overflowX: "clip", ...NIGHT_CANVAS_SX }}>
+      <BrandBar />
+      <Box sx={{ width: "100%", maxWidth: PAGE_MAX_WIDTH, mx: "auto" }}>{children}</Box>
+    </Box>
+  );
 }
 
 /** The question in the address; what the page shows follows from it alone. */
@@ -72,14 +81,13 @@ function LibraryContent(): JSX.Element {
  * Sales — Library: plain-language search over the sales content.
  * Without a backend URL it says which key to set and makes no request.
  */
-export default function LibraryPage(): JSX.Element {
+function LibraryPage(): JSX.Element {
   if (!isSmartSearchBackendConfigured()) {
     return (
       <PageFrame>
-        <PerspectiveHeader
-          title="Ask Sales"
-          subtitle={`Ask a question in plain language. Ask Sales finds the exact page, slide, sheet or video moment in ${SMART_SEARCH_SOURCE_NAME} content that answers it.`}
-        />
+        <PageHero title="Ask Sales" scene="hud">
+          <Typography sx={{ maxWidth: 560, color: "rgba(226,232,240,.82)" }}>{`Ask a question in plain language. Ask Sales finds the exact page, slide, sheet or video moment in ${SMART_SEARCH_SOURCE_NAME} content that answers it.`}</Typography>
+        </PageHero>
         <Alert severity="info" sx={{ mt: 1.5 }}>
           Ask Sales isn&apos;t connected yet. Set <code>ONE_WSO2_SMART_SEARCH_BACKEND_URL</code> in{" "}
           <code>public/config.js</code> and reload.
@@ -93,3 +101,5 @@ export default function LibraryPage(): JSX.Element {
     </PageFrame>
   );
 }
+
+export default withFlightScope(LibraryPage);

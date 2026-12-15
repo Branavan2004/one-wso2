@@ -56,6 +56,22 @@ describe("MultiYearNotice", () => {
     expect(screen.getByRole("alert", { name: "Talk to Deal Desk first." })).toHaveTextContent(/^Talk to Deal Desk first\.$/);
   });
 
+  // 2026-12-08: the Submit dialog's Salesforce note goes in the same box.
+  it("adds a note in the same box, and shows the note alone while the notice is off", () => {
+    const { unmount } = render(<MultiYearNotice yearCount={3} note="Not written to Salesforce." />);
+    const box = screen.getByRole("alert", { name: "Multi-year deal" });
+    expect(box).toHaveTextContent(DEFAULT.message + "Not written to Salesforce.");
+    unmount();
+
+    flags.data = { multiYearNotice: null };
+    const { unmount: again } = render(<MultiYearNotice yearCount={3} note="Not written to Salesforce." />);
+    expect(screen.getByRole("alert", { name: "Multi-year deal" })).toHaveTextContent(/^Multi-year dealNot written to Salesforce\.$/);
+    again();
+
+    const { container } = render(<MultiYearNotice yearCount={1} note="Not written to Salesforce." />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("shows nothing on a one-year quote", () => {
     const { container } = render(<MultiYearNotice yearCount={1} />);
     expect(container).toBeEmptyDOMElement();

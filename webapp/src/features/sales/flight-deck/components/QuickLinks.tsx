@@ -14,21 +14,23 @@
 // specific language governing permissions and limitations
 
 import { Box, Skeleton, Typography } from "@wso2/oxygen-ui";
-import { QUICK_ICON, QuickTile, quickTint } from "../flight/kit";
+import { QUICK_ICON } from "../flight/kit";
+import DeckTile from "./DeckTile";
 import { useRoutes } from "../api/useFlightDeckPages";
 import { quickTilesFor } from "../util/homeLayout";
+import { useBalancedRow } from "../util/useBalancedRow";
 
 export default function QuickLinks({ extra }: { extra: readonly string[] }) {
   const routes = useRoutes();
   const { tiles, waiting } = quickTilesFor(extra, routes.isError ? [] : routes.data);
-  const count = tiles.length + waiting;
+  const { attach: rowRef, sx: rowSx } = useBalancedRow(tiles.length + waiting, 150, 220, 14);
   return (
     <>
       <Typography id="home-quick" component="h2" sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)" }}>Quick links</Typography>
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(3, 1fr)", lg: `repeat(${Math.min(6, count)}, 1fr)` }, gap: 2 }}>
-        {tiles.slice(0, -1).map((q, i) => <QuickTile key={q.id} index={i} label={q.label} icon={QUICK_ICON[q.icon]} tint={quickTint(q.icon)} to={q.to} />)}
-        {Array.from({ length: waiting }, (_, k) => <Skeleton key={`wait-${k}`} variant="rectangular" aria-hidden sx={{ borderRadius: "18px", minHeight: 108 }} />)}
-        {tiles.slice(-1).map((q) => <QuickTile key={q.id} index={tiles.length} label={q.label} icon={QUICK_ICON[q.icon]} tint={quickTint(q.icon)} to={q.to} />)}
+      <Box ref={rowRef} sx={rowSx}>
+        {tiles.slice(0, -1).map((q) => <DeckTile key={q.id} label={q.label} icon={QUICK_ICON[q.icon]} hot={q.icon === "pin"} to={q.to} />)}
+        {Array.from({ length: waiting }, (_, k) => <Skeleton key={`wait-${k}`} variant="rectangular" aria-hidden sx={{ borderRadius: "18px", minHeight: 124 }} />)}
+        {tiles.slice(-1).map((q) => <DeckTile key={q.id} label={q.label} icon={QUICK_ICON[q.icon]} hot={q.icon === "pin"} to={q.to} />)}
       </Box>
     </>
   );

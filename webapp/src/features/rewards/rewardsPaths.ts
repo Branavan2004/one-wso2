@@ -18,7 +18,7 @@
 export const REWARDS_PATH = "/rewards";
 
 /** `path` followed by `?key=value&…` for the entries that have a value, or `path` alone when none do. */
-function withQuery(path: string, query: Readonly<Record<string, string | undefined>>): string {
+export function withQuery(path: string, query: Readonly<Record<string, string | undefined>>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value) params.set(key, value);

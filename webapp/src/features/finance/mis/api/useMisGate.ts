@@ -21,17 +21,16 @@ import { useMisUserInfo } from "./useMisUserInfo";
 import { useMisAppConfigs } from "./useMisAppConfigs";
 import { MIS_PRIVILEGE, misHasPrivilege } from "./misTypes";
 
-// The screens the ARR privilege opens, named one by one. The source app gates
-// ARR Build, QRR, MRR and Portfolio on a single ARR_DASHBOARD number
-// (Config.js:56), so this is a set rather than useMarketingOpsGate's per-item
-// ITEM_CAPABILITY map: a map whose every value is the same number says nothing.
+// The privilege each screen answers to, named screen by screen. The source app
+// gates ARR Build, QRR, MRR and Portfolio on one number (Config.js:56) and Top
+// Line Analysis on another (654), and a person may hold either alone.
 //
 // Named rather than read off MIS_APPS, and that is the point: an
-// entry joining the registry without a line here is HIDDEN, not opened to 987.
-// Everything else fails closed too — MIS has no unrestricted screen, so unlike
-// the sibling gates there is no open default for an unknown id to fall into.
-// useMisGate.test.tsx turns red on a registry entry left out, which is the cue
-// to decide who it is for and add it.
+// entry joining the registry without a line here is HIDDEN, not opened to a
+// privilege by default. Everything else fails closed too — MIS has no
+// unrestricted screen, so unlike the sibling gates there is no open default for
+// an unknown id to fall into. useMisGate.test.tsx turns red on a registry entry
+// left out, which is the cue to decide who it is for and add it.
 //
 // Portfolio needs a second condition on top, and it is not a privilege —
 // see ANALYSIS_ITEM_ID below.
@@ -51,12 +50,23 @@ import { MIS_PRIVILEGE, misHasPrivilege } from "./misTypes";
  */
 const ANALYSIS_ITEM_ID = "mis-analysis";
 
-const ARR_SCREEN_IDS: ReadonlySet<string> = new Set([
-  "mis-arr-build",
-  "mis-qrr-build",
-  "mis-mrr-build",
-  ANALYSIS_ITEM_ID,
-]);
+/**
+ * The Discounts Provided tab of Top Line Analysis. Off until the service says
+ * `discountsProvidedEnabled === true` AND the reader holds its own privilege, 456:
+ * the same two conditions the standalone applies, and both live here for the reason
+ * `ANALYSIS_ITEM_ID` explains. The service remains the authority and refuses the
+ * endpoint to anyone outside its role list.
+ */
+const DISCOUNTS_ITEM_ID = "mis-top-line-discounts";
+
+const PRIVILEGE_BY_SCREEN: Readonly<Record<string, number>> = {
+  "mis-arr-build": MIS_PRIVILEGE.ARR_DASHBOARD,
+  "mis-qrr-build": MIS_PRIVILEGE.ARR_DASHBOARD,
+  "mis-mrr-build": MIS_PRIVILEGE.ARR_DASHBOARD,
+  [ANALYSIS_ITEM_ID]: MIS_PRIVILEGE.ARR_DASHBOARD,
+  "mis-top-line": MIS_PRIVILEGE.TOP_LINE_ANALYSIS,
+  [DISCOUNTS_ITEM_ID]: MIS_PRIVILEGE.DISCOUNTS_PROVIDED,
+};
 
 export interface MisGate {
   // May this menu item be shown? Used by the rail and the pages alike, so a
@@ -88,20 +98,19 @@ export function useMisGate(enabled = true): MisGate {
   const userInfo = useMisUserInfo(enabled);
   // The same `enabled`, so a perspective with no MIS in it fetches neither.
   // React Query dedupes this with the copy every MIS screen already asks for.
-  const { analysisEnabled } = useMisAppConfigs(enabled);
-
-  // The backend answers with both of its numbers in one array; only the ARR one
-  // means anything here — see misTypes.ts.
-  const hasArr = misHasPrivilege(userInfo.data, MIS_PRIVILEGE.ARR_DASHBOARD);
+  const { analysisEnabled, discountsProvidedEnabled } = useMisAppConfigs(enabled);
 
   const canSee = (itemId: string): boolean => {
+    const privilege = PRIVILEGE_BY_SCREEN[itemId];
     // Not named above: refused, so a screen this gate has never been told
     // about is invisible rather than public — registered or not.
-    if (!ARR_SCREEN_IDS.has(itemId)) return false;
+    if (privilege === undefined) return false;
+    const held = misHasPrivilege(userInfo.data, privilege);
     // The flag closes this screen whatever the reader holds, and reaches this
     // screen alone, never the Builds beside it.
-    if (itemId === ANALYSIS_ITEM_ID) return hasArr && analysisEnabled;
-    return hasArr;
+    if (itemId === ANALYSIS_ITEM_ID) return held && analysisEnabled;
+    if (itemId === DISCOUNTS_ITEM_ID) return held && discountsProvidedEnabled;
+    return held;
   };
 
   return {

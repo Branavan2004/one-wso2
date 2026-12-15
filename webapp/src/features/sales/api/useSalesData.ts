@@ -20,9 +20,10 @@
 // cannot serve the previous user's meetings from cache — the list is filtered
 // by the caller's own access, so the rows themselves are user-specific.
 
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useAsgardeo } from "@asgardeo/react";
-import { authedGet } from "@api/http";
+import { authedGet, HttpError, RequestTimeoutError } from "@api/http";
 import { useAccessToken } from "@hooks/useAccessToken";
 import {
   buildMeetingsUrl,
@@ -30,9 +31,20 @@ import {
   isSalesBackendConfigured,
 } from "@config/apiConfig";
 import { foldIdentityError, useAsgardeoSub } from "@hooks/useAsgardeoSub";
-import { echoRead, retryOnTimeout, salesRetry } from "../util/salesError";
+import {
+  echoRead,
+  isForbidden,
+  MEET_APP_QUICK_READ,
+  MEET_APP_READ,
+  meetAppRetry,
+  salesRetry,
+  type TimeoutLadder,
+  withTimeoutLadder,
+} from "../util/salesError";
+import { forgetSalesAccess, readSalesAccess, saveSalesAccess } from "./salesAccessCache";
 import type {
   AttachmentList,
+  SalesAccess,
   SalesUserInfo,
   Meeting,
   MeetingList,
@@ -55,24 +67,135 @@ function useSalesQueryBasis() {
 }
 
 /**
- * The caller's profile and meet-app privileges.
+ * authedGet for a meet-app read, one attempt per entry of `ladder` — see
+ * withTimeoutLadder for why the retries on a timeout happen here.
+ */
+function meetAppGet<T>(url: string, getAccessToken: () => Promise<string>, ladder: TimeoutLadder): Promise<T> {
+  return withTimeoutLadder(ladder, async (options) => authedGet<T>(url, await getAccessToken(), undefined, options));
+}
+
+/**
+ * What the caller may do in Sales: meet-app's privileges, and their work email.
  *
  * Also the query whose 403 tells us the caller is in no authorised group, since
  * the service refuses every endpoint in that case — so the page asks this one
  * question rather than showing four copies of the same refusal.
+ *
+ * Starts from meet-app's last answer for this account when this browser has one
+ * (salesAccessCache), so Sales opens at once instead of waiting on a request the
+ * gateway may hold for 15 s, and asks again in the background once that answer is
+ * older than staleTime. What happens next is decided by presentAnswer:
+ *
+ *   - a new answer replaces the remembered one, on screen and in storage;
+ *   - a 403 wins: the remembered answer is erased and the caller sees the
+ *     no-access screen, and keeps seeing it until meet-app says otherwise;
+ *   - a check that got no answer (held, timed out, a network failure or a 5xx)
+ *     keeps the answer already on screen rather than closing Sales over it;
+ *   - any other failure (a 401, another 4xx) closes Sales as before.
+ *
+ * With nothing remembered (a first visit, another browser, after sign-out) it
+ * waits for meet-app, as before. meet-app checks every request itself, so all of
+ * this only decides what is shown.
  */
 export function useSalesUserInfo(enabled = true) {
   const { getAccessToken, subState, retryIdentity, userSub, ready } = useSalesQueryBasis();
-  const query = useQuery<SalesUserInfo>({
+  // Read once per account, so the remembered answer and its date can't disagree (an
+  // entry read just inside MAX_AGE_DAYS and again just outside it would otherwise be
+  // dated "now", and count as fresh).
+  const remembered = useMemo(() => (userSub ? readSalesAccess(userSub) : undefined), [userSub]);
+  const query = useQuery<SalesAnswer>({
     queryKey: ["sales-user-info", userSub],
     // `enabled` lets the rail ask only while Sales is the open perspective, rather than
     // calling meet-app from every page. Same key, so the rail and the page share one request.
     enabled: ready && enabled,
-    queryFn: async () => authedGet<SalesUserInfo>(salesServiceUrls.userInfo, await getAccessToken(), undefined, echoRead),
+    queryFn: async (): Promise<SalesAnswer> => {
+      const sub = userSub as string;
+      // When the question was sent: an answer to one sent before a sign-out in any
+      // tab is not remembered (see saveSalesAccess).
+      const askedAt = Date.now();
+      try {
+        const info = await meetAppGet<SalesUserInfo>(salesServiceUrls.userInfo, getAccessToken, MEET_APP_QUICK_READ);
+        const access: SalesAccess = { privileges: info.privileges, workEmail: info.workEmail };
+        saveSalesAccess(sub, access, Date.now(), askedAt);
+        return { kind: "allowed", access };
+      } catch (error) {
+        if (error instanceof HttpError && isForbidden(error)) {
+          forgetSalesAccess(sub);
+          return { kind: "refused", error };
+        }
+        throw error;
+      }
+    },
+    // Used only when the query for this account is first created. `savedAt` as the
+    // update time means an answer older than staleTime is asked again on mount.
+    initialData: remembered ? { kind: "allowed", access: remembered.access } : undefined,
+    initialDataUpdatedAt: remembered?.savedAt,
     staleTime: 5 * 60 * 1000,
-    retry: salesRetry,
+    // The app-wide client turns refetch-on-mount off. Without it a remembered answer
+    // would be shown and never checked again; with it, only a stale one is re-asked.
+    refetchOnMount: true,
+    retry: meetAppRetry,
   });
-  return foldIdentityError(query, subState, retryIdentity);
+  return foldIdentityError(presentAnswer(query), subState, retryIdentity);
+}
+
+/**
+ * meet-app's last answer, as the query holds it.
+ *
+ * A refusal is kept as data rather than only thrown. React Query keeps the last
+ * successful data through a failed fetch, so if a 403 were only an error, the
+ * privileges from before it would still be in the query, and the next held
+ * request would bring them back on screen. As data, the refusal is what is
+ * kept, and only a new answer from meet-app replaces it.
+ */
+type SalesAnswer = { kind: "allowed"; access: SalesAccess } | { kind: "refused"; error: HttpError };
+
+/**
+ * True for a failure that says nothing about the caller's access, because
+ * meet-app never answered: a request held past its timeout, a network failure,
+ * or a 5xx, 408 or 429 from the gateway. A 401 or any other 4xx is an answer.
+ */
+function isUnanswered(error: unknown): boolean {
+  if (error instanceof RequestTimeoutError) return true;
+  if (error instanceof HttpError) return error.status >= 500 || error.status === 408 || error.status === 429;
+  // fetch rejects with a TypeError when there was no response at all.
+  return error instanceof TypeError;
+}
+
+/**
+ * The query, as the Sales gates and page shell read it: data is the caller's
+ * access, and an error is a reason to close Sales.
+ */
+function presentAnswer(query: UseQueryResult<SalesAnswer, Error>): UseQueryResult<SalesAccess, Error> {
+  const answer = query.data;
+  if (answer?.kind === "refused") {
+    return {
+      ...query,
+      data: undefined,
+      isError: true,
+      isSuccess: false,
+      isLoadingError: false,
+      isRefetchError: query.isRefetchError,
+      status: "error" as const,
+      error: answer.error,
+    } as unknown as UseQueryResult<SalesAccess, Error>;
+  }
+  if (query.isError) {
+    if (answer?.kind === "allowed" && isUnanswered(query.error)) {
+      return {
+        ...query,
+        data: answer.access,
+        isError: false,
+        isRefetchError: false,
+        isLoadingError: false,
+        isSuccess: true,
+        status: "success" as const,
+        error: null,
+      } as unknown as UseQueryResult<SalesAccess, Error>;
+    }
+    return { ...query, data: undefined } as unknown as UseQueryResult<SalesAccess, Error>;
+  }
+  return { ...query, data: answer?.access } as unknown as UseQueryResult<SalesAccess, Error>;
 }
 
 /**
@@ -87,11 +210,11 @@ export function useSalesRegions() {
   return useQuery<Regions>({
     queryKey: ["sales-regions", userSub],
     enabled: ready,
-    queryFn: async () => authedGet<Regions>(salesServiceUrls.regions, await getAccessToken(), undefined, echoRead),
+    queryFn: () => meetAppGet<Regions>(salesServiceUrls.regions, getAccessToken, MEET_APP_QUICK_READ),
     // Regions change about never; an hour keeps the filter from re-fetching on
     // every visit to the page.
     staleTime: 60 * 60 * 1000,
-    retry: salesRetry,
+    retry: meetAppRetry,
   });
 }
 
@@ -131,8 +254,8 @@ export function useMeetings(params: MeetingsQueryParams) {
     // no polling: an open page refreshes on a filter, page or search change, or on remount.
     queryKey: ["sales-meetings", userSub, search, region, echoOnly, page, pageSize],
     enabled: ready && enabled,
-    queryFn: async () =>
-      authedGet<MeetingList>(
+    queryFn: () =>
+      meetAppGet<MeetingList>(
         buildMeetingsUrl({
           searchString: search,
           region,
@@ -141,9 +264,8 @@ export function useMeetings(params: MeetingsQueryParams) {
           limit: pageSize,
           offset: page * pageSize,
         }),
-        await getAccessToken(),
-        undefined,
-        echoRead,
+        getAccessToken,
+        MEET_APP_READ,
       ),
     staleTime: 60 * 1000,
     refetchOnMount: true,
@@ -156,7 +278,7 @@ export function useMeetings(params: MeetingsQueryParams) {
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === userSub ? previous : undefined,
     
-    retry: salesRetry,
+    retry: meetAppRetry,
   });
   return foldIdentityError(query, subState, retryIdentity);
 }
@@ -200,7 +322,7 @@ export function useMeetingAttachments(meetingId: number | null) {
  
  * No retry on an answer: the failures here are 404 (playback not configured, or no
  * recording attached yet) and 403 (not your meeting), both final. A timeout is retried
- * once, since it says nothing about the answer.
+ * inside meetAppGet, since it says nothing about the answer.
  */
 export function useRecordingPlayback(meetingId: number | null, recordingId?: number) {
   const { getAccessToken, userSub, ready } = useSalesQueryBasis();
@@ -208,16 +330,15 @@ export function useRecordingPlayback(meetingId: number | null, recordingId?: num
     // The part is in the key: each recording of a call has its own file and its own URL.
     queryKey: ["sales-playback", userSub, meetingId, recordingId ?? null],
     enabled: ready && meetingId !== null,
-    queryFn: async () =>
-      authedGet<PlaybackUrl>(
+    queryFn: () =>
+      meetAppGet<PlaybackUrl>(
         salesServiceUrls.playback(meetingId as number, recordingId),
-        await getAccessToken(),
-        undefined,
-        echoRead,
+        getAccessToken,
+        MEET_APP_QUICK_READ,
       ),
     staleTime: 0,
     gcTime: 0,
-    retry: retryOnTimeout,
+    retry: false,
   });
 }
 
@@ -233,15 +354,14 @@ export function useMeeting(meetingId: number | null) {
   const query = useQuery<Meeting>({
     queryKey: ["sales-meeting", userSub, meetingId],
     enabled: ready && meetingId !== null,
-    queryFn: async () =>
-      authedGet<Meeting>(
+    queryFn: () =>
+      meetAppGet<Meeting>(
         salesServiceUrls.meetingById(meetingId as number),
-        await getAccessToken(),
-        undefined,
-        echoRead,
+        getAccessToken,
+        MEET_APP_QUICK_READ,
       ),
     staleTime: 60 * 1000,
-    retry: salesRetry,
+    retry: meetAppRetry,
   });
   return foldIdentityError(query, subState, retryIdentity);
 }
@@ -252,7 +372,7 @@ export function useMeeting(meetingId: number | null) {
  * `enabled` on a non-null id so nothing is fetched until the tab is openedd.
  *
  * No retry on an answer: the failures are 404 (no timed transcript for this meeting) and
- * 403 (not yours), both final. A timeout is retried once.
+ * 403 (not yours), both final. A timeout is retried inside meetAppGet.
  */
 export function useTranscript(meetingId: number | null, transcriptId?: number) {
   const { getAccessToken, userSub, ready } = useSalesQueryBasis();
@@ -284,16 +404,15 @@ function transcriptQuery(
   return {
     queryKey: ["sales-transcript", userSub, meetingId, transcriptId ?? null],
     enabled: ready && meetingId !== null,
-    queryFn: async () =>
-      authedGet<Transcript>(
+    queryFn: () =>
+      meetAppGet<Transcript>(
         salesServiceUrls.transcript(meetingId as number, transcriptId),
-        await getAccessToken(),
-        undefined,
-        echoRead,
+        getAccessToken,
+        MEET_APP_READ,
       ),
     // A finished meeting's transcript never changes, so it is worth holding for the visit.
     staleTime: 30 * 60 * 1000,
-    retry: retryOnTimeout,
+    retry: false,
   };
 }
 
@@ -303,14 +422,13 @@ export function useSmartNotes(meetingId: number | null, smartNoteId?: number) {
   return useQuery<SmartNotes>({
     queryKey: ["sales-smart-notes", userSub, meetingId, smartNoteId ?? null],
     enabled: ready && meetingId !== null,
-    queryFn: async () =>
-      authedGet<SmartNotes>(
+    queryFn: () =>
+      meetAppGet<SmartNotes>(
         salesServiceUrls.smartNotes(meetingId as number, smartNoteId),
-        await getAccessToken(),
-        undefined,
-        echoRead,
+        getAccessToken,
+        MEET_APP_READ,
       ),
     staleTime: 30 * 60 * 1000,
-    retry: retryOnTimeout,
+    retry: false,
   });
 }

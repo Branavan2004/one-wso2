@@ -88,7 +88,7 @@ export function CardBody<T>({ query, isEmpty, empty, height = 180, children }: {
   height?: number;
   children: (data: T) => ReactNode;
 }) {
-  if (query.isPending) return <Skeleton variant="rectangular" height={height} aria-label="Loading" role="status" sx={{ borderRadius: 1.5 }} />;
+  if (query.isPending) return <Skeleton variant="rectangular" height={height} aria-label="Loading" role="status" sx={{ borderRadius: "14px" }} />;
   if (query.isError || query.data === undefined) {
     return <ErrorNotice error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching}>Couldn&apos;t load these numbers.</ErrorNotice>;
   }

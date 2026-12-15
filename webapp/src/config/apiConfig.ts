@@ -1206,6 +1206,7 @@ export const marketingOpsServiceUrls = {
   // Pick list columns copied from Salesforce (Industry): status (open) and Sync (admin).
   eventsPicklists: `${marketingOpsBackendUrl}/api/events/picklists`,
   eventsPicklistsSync: `${marketingOpsBackendUrl}/api/events/picklists/sync`,
+  eventsTouchSources: `${marketingOpsBackendUrl}/api/events/touch-sources`,
   // Job titles taken as not English, and marking one as English (both admin).
   eventsFlaggedTitles: (q: string) =>
     `${marketingOpsBackendUrl}/api/events/titles/flagged${q ? `?q=${encodeURIComponent(q)}` : ""}`,
@@ -1803,6 +1804,12 @@ export const isacServiceUrls = {
   stageAlertsRun: `${isacBackendUrl}/admin/stage-alerts/run`,
   activitySummary: (params: URLSearchParams) => isacQuery("/activity-logs/summary", params),
   activityLogs: (params: URLSearchParams) => isacQuery("/activity-logs", params),
+  // GET — Salesforce Industry values with their NAICS prefixes.
+  industryMapping: `${isacBackendUrl}/admin/industry-mapping`,
+  // GET — NAICS 2022 codes by code prefix or title, with what each resolves to now.
+  industryNaics: (q: string) => isacQuery("/admin/industry-mapping/naics", new URLSearchParams({ q })),
+  // PUT maps a prefix to an industry (creating or moving it); DELETE unmaps it.
+  industryPrefix: (prefix: string) => `${isacBackendUrl}/admin/industry-mapping/prefixes/${encodeURIComponent(prefix)}`,
   upload: (endpoint: string) => `${isacBackendUrl}/upload/${endpoint}`,
   dataImport: (importId: number) => `${isacBackendUrl}/data-imports/${importId}`,
 };
@@ -2289,10 +2296,63 @@ export const amplifyServiceUrls = {
     `${amplifyBackendUrl}/admin/announcements/${encodeURIComponent(campaignId)}/send`,
   dashboardGlance: `${amplifyBackendUrl}/dashboards/glance`,
   dashboardScorecard: `${amplifyBackendUrl}/dashboards/scorecard`,
+  dashboardInfluence: `${amplifyBackendUrl}/dashboards/influence`,
   connectStart: `${amplifyBackendUrl}/connections/linkedin/start`,
   connectComplete: `${amplifyBackendUrl}/connections/linkedin/complete`,
   connectRemove: `${amplifyBackendUrl}/connections/linkedin`,
   connectDecline: `${amplifyBackendUrl}/connections/linkedin/decline`,
+  // POST an employee's own post, written in Amplify and published on LinkedIn as them (every employee); GET the
+  // caller's own posts with the rules a new one must meet.
+  ownPosts: `${amplifyBackendUrl}/own-posts`,
+  // POST an own post's photo as raw JPEG or PNG bytes (not JSON; up to 5 MB). Answers LinkedIn's image id, which
+  // the JSON `ownPosts` POST then sends as `photo.linkedinImageUrn`.
+  ownPostPhotos: `${amplifyBackendUrl}/own-posts/photos`,
+  myOwnPosts: `${amplifyBackendUrl}/me/own-posts`,
+  // GET the caller's own posts sent for review before writing in Amplify replaced pasting a link.
+  myExternalShares: `${amplifyBackendUrl}/me/external-shares`,
+  // GET every rule version, POST a new value from now on (CAN_POINT_RULES only).
+  poPointRules: `${amplifyBackendUrl}/po/point-rules`,
+  // POST a signed correction, or cancel one ledger row by reference (CAN_ADJUST_POINTS only).
+  poPointsAdjustments: `${amplifyBackendUrl}/po/points/adjustments`,
+  poPointsReverse: (reference: string) => `${amplifyBackendUrl}/po/points/${encodeURIComponent(reference)}/reverse`,
+  // GET people who have used Amplify, by name or email (q, limit; CAN_ADJUST_POINTS only).
+  poPeople: `${amplifyBackendUrl}/po/people`,
+  // GET one person's ledger rows, newest first (page, size). Anyone beyond self and team needs CAN_ADJUST_POINTS.
+  pointsHistory: (employeeId: string) => `${amplifyBackendUrl}/team/${encodeURIComponent(employeeId)}/history`,
+  // GET the caller's standing for a period (period=ALL or YYYY-MM) and their Coins.
+  myPoints: `${amplifyBackendUrl}/me/points`,
+  // POST (no body): captures the caller's default WSO2 Coins wallet with their own token; answers it masked.
+  myCoinsWallet: `${amplifyBackendUrl}/me/coins/wallet`,
+  // GET the points each action earns today (every employee).
+  pointValues: `${amplifyBackendUrl}/point-values`,
+  // GET and PUT the Coins rate, schedule and own-post daily limit (CAN_POINT_RULES only).
+  poSettings: `${amplifyBackendUrl}/po/settings`,
+  // GET and PUT every editable setting, the wallet switch included (CAN_ADMIN only).
+  adminSettings: `${amplifyBackendUrl}/admin/settings`,
+  // POST: the caller opened a post to repost it on LinkedIn themselves (the engagement sync looks for it for 24 h).
+  nativeIntent: (campaignId: string) => `${amplifyBackendUrl}/campaigns/${encodeURIComponent(campaignId)}/native-intent`,
+  // GET the caller's own reposts on LinkedIn and whether each was found (LOOKING, DETECTED, NOT_FOUND).
+  myNativeIntents: `${amplifyBackendUrl}/me/native-intents`,
+  // GET (status and today's calls) and DELETE (disconnect) the company page connection (CAN_ADMIN only).
+  linkedinPage: `${amplifyBackendUrl}/admin/linkedin-page`,
+  linkedinPageConnectStart: `${amplifyBackendUrl}/admin/linkedin-page/connect/start`,
+  linkedinPageConnectComplete: `${amplifyBackendUrl}/admin/linkedin-page/connect/complete`,
+  // GET the ledger rows waiting for the PO team (ACTION_REQUIRED), oldest first (CAN_ADJUST_POINTS only).
+  poPointsActionRequired: `${amplifyBackendUrl}/po/points/action-required`,
+  // POST {status: HELD} clears an action-required row; it then converts to Coins without another check.
+  // GET (status) and DELETE (turn off) the caller's Reach consent: Amplify reads the analytics of their own posts.
+  reachConnection: `${amplifyBackendUrl}/me/connections/reach`,
+  reachConnectStart: `${amplifyBackendUrl}/me/connections/reach/start`,
+  reachConnectComplete: `${amplifyBackendUrl}/me/connections/reach/complete`,
+  // GET/PUT {allowed, version?}: whether colleagues may tag the caller in their posts (opt-in, ADR-052).
+  mentionConsent: `${amplifyBackendUrl}/me/mention-consent`,
+  // GET ?q=: who the caller can tag (colleagues who allow it, the company page); names and teams only.
+  mentions: `${amplifyBackendUrl}/mentions`,
+  referral: `${amplifyBackendUrl}/me/referral`,
+  referralColleagues: `${amplifyBackendUrl}/referral/colleagues`,
+  // POST {reasonCode, note?}: removes an invalid engagement (reverses its points, never scored again).
+  poPointsRemove: (reference: string) => `${amplifyBackendUrl}/po/points/${encodeURIComponent(reference)}/remove`,
+  poPointsSettlement: (reference: string) => `${amplifyBackendUrl}/po/points/${encodeURIComponent(reference)}/settlement`,
 };
 
 // ---------------------------------------------------------------------------
@@ -2490,8 +2550,7 @@ const encodeSegment = (value: string | number): string => encodeURIComponent(Str
 
 // Procurement — Me → Procurement, purchase requests through to Procurement
 // assignment. Its own backend, version segment included. Unset means "not
-// connected": its pages say so and make no requests. Gated as a whole by the
-// `procurement` preview flag as well (previewFeatures.ts).
+// connected": its pages say so and make no requests.
 export const procurementBackendUrl: string = stripTrailingSlashes(
   window.config?.ONE_WSO2_PROCUREMENT_BACKEND_URL ?? "",
 );
@@ -2535,10 +2594,20 @@ export const procurementServiceUrls = {
     `${procurementBackendUrl}/directory/employees?query=${encodeSegment(query)}${leadsOnly ? "&leadsOnly=true" : ""}`,
   requests: (limit: number, offset = 0): string =>
     `${procurementBackendUrl}/requests?limit=${encodeSegment(limit)}${offset > 0 ? `&offset=${encodeSegment(offset)}` : ""}`,
-  approvals: (limit: number, status?: string, offset = 0): string =>
-    `${procurementBackendUrl}/approvals?limit=${encodeSegment(limit)}${status ? `&status=${encodeSegment(status)}` : ""}${offset > 0 ? `&offset=${encodeSegment(offset)}` : ""}`,
-  teamQueue: (limit: number, status?: string, priority?: string, offset = 0, assignee?: string): string =>
-    `${procurementBackendUrl}/procurement/requests?limit=${encodeSegment(limit)}${status ? `&status=${encodeSegment(status)}` : ""}${priority ? `&priority=${encodeSegment(priority)}` : ""}${assignee ? `&assignee=${encodeSegment(assignee)}` : ""}${offset > 0 ? `&offset=${encodeSegment(offset)}` : ""}`,
+  approvals: (limit: number, status?: string, offset = 0, search?: string): string =>
+    `${procurementBackendUrl}/approvals?limit=${encodeSegment(limit)}${status ? `&status=${encodeSegment(status)}` : ""}${search ? `&search=${encodeSegment(search)}` : ""}${offset > 0 ? `&offset=${encodeSegment(offset)}` : ""}`,
+  teamQueue: (
+    limit: number,
+    status?: string,
+    priority?: string,
+    offset = 0,
+    assignee?: string,
+    search?: string,
+    category?: string,
+    businessUnit?: string,
+    region?: string,
+  ): string =>
+    `${procurementBackendUrl}/procurement/requests?limit=${encodeSegment(limit)}${status ? `&status=${encodeSegment(status)}` : ""}${priority ? `&priority=${encodeSegment(priority)}` : ""}${assignee ? `&assignee=${encodeSegment(assignee)}` : ""}${search ? `&search=${encodeSegment(search)}` : ""}${category ? `&category=${encodeSegment(category)}` : ""}${businessUnit ? `&businessUnit=${encodeSegment(businessUnit)}` : ""}${region ? `&region=${encodeSegment(region)}` : ""}${offset > 0 ? `&offset=${encodeSegment(offset)}` : ""}`,
   assignRequest: (requestId: string, email?: string): string =>
     `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/assign${email ? `/${encodeSegment(email)}` : ""}`,
   unassignRequest: (requestId: string): string => `${procurementBackendUrl}/requests/${encodeSegment(requestId)}/unassign`,
@@ -2693,6 +2762,11 @@ export const cado2ServiceUrls = {
   approvalOnBehalf: (quoteId: number, version: number, stepId: number): string =>
     `${cado2BackendUrl}/quotes/${encodeSegment(quoteId)}/versions/${encodeSegment(version)}/approval/steps/${encodeSegment(stepId)}/approve-on-behalf`,
   approvalInbox: `${cado2BackendUrl}/approvals/inbox`,
+  /** D195: the caller's own decisions, a page at a time; only the set parameters are sent. */
+  approvalDecided: (p: Record<string, string>): string => {
+    const q = new URLSearchParams(Object.entries(p).filter(([, v]) => v !== ""));
+    return `${cado2BackendUrl}/approvals/decided?${q.toString()}`;
+  },
   approvalMatrix: `${cado2BackendUrl}/admin/approval-matrix`,
   approvalMatrixChanges: `${cado2BackendUrl}/admin/approval-matrix/changes`,
   approvalMatrixProducts: `${cado2BackendUrl}/admin/approval-matrix/products`,
@@ -3029,6 +3103,16 @@ export const flightDeckServiceUrls = {
   // A POST that only reads. The backend takes the text, or the tags, in the query string.
   searchByText: (text: string): string => `${smartSearchBackendUrl}/search-content?userInput=${encodeURIComponent(text)}`,
   filterByTags: (tags: string[]): string => `${smartSearchBackendUrl}/filter-content?${tags.map((t) => `inputTags=${encodeURIComponent(t)}`).join("&")}`,
+  // Sales journeys: one per product. The journey and its stages, a stage's written sections (PUT replaces them all), and the stage order (PUT).
+  journeyProducts: (): string => `${smartSearchBackendUrl}/products`,
+  journeyProduct: (code: string): string => `${smartSearchBackendUrl}/products/${encodeURIComponent(code)}`,
+  journey: (code: string): string => `${smartSearchBackendUrl}/products/${encodeURIComponent(code)}/journey`,
+  journeyProductContents: (code: string, limit: number, offset: number): string => `${smartSearchBackendUrl}/products/${encodeURIComponent(code)}/contents?limit=${limit}&offset=${offset}`,
+  journeyStages: (code: string): string => `${smartSearchBackendUrl}/products/${encodeURIComponent(code)}/journey/stages`,
+  journeyStage: (code: string, stageKey: string): string => `${smartSearchBackendUrl}/products/${encodeURIComponent(code)}/journey/stages/${encodeURIComponent(stageKey)}`,
+  journeyStageItems: (code: string, stageKey: string): string => `${smartSearchBackendUrl}/products/${encodeURIComponent(code)}/journey/stages/${encodeURIComponent(stageKey)}/items`,
+  journeyStageSections: (code: string, stageKey: string): string => `${smartSearchBackendUrl}/products/${encodeURIComponent(code)}/journey/stages/${encodeURIComponent(stageKey)}/sections`,
+  journeyStageOrder: (code: string): string => `${smartSearchBackendUrl}/products/${encodeURIComponent(code)}/journey/stages/order`,
   routes: (): string => `${smartSearchBackendUrl}/routes`,
   route: (routeId: number): string => `${smartSearchBackendUrl}/routes/${routeId}`,
   // PATCH moves pages (with the pages under them) under another page: { newParentId, routeIds }.
@@ -3057,6 +3141,22 @@ export const flightDeckServiceUrls = {
   publishHomeLayout: (basedOn: string): string => `${smartSearchBackendUrl}/admin/home-layout?basedOn=${encodeURIComponent(basedOn)}`,
   // The Home quick links and cards that go when that page, section or content is deleted.
   homeUsage: (kind: "routeId" | "sectionId" | "contentId", id: number): string => `${smartSearchBackendUrl}/admin/home-usage?${kind}=${id}`,
+  // Sales journeys: the products and one product's published journey (anyone), and the admin side of the same.
+  generatedJourneyProducts: (): string => `${smartSearchBackendUrl}/journey/products`,
+  generatedJourneyProduct: (routeId: number): string => `${smartSearchBackendUrl}/journey/products/${routeId}`,
+  adminJourney: (routeId: number): string => `${smartSearchBackendUrl}/admin/journey/products/${routeId}`,
+  adminJourneySections: (routeId: number): string => `${smartSearchBackendUrl}/admin/journey/products/${routeId}/sections`,
+  adminJourneyOrder: (routeId: number): string => `${smartSearchBackendUrl}/admin/journey/products/${routeId}/order`,
+  adminJourneySection: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}`,
+  adminJourneyContents: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/contents`,
+  adminJourneyGenerate: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/generate`,
+  adminJourneyPublish: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/publish`,
+  adminJourneyUnpublish: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/unpublish`,
+  adminJourneySize: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/size`,
+  adminJourneySummarize: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/summarize`,
+  adminJourneyMedia: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/media`,
+  adminJourneyDraft: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/draft`,
+  adminJourneyUndo: (sectionId: number): string => `${smartSearchBackendUrl}/admin/journey/sections/${sectionId}/undo`,
   pin: (): string => `${smartSearchBackendUrl}/users/me/pinned-contents`,
   unpin: (contentId: number): string => `${smartSearchBackendUrl}/users/me/pinned-contents/${contentId}`,
   // The backend flips the caller's like each time this is called.
@@ -3116,6 +3216,10 @@ export const misArrServiceUrls = {
   // endpoint as the drill-down dialog's `/arr-summary/customers`, despite both
   // returning customers — this one is the table's rows.
   accounts: `${misArrBackendUrl}/accounts`,
+  // Bookings, discount and net bookings by placement year, for Top Line's Discounts
+  // Provided tab. The service refuses it to anyone outside its role list and while the
+  // tab is switched off, so a 403 or 404 here is an answer, not an absence of data.
+  discountSummary: `${misArrBackendUrl}/opportunities/discount-summary`,
   // The customers behind ONE figure in a Build — the drill-down dialog. Takes
   // the clicked row and column in its body, so one call per opened figure.
   drillDownCustomers: `${misArrBackendUrl}/arr-summary/customers`,
@@ -3302,10 +3406,15 @@ export const swagStoreServiceUrls = {
     dashboard: `${swagStoreBackendUrl}/admin/dashboard`,
     /** POST with filters, so search text never goes into a URL. `Accept: text/csv` exports the same rows. */
     ordersSearch: `${swagStoreBackendUrl}/admin/orders/search`,
+    /** CSV reports over paid orders: POSTs, so an e-mail address never goes into a URL. */
+    report: (name: "product-sales" | "user-purchases" | "top-spenders"): string =>
+      `${swagStoreBackendUrl}/admin/reports/${name}`,
     order: (orderNo: string): string => `${swagStoreBackendUrl}/admin/orders/${encodeURIComponent(orderNo)}`,
     orderNotes: (orderNo: string): string =>
       `${swagStoreBackendUrl}/admin/orders/${encodeURIComponent(orderNo)}/notes`,
     pickupOffices: `${swagStoreBackendUrl}/admin/pickup-offices`,
+    /** HR's office list; pickup offices are picked from it. */
+    hrOffices: `${swagStoreBackendUrl}/admin/hr-offices`,
     pickupOffice: (id: string): string => `${swagStoreBackendUrl}/admin/pickup-offices/${encodeURIComponent(id)}`,
     products: `${swagStoreBackendUrl}/admin/products`,
     product: (id: string): string => `${swagStoreBackendUrl}/admin/products/${encodeURIComponent(id)}`,
@@ -3338,6 +3447,9 @@ export function isRewardsBackendConfigured(): boolean {
   return Boolean(rewardsBackendUrl);
 }
 
+/** The path segment of each kind of catalog item in the admin routes. */
+export type RewardsCatalogSegment = "categories" | "subcategories" | "activities";
+
 /** Every endpoint of the Rewards backend. Path parameters are encoded here. */
 export const rewardsServiceUrls = {
   /** The caller and what HR says about them. 403 `not_wso2` outside WSO2. */
@@ -3361,6 +3473,64 @@ export const rewardsServiceUrls = {
   /** POST withdraws a waiting claim. */
   claimWithdrawal: (claimNo: string): string =>
     `${rewardsBackendUrl}/claims/${encodeURIComponent(claimNo)}/withdrawal`,
+  /** The waiting claims routed to the caller; any signed-in WSO2 employee may ask, and it may be empty. */
+  approvalsQueue: `${rewardsBackendUrl}/approvals/queue`,
+  /** Every waiting claim but the caller's own. People Operations only: 403 for anyone else. */
+  approvalsWaiting: `${rewardsBackendUrl}/approvals/waiting`,
+  /** The claims the caller approved or rejected, newest decision first; any signed-in WSO2 employee may ask. */
+  approvalsDecided: `${rewardsBackendUrl}/approvals/decided`,
+  /**
+   * One claim as its approver sees it, with the claimant. Any signed-in WSO2 employee may ask, but the backend
+   * answers 404 for a claim the caller may not open: People Operations may open any claim but their own, and
+   * otherwise only the approver it was routed to, or the one who decided it, may. A claim of the caller's own
+   * is a 403 `own_claim`.
+   */
+  approvalClaim: (claimNo: string): string => `${rewardsBackendUrl}/approvals/claims/${encodeURIComponent(claimNo)}`,
+  /**
+   * POST approves a waiting claim the caller may decide, with the version they saw, and answers at once with the
+   * claim APPROVED and its payment PENDING: the backend's retry job pays it within a minute.
+   */
+  approvalApproval: (claimNo: string): string =>
+    `${rewardsBackendUrl}/approvals/claims/${encodeURIComponent(claimNo)}/approval`,
+  /** POST rejects a waiting claim the caller may decide, with the version they saw and a reason. */
+  approvalRejection: (claimNo: string): string =>
+    `${rewardsBackendUrl}/approvals/claims/${encodeURIComponent(claimNo)}/rejection`,
+  /**
+   * The payments of approved claims, for People Operations: `?status=PENDING|FAILED|PAID&limit=&offset=`. With no
+   * status, the open ones (PENDING and FAILED). Anyone else is a 403.
+   */
+  adminPayments: `${rewardsBackendUrl}/admin/payments`,
+  /**
+   * POST `{}` queues the claim's payment for the retry job, which pays it within a minute, and answers 200 at once
+   * with the payment as it stands (still FAILED, or PENDING). 409 `already_paid` or `payment_in_progress` when it is
+   * not theirs to retry. People Operations only.
+   */
+  adminPaymentRetry: (claimNo: string): string =>
+    `${rewardsBackendUrl}/admin/payments/${encodeURIComponent(claimNo)}/retry`,
+  /** The treasury wallet Rewards pays from, its balance and whether it is low. People Operations only. */
+  adminTreasury: `${rewardsBackendUrl}/admin/treasury`,
+  /** The whole catalog for its managers: retired items too, each with its version. Catalog Managers only. */
+  adminCatalog: `${rewardsBackendUrl}/admin/catalog`,
+  /** The catalog's change history, newest first; `?entityType=&entityId=&limit=&offset=`. Catalog Managers only. */
+  adminCatalogAudit: `${rewardsBackendUrl}/admin/catalog/audit`,
+  /** POST adds a category at the end of the shelf. */
+  adminCategories: `${rewardsBackendUrl}/admin/categories`,
+  /** POST adds a sub-category at the end of its category. */
+  adminSubcategories: `${rewardsBackendUrl}/admin/subcategories`,
+  /** POST adds an activity at the end of its sub-category. */
+  adminActivities: `${rewardsBackendUrl}/admin/activities`,
+  /** PUT replaces the item's fields; DELETE removes it (`?version=`). */
+  adminCatalogItem: (segment: RewardsCatalogSegment, id: string): string =>
+    `${rewardsBackendUrl}/admin/${segment}/${encodeURIComponent(id)}`,
+  /** POST `{direction}` swaps the item with the sibling before or after it. Names no version. */
+  adminCatalogMove: (segment: RewardsCatalogSegment, id: string): string =>
+    `${rewardsBackendUrl}/admin/${segment}/${encodeURIComponent(id)}/move`,
+  /** POST `{version}` takes the item off the claim form. */
+  adminCatalogRetirement: (segment: RewardsCatalogSegment, id: string): string =>
+    `${rewardsBackendUrl}/admin/${segment}/${encodeURIComponent(id)}/retirement`,
+  /** POST `{version}` puts a retired item back on the claim form. */
+  adminCatalogRestoration: (segment: RewardsCatalogSegment, id: string): string =>
+    `${rewardsBackendUrl}/admin/${segment}/${encodeURIComponent(id)}/restoration`,
 };
 
 // Novera, WSO2's digital assistant: the agent orchestrator, called directly

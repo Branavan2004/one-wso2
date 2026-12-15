@@ -19,8 +19,10 @@ import { Stack } from "@wso2/oxygen-ui";
 import ScopeSwitch from "../../components/ScopeSwitch";
 import PerspectiveHeader from "@components/perspective-header/PerspectiveHeader";
 import { useAsgardeoUser } from "@hooks/useAsgardeoUser";
+import ApprovalFlowSection from "../components/ApprovalFlowSection";
 import MyCallsSection from "../components/MyCallsSection";
 import MyDealsSection from "../components/MyDealsSection";
+import QuotesSection from "../components/QuotesSection";
 import { GlobalDealsSection, RegionDealsSection } from "../components/TeamDealsSection";
 import { salesDashboardDate, salesGreeting } from "../util/salesGreeting";
 
@@ -73,11 +75,15 @@ export default function SalesOverviewPage() {
           <>
             <MyDealsSection now={now} />
             <MyCallsSection now={now} />
+            <QuotesSection now={now} />
           </>
         ) : view === "region" ? (
           <RegionDealsSection now={now} />
         ) : (
-          <GlobalDealsSection now={now} />
+          <>
+            <GlobalDealsSection now={now} />
+            <ApprovalFlowSection />
+          </>
         )}
       </Stack>
     </>

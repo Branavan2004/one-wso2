@@ -57,6 +57,7 @@ export const misPaths = {
   qrrBuild: `${MIS_PATH}/qrr-build`,
   mrrBuild: `${MIS_PATH}/mrr-build`,
   portfolio: `${MIS_PATH}/portfolio`,
+  topLineAnalysis: `${MIS_PATH}/top-line-analysis`,
   legacyAnalysis: `${MIS_PATH}/analysis`,
 } as const;
 
@@ -76,7 +77,7 @@ export const MIS_BUILD_PATH_BY_PERIOD: Readonly<Record<MisPeriod, string>> = {
   [MIS_PERIODS.MONTHLY]: misPaths.mrrBuild,
 };
 
-// Only the screens that HAVE a route are listed, and all four do. Listing
+// Only the screens that HAVE a route are listed, and all of them do. Listing
 // one early is not harmless: the rail renders every visible child of a group
 // whether or not it carries a path, and a pathless one falls through SideRail's
 // onSelect to scrollToSection() — a no-op anywhere but the perspective's own
@@ -93,9 +94,9 @@ export const MIS_APPS: readonly MenuApp[] = [
     name: "MIS",
     icon: ChartNoAxesCombinedIcon,
     purpose: "Company recurring revenue, and how it moved over a period.",
-    // Stay a group: an ARR reader has three or four rows depending on the ARR
-    // Analysis flag, and a group that collapsed to a leaf for one of them would
-    // teach a shape that changes under them. The case appMenu.ts names for this
+    // Stay a group: a reader has between one and three rows depending on the
+    // privileges they hold and the ARR Analysis flag, and a group that collapsed
+    // to a leaf for one of them would teach a shape that changes under them. The case appMenu.ts names for this
     // flag. The Flash Dashboard is not here — it stays in the MIS app.
     alwaysGroup: true,
     items: [
@@ -121,6 +122,15 @@ export const MIS_APPS: readonly MenuApp[] = [
         desc: "Current ARR by partner model, region and industry, over an account-level table.",
         requires: ["admin"],
         path: misPaths.portfolio,
+      },
+      // Gated on the Top Line privilege, not the ARR one: a person may hold
+      // either alone, so this row can be the only one a reader has.
+      {
+        id: "mis-top-line",
+        label: "Top Line Analysis",
+        desc: "ARR and customer trends over closed years and quarters.",
+        requires: ["admin"],
+        path: misPaths.topLineAnalysis,
       },
     ],
   },

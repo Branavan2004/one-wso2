@@ -87,8 +87,8 @@ function show(status: string, answers = {}) {
       cycle={cycle}
       rating={rating(status)}
       selfReview={{ ...selfReview, employeeStatus: status, answers }}
-      workEmail="me@wso2.com"
-      leadEmail="lead@wso2.com"
+      workEmail="me@example.com"
+      leadEmail="lead@example.com"
     />,
   );
 }
@@ -168,7 +168,7 @@ describe("ParSelfReviewForm", () => {
     show("DRAFT", { impact: "Shipped it", growth: "Learnt it" });
     fireEvent.click(screen.getByRole("button", { name: "Share with lead" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "If you share this review, your feedback will be made available to lead@wso2.com. Do you wish to continue?",
+      "If you share this review, your feedback will be made available to lead@example.com. Do you wish to continue?",
     );
   });
 
@@ -232,8 +232,8 @@ describe("ParSelfReviewForm", () => {
         cycle={{ ...cycle, parEmployeeDeadline: "2000-01-01" }}
         rating={{ ...rating("DRAFT", "SHARED"), parLeadComment: "PHA+R29vZDwvcD4=" } as ParRating}
         selfReview={{ ...selfReview, employeeStatus: "DRAFT", answers: { impact: "Shipped it" } }}
-        workEmail="me@wso2.com"
-        leadEmail="lead@wso2.com"
+        workEmail="me@example.com"
+        leadEmail="lead@example.com"
       />,
     );
     expect(screen.queryByText("Shipped it")).not.toBeInTheDocument();
@@ -270,12 +270,13 @@ describe("ParSelfReviewForm", () => {
     expect(screen.getByText(/Impact this cycle is too long/)).toBeInTheDocument();
   });
 
-  it("shows how long an answer is only once it's near its limit, formatting not counted", () => {
+  it("shows how long each answer is from the start, formatting not counted", () => {
     vi.useFakeTimers();
     show("DRAFT");
+    expect(screen.getAllByText("0 of 10,000 characters")).toHaveLength(2);
     const impact = screen.getByRole("textbox", { name: "Impact this cycle" });
-    fireEvent.change(impact, { target: { value: `<p><strong>${"x".repeat(8999)}</strong></p>` } });
-    expect(screen.queryByText(/of 10,000 characters/)).not.toBeInTheDocument();
+    fireEvent.change(impact, { target: { value: "<p><strong>Shipped</strong> it</p>" } });
+    expect(screen.getByText("10 of 10,000 characters")).toBeInTheDocument();
     fireEvent.change(impact, { target: { value: `<p><strong>${"x".repeat(10000)}</strong></p>` } });
     expect(screen.getByText("10,000 of 10,000 characters")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1500));

@@ -23,9 +23,10 @@ import { httpRetry } from "@api/errors";
 import { cado2ServiceUrls } from "@config/apiConfig";
 import { foldIdentityError } from "@hooks/useAsgardeoSub";
 import { useCado2Basis } from "./cado2Basis";
+import type { ApprovalRole } from "../approvals/api/approvalTypes";
 
 /** CadO2 roles, as returned by the backend. */
-export type Cado2Role = "SALES" | "ADMIN";
+export type Cado2Role = "SALES" | "ADMIN" | "INSIGHTS";
 
 /** GET /me. */
 export interface Cado2Me {
@@ -36,7 +37,7 @@ export interface Cado2Me {
   readonly approverRoles: readonly string[];
   /** Sales regions the caller approves in, e.g. "NA" (D13). */
   readonly regions?: readonly string[];
-  /** Admin, Deal Desk and the roles above it see Insights (D105). */
+  /** Deal Desk and the roles above it (D105), or the INSIGHTS role (D199), see Insights. */
   readonly canViewInsights?: boolean;
 }
 
@@ -67,7 +68,22 @@ export interface Cado2Access {
   canApprove: boolean;
   isAdmin: boolean;
   canViewInsights: boolean;
+  /**
+   * Insights links to quotes' own pages (D199): SALES, Deal Desk, or a senior approver who sees
+   * Insights by role (D105). Everyone else who sees Insights has it from the
+   * INSIGHTS role (alone, or with Admin or a role like Legal that opens only quotes with its own
+   * step), so Insights shows them the quote number and summary without a link that would fail.
+   */
+  canOpenQuotes: boolean;
 }
+
+/**
+ * The approval roles that see Insights by role (D105), as the backend's insights.CanView. Typed
+ * against ApprovalRole so a renamed role fails the type check instead of drifting silently.
+ */
+const INSIGHTS_APPROVER_ROLES: readonly string[] = [
+  "DEAL_DESK", "REGIONAL_DIRECTOR", "AREA_GM", "CRO", "CHIEF_OF_STAFF", "CFO", "CEO",
+] satisfies readonly ApprovalRole[];
 
 export function cado2Access(me: Cado2Me | undefined): Cado2Access {
   const roles = me?.roles ?? [];
@@ -82,5 +98,6 @@ export function cado2Access(me: Cado2Me | undefined): Cado2Access {
     canApprove: (me?.approverRoles.length ?? 0) > 0,
     isAdmin,
     canViewInsights: me?.canViewInsights === true,
+    canOpenQuotes: canQuote || (me?.approverRoles.some((r) => INSIGHTS_APPROVER_ROLES.includes(r)) ?? false),
   };
 }

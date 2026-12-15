@@ -69,6 +69,8 @@ export interface EventDetails {
 export interface SocialDetails {
   platform?: string;
   handle?: string;
+  // Plain text from the issue body, line breaks kept.
+  caption?: string;
 }
 
 export interface EmailDetails {

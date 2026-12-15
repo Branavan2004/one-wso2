@@ -38,7 +38,7 @@ function TrendTooltip({ active, payload, metrics, colors, unit }: { active?: boo
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
   return (
-    <Box sx={{ bgcolor: "background.default", border: 1, borderColor: "divider", borderRadius: 1, px: 1.5, py: 1, fontSize: 12, maxWidth: 280, minWidth: 170 }}>
+    <Box sx={{ bgcolor: "background.default", border: 1, borderColor: "divider", borderRadius: "12px", px: 1.5, py: 1, fontSize: 12, maxWidth: 280, minWidth: 170 }}>
       <Typography variant="caption" component="div" color="text.secondary">{p.title}</Typography>
       {metrics.map((m) => {
         const v = m.pick(p);

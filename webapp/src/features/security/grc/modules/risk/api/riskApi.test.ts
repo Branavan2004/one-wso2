@@ -14,10 +14,15 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AddRiskFormValues } from "../pages/add-risk/types";
 import { categoryBasis, likelihoodBasis, actionPlanBasis } from "../pages/add-risk/suggestionBasis";
-import { buildCreateRiskPayload } from "./riskApi";
+import {
+  buildCreateRiskPayload,
+  completeQuarterlyReview,
+  fetchQuarterlyReviews,
+  previewQuarterlyReview,
+} from "./riskApi";
 
 const formValues = (riskAcceptor: AddRiskFormValues["riskAcceptor"]): AddRiskFormValues =>
   ({
@@ -116,5 +121,42 @@ describe("buildCreateRiskPayload — AI suggestions", () => {
     expect(payload.ai_category_suggestion).toBeUndefined();
     expect(payload.ai_likelihood_suggestion).toBeUndefined();
     expect(payload.ai_action_plan_suggestion).toBeUndefined();
+  });
+});
+
+describe("quarterly review API", () => {
+  const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
+  const status = (code: number, body: unknown = {}) =>
+    ({ ok: false, status: code, statusText: "err", json: async () => body }) as Response;
+
+  it("lists the registers, and treats a 404 (feature off) as none", async () => {
+    const authFetch = vi.fn().mockResolvedValueOnce(ok({ registers: [{ register_id: 3 }] })).mockResolvedValueOnce(status(404));
+    expect(await fetchQuarterlyReviews(authFetch)).toEqual([{ register_id: 3 }]);
+    expect(await fetchQuarterlyReviews(authFetch)).toEqual([]);
+    expect(String(authFetch.mock.calls[0][0])).toMatch(/\/api\/v1\/risks\/quarterly-reviews$/);
+  });
+
+  it("does not hide a real failure behind an empty list", async () => {
+    const authFetch = vi.fn().mockResolvedValue(status(500, { message: "boom" }));
+    await expect(fetchQuarterlyReviews(authFetch)).rejects.toThrow("boom");
+  });
+
+  it("previews with a GET and completes with a POST, to the register/year/quarter path", async () => {
+    const authFetch = vi.fn().mockResolvedValue(ok({}));
+    await previewQuarterlyReview(authFetch, 3, 2026, "Q4");
+    await completeQuarterlyReview(authFetch, 3, 2026, "Q4");
+
+    expect(String(authFetch.mock.calls[0][0])).toMatch(/\/quarterly-reviews\/3\/2026\/Q4\/preview$/);
+    expect(authFetch.mock.calls[0][1]).toBeUndefined();
+    expect(String(authFetch.mock.calls[1][0])).toMatch(/\/quarterly-reviews\/3\/2026\/Q4\/complete$/);
+    expect(authFetch.mock.calls[1][1]).toMatchObject({ method: "POST" });
+  });
+
+  it("carries the HTTP status on a refusal, so the UI can tell a 409 from a 502", async () => {
+    const authFetch = vi.fn().mockResolvedValue(status(409, { message: "already completed" }));
+    await expect(completeQuarterlyReview(authFetch, 3, 2026, "Q4")).rejects.toMatchObject({
+      message: "already completed",
+      status: 409,
+    });
   });
 });

@@ -42,6 +42,7 @@ import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useDocumentTitle } from "@hooks/useDocumentTitle";
 import { visuallyHidden } from "@utils/visuallyHidden";
 import type { SwagStoreAdminProduct, SwagStoreAdminVariant, SwagStoreProductStatus } from "../../api/swagStoreTypes";
+import FlashAlert, { FLASH_LONG_MS } from "../../components/FlashAlert";
 import TintedChip from "../../components/TintedChip";
 import { formatCivilDate, formatInstant } from "../../util/civilDate";
 import { formatCoins } from "../../util/coins";
@@ -101,9 +102,12 @@ export default function ProductEditorPage(): JSX.Element {
 }
 
 function Editor({ product }: { product: SwagStoreAdminProduct | undefined }): JSX.Element {
-  const [stockSaved, setStockSaved] = useState<string>();
-  // Here, not in OptionsEditor: new options remount it, and the notice must outlive that.
-  const [optionsSaved, setOptionsSaved] = useState(false);
+  // Numbered per save: the notice is keyed by it, so each save gets its own full time, even with the same message.
+  const [stockSaved, setStockSaved] = useState<{ readonly message: string; readonly id: number }>();
+  const onStockSaved = (message: string) => setStockSaved((last) => ({ message, id: (last?.id ?? 0) + 1 }));
+  // Here, not in OptionsEditor: new options remount it, and the notice must outlive that. Numbered per save, like
+  // the stock notice, so each save gets its own full time.
+  const [optionsSaved, setOptionsSaved] = useState<number>();
   // Here, not in BasicsForm, so the header can tell when the basics differ from the saved product.
   const [form, setForm] = useState<ProductForm>(() => (product ? productFormOf(product) : EMPTY_PRODUCT_FORM));
   const basicsUnsaved =
@@ -119,21 +123,22 @@ function Editor({ product }: { product: SwagStoreAdminProduct | undefined }): JS
           <OptionsEditor
             key={JSON.stringify(product.options)}
             product={product}
-            onSaved={() => setOptionsSaved(true)}
-            onEdit={() => setOptionsSaved(false)}
+            onSaved={() => setOptionsSaved((last) => (last ?? 0) + 1)}
+            onEdit={() => setOptionsSaved(undefined)}
           />
-          {optionsSaved && (
-            <Alert severity="success" role="status" onClose={() => setOptionsSaved(false)}>
+          {optionsSaved !== undefined && (
+            <FlashAlert key={optionsSaved} onDismiss={() => setOptionsSaved(undefined)}>
               Options saved. The variants below match them.
-            </Alert>
+            </FlashAlert>
           )}
           <Divider />
           {stockSaved && (
-            <Alert severity="success" role="status" onClose={() => setStockSaved(undefined)}>
-              {stockSaved}
-            </Alert>
+            // The long time: "Stock saved. 3 people waiting for it were emailed." takes more than two seconds to read.
+            <FlashAlert key={stockSaved.id} ms={FLASH_LONG_MS} onDismiss={() => setStockSaved(undefined)}>
+              {stockSaved.message}
+            </FlashAlert>
           )}
-          <VariantTable product={product} onStockSaved={setStockSaved} />
+          <VariantTable product={product} onStockSaved={onStockSaved} />
         </>
       ) : (
         <Typography variant="body2" color="text.secondary">
@@ -391,9 +396,7 @@ function BasicsForm({ product, form, setForm }: BasicsFormProps): JSX.Element {
       </FormControl>
       {save.isError && <Alert severity="error">{messageFor(save.error)}</Alert>}
       {update.isSuccess && product && savedInput === currentInput && (
-        <Alert severity="success" role="status">
-          Saved.
-        </Alert>
+        <FlashAlert onDismiss={() => setSavedInput(null)}>Saved.</FlashAlert>
       )}
       <Box>
         <Button type="submit" variant="contained" disabled={!canSave} startIcon={save.isPending ? <CircularProgress size={16} color="inherit" /> : undefined}>

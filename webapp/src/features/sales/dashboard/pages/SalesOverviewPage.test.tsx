@@ -18,6 +18,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const user = vi.hoisted(() => ({ ready: true, givenName: "Alex" as string | undefined }));
+vi.mock("../components/QuotesSection", () => ({
+  default: ({ now }: { now: Date }) => <div>my quotes {now.getDate()}</div>,
+}));
+vi.mock("../components/ApprovalFlowSection", () => ({ default: () => <div>approval flow</div> }));
 vi.mock("@hooks/useAsgardeoUser", () => ({
   useAsgardeoUser: () => ({ ready: user.ready, givenName: user.givenName, initials: "A" }),
 }));
@@ -113,9 +117,12 @@ describe("SalesOverviewPage", () => {
     expect(screen.getByText(/^region deals \d+$/)).toBeInTheDocument();
     expect(screen.queryByText(/^my deals \d+$/)).not.toBeInTheDocument();
     expect(screen.queryByText(/^my calls \d+$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^my quotes \d+$/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Global" }));
     expect(screen.getByText(/^global deals \d+$/)).toBeInTheDocument();
+    expect(screen.getByText("approval flow")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "My deals" }));
     expect(screen.getByText(/^my calls \d+$/)).toBeInTheDocument();
+    expect(screen.getByText(/^my quotes \d+$/)).toBeInTheDocument();
   });
 });

@@ -69,6 +69,10 @@ vi.mock("../api/useFlightDeckHome", () => ({
 }));
 
 import FlightDeckHomePage from "./FlightDeckHomePage";
+import { aiJourneyOn, restoreFlags, setAiJourney } from "../testFlags";
+
+beforeEach(aiJourneyOn);
+afterEach(restoreFlags);
 
 const content = (id: number, over: Partial<FlightDeckContent> = {}): FlightDeckContent => ({
   contentId: id,
@@ -133,7 +137,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("Flight Deck Home", () => {
   it("shows the hero, the quick links, the feed and the customers", () => {
     renderPage();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/how can i help\s*you win\?/i);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/what’s your\s*mission today\?/i);
     expect(screen.getByRole("search")).toBeInTheDocument();
     for (const name of ["My Board", "Products", "Sales journeys"]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
@@ -146,7 +150,7 @@ describe("Flight Deck Home", () => {
   it("shows Today's briefing with six cards, in order, and placeholders for the ones not set up or built yet", () => {
     renderPage();
     expect(screen.getByText("Today's briefing")).toBeInTheDocument();
-    expect(screen.getAllByText("Coming soon")).toHaveLength(4);
+    expect(screen.getAllByText("Coming soon")).toHaveLength(3);
     for (const label of ["Launch", "Event hub", "Must-reads", "Deal win", "Sales journey"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
@@ -158,7 +162,7 @@ describe("Flight Deck Home", () => {
   it("asks Smart Search with what was typed, trimmed", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByRole("textbox", { name: "Ask Flight Deck" }), "  beat competitor a  ");
+    await user.type(screen.getByRole("textbox", { name: "Ask your Wingman anything" }), "  beat competitor a  ");
     await user.click(screen.getByRole("button", { name: "Ask" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/sales/flight-deck/search?q=beat%20competitor%20a");
   });
@@ -166,7 +170,7 @@ describe("Flight Deck Home", () => {
   it("does nothing for a blank question", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByRole("textbox", { name: "Ask Flight Deck" }), "   ");
+    await user.type(screen.getByRole("textbox", { name: "Ask your Wingman anything" }), "   ");
     await user.click(screen.getByRole("button", { name: "Ask" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/sales/flight-deck");
   });
@@ -192,9 +196,24 @@ describe("Flight Deck Home", () => {
     expect(screen.getByRole("link", { name: "My Board" })).toHaveAttribute("href", "/sales/flight-deck/board");
   });
 
-  it("points a page that hasn't moved yet at its coming-soon page", () => {
+  it("opens the Sales journeys list from the Sales journeys tile", () => {
+    renderPage();
+    expect(screen.getByRole("link", { name: "Sales journeys" })).toHaveAttribute("href", "/sales/flight-deck/journeys");
+  });
+
+  it("keeps the Sales journeys tile and the Sales journey card while the AI Sales Journey is switched off, as the coming-soon versions they were", () => {
+    setAiJourney(false);
     renderPage();
     expect(screen.getByRole("link", { name: "Sales journeys" })).toHaveAttribute("href", "/sales/flight-deck/soon?page=Sales%20journeys");
+    expect(screen.getByText("Sales journey")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open the journeys" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Learn the pitch")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My Board" })).toBeInTheDocument();
+  });
+
+  it("opens the Sales journeys list from the Sales journey card on the briefing", () => {
+    renderPage();
+    expect(screen.getByRole("link", { name: "Open the journeys" })).toHaveAttribute("href", "/sales/flight-deck/journeys");
   });
 
   it("shows an item's details when its card is clicked, and opens the link from there", async () => {

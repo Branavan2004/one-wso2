@@ -15,6 +15,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { HttpError } from "@api/http";
 import type { AdminContentPage, AdminContentRow, FlightDeckRoute, FlightDeckSection } from "../api/flightDeckTypes";
@@ -99,7 +100,7 @@ const section = (sectionId: number, title: string, sectionType = "section"): Fli
 
 const lastQuery = () => mocks.list.mock.calls[mocks.list.mock.calls.length - 1][0] as { search: string; status: string; area: string; page: number };
 const renderPage = () => {
-  const result = render(<FlightDeckAdminPage />);
+  const result = render(<MemoryRouter><FlightDeckAdminPage /></MemoryRouter>);
   const tab = screen.queryByRole("tab", { name: "Content" });
   if (tab) fireEvent.click(tab);
   return result;
@@ -130,6 +131,11 @@ afterEach(() => {
 });
 
 describe("who sees the screen", () => {
+  it("links an admin to the Smart Search Index from the editor", () => {
+    renderPage();
+    expect(screen.getByRole("link", { name: "Smart Search Index" })).toHaveAttribute("href", "/sales/admin-panel/smart-search-index");
+  });
+
   it("shows it to a Flight Deck admin", () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Flight Deck Editor");
@@ -139,7 +145,7 @@ describe("who sees the screen", () => {
 
   it("opens on the Flight Deck layout, and shows each tab's own screen", async () => {
     const user = userEvent.setup();
-    render(<FlightDeckAdminPage />);
+    render(<MemoryRouter><FlightDeckAdminPage /></MemoryRouter>);
     expect(screen.getByText("The layout tab")).toBeInTheDocument();
     for (const [tab, text] of [["Pages", "The pages tab"], ["Sections", "The sections tab"], ["Customer testimonials", "The testimonials tab"]]) {
       await user.click(screen.getByRole("tab", { name: tab }));

@@ -35,9 +35,9 @@ function Row({ item, disabled }: { item: ReorderItem; disabled: boolean }) {
     <Box
       ref={setNodeRef}
       role="listitem"
-      sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, mb: 1, border: 1, borderColor: isDragging ? "primary.main" : "divider", borderRadius: 1.5, bgcolor: "background.paper", opacity: disabled ? 0.6 : 1, boxShadow: isDragging ? 4 : 0, position: "relative", zIndex: isDragging ? 2 : 0, transform: CSS.Transform.toString(transform), transition }}
+      sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, mb: 1, border: 1, borderColor: isDragging ? "primary.main" : "divider", borderRadius: "14px", bgcolor: "background.paper", opacity: disabled ? 0.6 : 1, boxShadow: isDragging ? 4 : 0, position: "relative", zIndex: isDragging ? 2 : 0, transform: CSS.Transform.toString(transform), transition }}
     >
-      <Box component="button" type="button" aria-label={`Drag ${item.label}`} disabled={disabled} {...attributes} {...listeners} sx={{ display: "grid", placeItems: "center", p: 0.5, border: 0, bgcolor: "transparent", color: "text.secondary", cursor: disabled ? "default" : "grab", touchAction: "none", borderRadius: 1, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}>
+      <Box component="button" type="button" aria-label={`Drag ${item.label}`} disabled={disabled} {...attributes} {...listeners} sx={{ display: "grid", placeItems: "center", p: 0.5, border: 0, bgcolor: "transparent", color: "text.secondary", cursor: disabled ? "default" : "grab", touchAction: "none", borderRadius: "12px", "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}>
         <GripVerticalIcon size={18} aria-hidden />
       </Box>
       <Box sx={{ minWidth: 0 }}>

@@ -114,7 +114,7 @@ export default function UnindexedContentTab() {
       {notice && <Alert severity="info" sx={{ mb: 2 }} onClose={() => setNotice(null)}>{notice}</Alert>}
 
       {failures.isPending && !off ? (
-        <Box aria-busy="true" aria-label="Loading the list">{[0, 1, 2].map((k) => <Skeleton key={k} variant="rectangular" height={88} sx={{ mb: 1.5, borderRadius: 1.5 }} />)}</Box>
+        <Box aria-busy="true" aria-label="Loading the list">{[0, 1, 2].map((k) => <Skeleton key={k} variant="rectangular" height={88} sx={{ mb: 1.5, borderRadius: "14px" }} />)}</Box>
       ) : !off && !failures.isError && entries.length === 0 ? (
         <Stack sx={{ alignItems: "center", textAlign: "center", py: 6, gap: 1 }}>
           <SearchCheckIcon size={36} aria-hidden />

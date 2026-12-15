@@ -127,7 +127,12 @@ describe("social", () => {
       ["Platform", "LinkedIn"],
       ["Handle", "OpenChoreo"],
       ["BU", "Choreo"],
+      [
+        "Social caption",
+        "Community call 5 is live.\n\nWe cover brownfield adoption: moving existing services onto OpenChoreo.",
+      ],
     ]);
+    expect(rowValue(panel, "Social caption")).toHaveStyle({ whiteSpace: "pre-wrap" });
   });
 
   it("shows only the date and BU when the post has no details", () => {

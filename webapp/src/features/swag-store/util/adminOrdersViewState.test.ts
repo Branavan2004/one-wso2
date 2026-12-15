@@ -34,7 +34,7 @@ describe("adminOrdersCodec", () => {
   });
 
   it("writes only what differs from the default, never the search text, and round-trips", () => {
-    const view = { ...DEFAULT_ADMIN_ORDERS_VIEW, status: "CONFIRMED" as const, q: "sam@wso2.com" };
+    const view = { ...DEFAULT_ADMIN_ORDERS_VIEW, status: "CONFIRMED" as const, q: "sam@example.com" };
     expect(adminOrdersCodec.serialize(view)).toBe("status=CONFIRMED");
     expect(adminOrdersCodec.parse(adminOrdersCodec.serialize(view))).toStrictEqual({ ...everyOrder, status: "CONFIRMED" });
     expect(adminOrdersCodec.serialize(DEFAULT_ADMIN_ORDERS_VIEW)).toBe("");

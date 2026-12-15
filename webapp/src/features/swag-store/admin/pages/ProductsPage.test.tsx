@@ -95,7 +95,7 @@ describe("the admin products list", () => {
   });
 
   it("shows each product's main photo, or the placeholder without one", async () => {
-    const url = "https://acc.blob.core.windows.net/c/products/p/front-3f9a2c1d.jpg?sig=x";
+    const url = "https://storage.example.com/c/products/p/front-3f9a2c1d.jpg?sig=x";
     http.authedGet.mockResolvedValueOnce({ items: [adminProductRow({ image: url }), adminProductRow({ id: "p-2", name: "WSO2 Mug", image: null })], total: 2 });
     const { container } = renderPage();
     const hoodie = await screen.findByRole("row", { name: /WSO2 Hoodie/ });

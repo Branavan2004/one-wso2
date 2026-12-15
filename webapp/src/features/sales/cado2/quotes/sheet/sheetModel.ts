@@ -49,6 +49,7 @@ import {
   hasRecurring,
   isPartnerLed,
   lineDates,
+  shipToIsBillTo,
   storedPricing,
   type AddressValue,
   type ContactValue,
@@ -330,7 +331,11 @@ export function sheetFromVersion(res: DraftResponse): QuoteSheet {
       : null,
     billTo: address("BILL_TO"),
     shipTo: address("SHIP_TO"),
-    shipToSameAsBillTo: v.addresses.some((a) => a.type === "SHIP_TO" && a.source === "SAME_AS_BILL_TO"),
+    // Never on a partner deal, also one stored that way (D196).
+    shipToSameAsBillTo: shipToIsBillTo({
+      shipToSameAsBillTo: v.addresses.some((a) => a.type === "SHIP_TO" && a.source === "SAME_AS_BILL_TO"),
+      dealType: v.dealType,
+    }),
     justification: blank(v.justification),
   };
 }

@@ -184,7 +184,7 @@ describe("when the backend is not set", () => {
 describe("the start screen", () => {
   it("offers the search box, the privacy line and five topics", () => {
     renderAt("/sales/library");
-    expect(screen.getByRole("heading", { name: "Ask Sales" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "AI Wingman on standby" })).toBeInTheDocument();
     expect(screen.getByRole("search")).toBeInTheDocument();
     expect(screen.getByText(/Searches Pitstop content only/)).toBeInTheDocument();
     for (const topic of ["Security", "Pricing", "Competitors", "Demos", "Onboarding"]) {
@@ -411,7 +411,8 @@ describe("the results", () => {
     mocks.state.answer = success({ ...ANSWER_RESPONSE, answer: "Use <b>bold</b> and <img src=x onerror=alert(1)>" });
     const { container } = renderAt(RESULTS_PATH);
     expect(screen.getByText("Use <b>bold</b> and <img src=x onerror=alert(1)>")).toBeInTheDocument();
-    expect(container.querySelector("img")).toBeNull();
+    // Any image at all would be injected, apart from the logo row at the top of the page.
+    expect(Array.from(container.querySelectorAll("img")).filter((img) => !img.closest("header"))).toHaveLength(0);
     expect(container.querySelector("b")).toBeNull();
   });
 });

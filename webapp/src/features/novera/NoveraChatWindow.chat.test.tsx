@@ -14,11 +14,12 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import NoveraChatWindow from "./NoveraChatWindow";
+import { NoveraHistoryProvider } from "./NoveraHistoryProvider";
 
 // Novera's availability and answers, set per test.
 const novera = vi.hoisted(() => ({
@@ -35,32 +36,23 @@ function Where() {
   return <span data-testid="where">{useLocation().pathname}</span>;
 }
 
-function renderChat(initial?: { question: string; nonce: number }) {
-  const view = (init?: { question: string; nonce: number }) => (
+function renderChat(initial?: { question: string; nonce: number }, newChatRequest?: number) {
+  const view = (init?: { question: string; nonce: number }, request?: number) => (
     <MemoryRouter initialEntries={["/novera"]}>
-      <Routes>
-        <Route path="*" element={<><NoveraChatWindow open onClose={vi.fn()} initial={init} /><Where /></>} />
-      </Routes>
+      <NoveraHistoryProvider>
+        <Routes>
+          <Route path="*" element={<><NoveraChatWindow initial={init} newChatRequest={request} /><Where /></>} />
+        </Routes>
+      </NoveraHistoryProvider>
     </MemoryRouter>
   );
-  const result = render(view(initial));
-  return { ...result, rerenderWith: (init?: { question: string; nonce: number }) => result.rerender(view(init)) };
+  const result = render(view(initial, newChatRequest));
+  return {
+    ...result,
+    rerenderWith: (init?: { question: string; nonce: number }) => result.rerender(view(init, newChatRequest)),
+    requestNewChat: (request: number) => result.rerender(view(initial, request)),
+  };
 }
-
-// Wide screens show history beside the chat; jsdom has no matchMedia of its own.
-const setWide = (matches: boolean) => {
-  // Only the width query follows `matches`: "(pointer: coarse)" would make it a touch screen.
-  window.matchMedia = ((media: string) => ({
-    matches: matches && media.includes("width"),
-    media,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia;
-};
 
 const composer = () => screen.getByRole("textbox", { name: "Message Novera" });
 
@@ -68,9 +60,6 @@ beforeEach(() => {
   localStorage.clear();
   novera.available = true;
   novera.ask.mockReset();
-});
-afterEach(() => {
-  delete (window as { matchMedia?: unknown }).matchMedia;
 });
 
 describe("NoveraChatWindow: a conversation", () => {
@@ -159,67 +148,45 @@ describe("NoveraChatWindow: a question from the search", () => {
   });
 });
 
-describe("NoveraChatWindow: history", () => {
-  it("wide screens: hide and show it again; pick a chat; delete the open one", async () => {
-    setWide(true);
-    // History is per account; with no account known yet it starts from memory,
-    // so the chats are made here.
+describe("NoveraChatWindow: New chat and Delete chat", () => {
+  it("New chat in the header starts a new chat and clears the draft", async () => {
     novera.ask.mockResolvedValue({ answer: "ok", outOfScope: false });
     renderChat();
     const user = userEvent.setup();
     await user.type(composer(), "Leave question{Enter}");
     await screen.findByText("ok");
-    await user.click(within(screen.getByRole("navigation", { name: "Chat history" })).getByRole("button", { name: "New chat" }));
+    await user.type(composer(), "unsent draft");
+    await user.click(screen.getByRole("button", { name: "New chat" }));
     expect(screen.getByText("New chat", { selector: "#novera-chat-title" })).toBeInTheDocument();
-
-    const nav = screen.getByRole("navigation", { name: "Chat history" });
-    await user.click(within(nav).getByRole("button", { name: "Leave question" }));
-    expect(screen.getByText("Leave question", { selector: "#novera-chat-title" })).toBeInTheDocument();
-
-    await user.click(within(nav).getByRole("button", { name: "Delete chat: Leave question" }));
-    expect(screen.getByText("New chat", { selector: "#novera-chat-title" })).toBeInTheDocument();
-    expect(within(nav).getByText("Your chats will appear here.")).toBeInTheDocument();
-
-    await user.click(within(nav).getByRole("button", { name: "Hide chat history" }));
-    await user.click(screen.getByRole("button", { name: "Show chat history" }));
-    expect(screen.getByRole("navigation", { name: "Chat history" })).toBeInTheDocument();
+    expect(composer()).toHaveValue("");
   });
 
-  it("small screens: history opens over the chat, and hides again", async () => {
-    setWide(false);
-    renderChat();
+  it("the side rail's New chat (newChatRequest) does the same", async () => {
+    novera.ask.mockResolvedValue({ answer: "ok", outOfScope: false });
+    const { requestNewChat } = renderChat(undefined, 0);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Show chat history" }));
-    const nav = screen.getByRole("navigation", { name: "Chat history" });
-    await user.click(within(nav).getByRole("button", { name: "Hide chat history" }));
-    expect(screen.queryByRole("navigation", { name: "Chat history" })).not.toBeInTheDocument();
+    await user.type(composer(), "Leave question{Enter}");
+    await screen.findByText("ok");
+    await user.type(composer(), "unsent draft");
+    requestNewChat(1);
+    expect(screen.getByText("New chat", { selector: "#novera-chat-title" })).toBeInTheDocument();
+    expect(composer()).toHaveValue("");
   });
 
-  it("deleting another chat keeps the open one", async () => {
-    setWide(true);
+  it("deletes the open chat, and Undo brings it back and reopens it", async () => {
     novera.ask.mockResolvedValue({ answer: "ok", outOfScope: false });
     renderChat();
     const user = userEvent.setup();
-    await user.type(composer(), "First{Enter}");
+    await user.type(composer(), "Leave question{Enter}");
     await screen.findByText("ok");
-    await user.click(within(screen.getByRole("navigation", { name: "Chat history" })).getByRole("button", { name: "New chat" }));
-    await user.type(composer(), "Second{Enter}");
-    await waitFor(() => expect(screen.getAllByText("ok")).toHaveLength(1));
-    const nav = screen.getByRole("navigation", { name: "Chat history" });
-    await user.click(within(nav).getByRole("button", { name: "Delete chat: First" }));
-    expect(screen.getByText("Second", { selector: "#novera-chat-title" })).toBeInTheDocument();
-  });
-});
+    // No Delete chat on a new chat: there is nothing to delete.
+    await user.click(screen.getByRole("button", { name: "Delete this chat" }));
+    expect(screen.getByText("New chat", { selector: "#novera-chat-title" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete this chat" })).not.toBeInTheDocument();
+    expect(screen.getByText("Chat deleted")).toBeInTheDocument();
 
-describe("NoveraChatWindow: close button", () => {
-  it("shows its tooltip again on hover after the opening hint", async () => {
-    renderChat();
-    const user = userEvent.setup();
-    // While its tooltip shows, MUI names the button after the tooltip, so find it by its own label.
-    const close = document.querySelector<HTMLElement>('[aria-label="Close Novera and go back to One WSO2"]')!;
-    // The opening hint is showing; leaving and coming back keeps the tooltip working.
-    await user.unhover(close);
-    await user.hover(close);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Close Novera");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByText("Leave question", { selector: "#novera-chat-title" })).toBeInTheDocument();
+    expect(screen.getByText("ok")).toBeInTheDocument();
   });
 });

@@ -30,7 +30,7 @@ import {
   TrophyIcon,
   type LucideIcon,
 } from "@wso2/oxygen-ui-icons-react";
-import { ACCENT, DeckStripe, FLIGHT, FlightScene, hasPhoto, type Accent, type Scene } from "./art";
+import { ACCENT, FLIGHT, FlightScene, hasPhoto, type Accent, type Scene } from "./art";
 import { chamfer, HUD, HUD_MONO, HudOverlay, HudReadouts, LaunchOverlay, reducedMotion, WARM_INK, type HudReadout, type HudTrack } from "./bold";
 import { riseIn } from "./motion";
 
@@ -39,8 +39,8 @@ const afterburner = keyframes`
   0%, 100% { box-shadow: 0 0 16px -4px #FF4D00, 0 0 0 0 rgba(255,115,0,0); }
   50%      { box-shadow: 0 0 28px 0 #FF4D00, 0 0 0 4px rgba(255,115,0,.12); }
 `;
-export const HUD_INK = "light-dark(#0369A1, #7DD3FC)";
-const PILL_ON = { bgcolor: "light-dark(#0D1A33, #E2E8F0)", color: "light-dark(#fff, #0D1A33)" };
+export const HUD_INK = "var(--fd-blue-label)";
+const PILL_ON = { bgcolor: "var(--fd-ink)", color: "var(--fd-selected-ink)" };
 
 export function Eyebrow({ children, icon }: { children: ReactNode; icon?: boolean }) {
   return (
@@ -68,25 +68,33 @@ export function FlightHero({
   title,
   children,
   scene,
+  image,
   accent = "orange",
   variant = "open",
   hud,
   track,
+  stripe = false,
 }: {
   eyebrow: string;
   title: ReactNode;
   children?: ReactNode;
   scene: Scene;
+  /** A picture address an admin chose: shown instead of the scene. */
+  image?: string;
   accent?: Accent;
   variant?: "open" | "panel";
   hud?: HudReadout[];
   track?: HudTrack;
+  /** A hazard stripe along the bottom edge, as on a product's own pages. */
+  stripe?: boolean;
 }) {
   const tall = variant === "open";
   return (
     <Card component="section" aria-label={eyebrow} data-color-scheme="dark" sx={{ colorScheme: "dark", mb: tall ? 5 : 3.5, mt: tall ? 0.5 : 0, overflow: "hidden", color: "#F8FAFC", ...riseIn(0) }}>
       <Box sx={{ position: "relative", minHeight: { xs: tall ? 380 : 260, md: tall ? 470 : 320 }, display: "flex", alignItems: "center" }}>
-        <Box sx={{ position: "absolute", inset: 0 }}><FlightScene scene={scene} accent={accent} motion /></Box>
+        <Box sx={{ position: "absolute", inset: 0 }}>
+          {image ? <Box component="img" src={image} alt="" referrerPolicy="no-referrer" sx={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <FlightScene scene={scene} accent={accent} motion />}
+        </Box>
         <Box sx={{ display: { xs: "none", md: "block" } }}><HudOverlay heading={tall ? 340 : 20} readouts={hud} track={track} tint={accent === "orange" ? undefined : ACCENT[accent][1]} lines={!hasPhoto(scene) || HUD_SCENES.includes(scene)} /></Box>
         <Box aria-hidden sx={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, rgba(6,11,23,.94) 0%, rgba(6,11,23,.78) 42%, rgba(6,11,23,.15) 78%, rgba(6,11,23,0) 100%)" }} />
         <Box sx={{ position: "relative", zIndex: 1, p: { xs: 2.5, md: tall ? 6 : 5 }, maxWidth: { xs: "100%", md: tall ? 720 : 640 }, minWidth: 0 }}>
@@ -97,6 +105,7 @@ export function FlightHero({
           {((hud?.length ?? 0) > 0 || track) && <Box sx={{ mt: 2.5, display: { xs: "block", md: "none" } }}><HudReadouts readouts={hud ?? []} track={track} compact /></Box>}
         </Box>
       </Box>
+          {stripe && <Box aria-hidden sx={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 6, zIndex: 2, background: "repeating-linear-gradient(135deg, #FFB547 0 10px, #0B1220 10px 20px)" }} />}
     </Card>
   );
 }
@@ -191,7 +200,6 @@ export function SectionTitle({ title, sub, action, id, titleStyle, subStyle }: {
       <Box>
         <Typography id={id} className="deck-title" component="h2" sx={{ fontSize: { xs: 22, md: 28 }, fontWeight: 800, letterSpacing: "-0.02em" }} style={titleStyle}>{title}</Typography>
         {sub && <Typography variant="body2" color="text.secondary" style={subStyle}>{sub}</Typography>}
-        <DeckStripe />
       </Box>
       {action}
     </Stack>

@@ -40,6 +40,8 @@ vi.mock("../api/useLeadRatingUpdate", () => ({
   useLeadRatingUpdate: () => ({ mutate: ratingMutate, isPending: ratingUpdatePending }),
 }));
 vi.mock("../api/useLeadHistory", () => ({ useParEmployeeReviews: () => ({ isSuccess: true, data: [] }) }));
+let textMaxLimit = 10000;
+vi.mock("../api/useParTextMaxLength", () => ({ useParTextMaxLength: () => textMaxLimit }));
 let selfReviewLookup: { data?: null; isError?: boolean; error?: Error; refetch?: () => void } = { data: null };
 vi.mock("../api/useSelfReview", () => ({ useSelfReview: () => selfReviewLookup }));
 vi.mock("../api/useReview360", () => ({
@@ -155,6 +157,7 @@ beforeEach(() => {
   suggestion = { data: SUGGESTED };
   suggestionAskedFor = false;
   save.mockReset();
+  textMaxLimit = 10000;
 });
 
 describe("ParLeadReviewPanel: Top 5%/20%", () => {
@@ -961,5 +964,101 @@ describe("ParLeadReviewPanel: Admin View saves", () => {
     expect(screen.queryByRole("button", { name: "edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save comment" })).not.toBeInTheDocument();
     expect(screen.getByText("Admin comment unavailable")).toBeInTheDocument();
+  });
+});
+
+describe("ParLeadReviewPanel: text limits", () => {
+  const COMMENT = "Enter your comment here";
+  const leadField = () => screen.getAllByLabelText(COMMENT).find((e) => !e.closest(".MuiAccordion-root"))!;
+
+  it("shows how long the lead's comment is from the start, and neither saves nor shares one over the limit", () => {
+    vi.useFakeTimers();
+    try {
+      show({ parRating: "Successful" });
+      // The comment and the 360° summary, both empty.
+      expect(screen.getAllByText("0 of 10,000 characters")).toHaveLength(2);
+      fireEvent.change(leadField(), { target: { value: `<p><strong>${"x".repeat(10001)}</strong></p>` } });
+      expect(screen.getByText("Too long by 1 character. Shorten it to save.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
+      act(() => vi.advanceTimersByTime(6000));
+      expect(ratingMutate).not.toHaveBeenCalled();
+
+      fireEvent.change(leadField(), { target: { value: `<p><strong>${"x".repeat(10000)}</strong></p>` } });
+      expect(screen.getByText("10,000 of 10,000 characters")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("autosaves a valid comment while the 360° summary is over the limit, without the summary", async () => {
+    vi.useFakeTimers();
+    try {
+      show({ parRating: "Successful" });
+      fireEvent.change(screen.getByLabelText(FIELD), { target: { value: `<p>${"x".repeat(10001)}</p>` } });
+      fireEvent.change(leadField(), { target: { value: "<p>Good quarter.</p>" } });
+      await act(async () => {
+        vi.advanceTimersByTime(6000);
+      });
+      expect(save).not.toHaveBeenCalled();
+      expect(ratingMutate).toHaveBeenCalledTimes(1);
+      expect(ratingMutate.mock.calls[0][0].payload).toMatchObject({
+        parLeadComment: encodeParComment("<p>Good quarter.</p>"),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("follows a limit that arrives after the comment was typed", async () => {
+    vi.useFakeTimers();
+    try {
+      const view = show({ parRating: "Successful" });
+      fireEvent.change(leadField(), { target: { value: `<p>${"x".repeat(6000)}</p>` } });
+      textMaxLimit = 5000;
+      view.rerender(<ParLeadReviewPanel cycle={cycle} employeeEmail="alex@example.com" />);
+      await act(async () => {
+        vi.advanceTimersByTime(6000);
+      });
+      expect(ratingMutate).not.toHaveBeenCalled();
+      expect(screen.getByText("Too long by 1,000 characters. Shorten it to save.")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't save the 360° summary over the limit", () => {
+    vi.useFakeTimers();
+    try {
+      // Before the 360° deadline, with no suggestion yet.
+      show();
+      fireEvent.change(screen.getByLabelText(FIELD), { target: { value: `<p>${"x".repeat(10001)}</p>` } });
+      expect(screen.getByText("Too long by 1 character. Shorten it to save.")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(6000));
+      expect(save).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't save an admin comment over the limit", () => {
+    rating = {
+      parRatingId: 7,
+      parCycleId: 2,
+      parEmployeeEmail: "alex@example.com",
+      parEmployeeStatus: "SHARED",
+      parLeadStatus: "DRAFT",
+      parIsLeadershipEmployee: false,
+    } as ParRating;
+    render(<ParLeadReviewPanel cycle={cycle} employeeEmail="alex@example.com" isAdminView />);
+    fireEvent.click(screen.getByRole("button", { name: "Admin Comment" }));
+    const adminField = screen.getAllByLabelText(COMMENT).find((e) => e.closest(".MuiAccordion-root"))!;
+    fireEvent.change(adminField, { target: { value: `<p>${"x".repeat(10001)}</p>` } });
+    expect(screen.getByText("Too long by 1 character. Shorten it to save.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save comment" })).toBeDisabled();
+    fireEvent.change(adminField, { target: { value: "<p>Checked with the lead.</p>" } });
+    expect(screen.getByRole("button", { name: "Save comment" })).toBeEnabled();
   });
 });

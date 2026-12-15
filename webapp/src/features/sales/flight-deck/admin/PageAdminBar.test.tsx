@@ -55,7 +55,7 @@ beforeEach(() => {
 describe("the admin bar of a page", () => {
   it("offers to add a page, a section and a tile, to edit, hide, move and delete the page", () => {
     renderBar();
-    for (const name of ["Add page", "Add section", "Add tile", "Edit page", "Hide page", "Move page", "Delete page"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    for (const name of ["Add page", "Add section", "Add link", "Edit page", "Hide page", "Move page", "Delete page"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });
 
   it("adds a page under this page", async () => {
@@ -72,7 +72,7 @@ describe("the admin bar of a page", () => {
 
   it("adds a link tile to this page, with the page already chosen", async () => {
     renderBar();
-    await userEvent.click(screen.getByRole("button", { name: "Add tile" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add link" }));
     expect(screen.getByText("Add tile dialog for Products at /products")).toBeInTheDocument();
   });
 

@@ -25,7 +25,7 @@
 
 import type { AddressValue, ContactValue, DraftFormValues } from "./draftForm";
 import { isEmptyLegalText } from "@features/sales/cado2/utils/legalRichText";
-import { commissionProblem, formYears, isPartnerLed, lastYearEndProblem, lineDatesProblem } from "./draftForm";
+import { commissionProblem, formYears, isPartnerLed, lastYearEndProblem, lineDatesProblem, shipToIsBillTo } from "./draftForm";
 
 /** The to-do when the billing says "See Special Terms" and they are off (D86), as the backend words it. */
 export const SPECIAL_TERMS_BILLING = "Billing says See Special Terms: switch on special terms and describe the billing";
@@ -120,7 +120,7 @@ export function stepChecks(
   need(commercial, Boolean(v.billingFrequency), "billingFrequency", "Choose the billing frequency");
   need(commercial, Boolean(v.netTermsDays), "netTermsDays", "Choose the payment terms");
   need(commercial, addressComplete(v.billTo), "billTo", "Complete the bill-to address (legal entity, street, city, country)");
-  const shipNeeded = v.dealType === "PARTNER" || !v.shipToSameAsBillTo;
+  const shipNeeded = !shipToIsBillTo(v);
   need(commercial, !shipNeeded || addressComplete(v.shipTo), "shipTo", "Complete the ship-to address (legal entity, street, city, country)");
   need(commercial, hasContact(v.billingContact), "contacts.billing", "Choose the billing contact");
 

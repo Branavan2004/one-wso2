@@ -79,8 +79,9 @@ export default function ResultCard({
       sx={(theme) => ({
         borderRadius: 1.5,
         p: 2,
-        borderColor: selected ? "primary.main" : "divider",
-        bgcolor: selected ? alpha(theme.palette.primary.main, 0.06) : undefined,
+        borderColor: "divider",
+        // Repeats its class so the selected card keeps its border and tint over the Ask Sales page frame's own card rule.
+        ...(selected && { "&&&": { borderColor: "primary.main", bgcolor: alpha(theme.palette.primary.main, 0.06) } }),
         "@media (prefers-reduced-motion: no-preference)": {
           transition: "transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease",
           "&:hover": { transform: "translateY(-1px)", boxShadow: `0 6px 20px ${alpha(theme.palette.common.black, 0.18)}` },

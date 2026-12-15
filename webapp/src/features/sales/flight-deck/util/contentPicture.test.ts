@@ -28,7 +28,7 @@ describe("flight picture values", () => {
   });
   it("accepts empty, a scene or an https address only", () => {
     for (const ok of ["", "  ", "scene:deck", "https://x.com/a.png"]) expect(isValidPictureValue(ok)).toBe(true);
-    for (const bad of ["http://x.com/a.png", "scene:nope", "javascript:alert(1)", "x.png"]) expect(isValidPictureValue(bad)).toBe(false);
+    for (const bad of ["http://x.com/a.png", "scene:nope", "javascript:alert(1)", "x.png", "https://", "https://[bad]", "https://a b.com"]) expect(isValidPictureValue(bad)).toBe(false);
   });
 });
 

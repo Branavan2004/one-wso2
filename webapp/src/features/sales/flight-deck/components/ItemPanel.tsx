@@ -128,7 +128,7 @@ export default function ItemPanel({ item, onClose, onSelect, onProblem, surface 
     <Drawer anchor="right" open={Boolean(item)} onClose={onClose} slotProps={{ paper: { sx: { width: { xs: "100%", sm: 440 }, p: 0 } } }}>
       {shown && (
         <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-          <Box sx={{ p: 2.5, pb: 2, background: "linear-gradient(160deg, rgba(255,115,0,.18) 0%, rgba(255,115,0,.04) 70%)" }}>
+          <Box sx={{ p: 2.5, pb: 2, background: "linear-gradient(160deg, color-mix(in srgb, var(--fd-accent) 18%, transparent) 0%, color-mix(in srgb, var(--fd-accent) 4%, transparent) 70%)" }}>
             <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
               <Box sx={{ width: 48, height: 48, borderRadius: "14px", display: "grid", placeItems: "center", color: "primary.contrastText", bgcolor: "primary.main" }}>
                 <TypeIcon item={shown} size={24} />

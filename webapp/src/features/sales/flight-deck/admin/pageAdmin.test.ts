@@ -94,8 +94,8 @@ describe("the payloads", () => {
     expect(createPagePayload({ ...BLANK_PAGE_FORM, menuItem: " Case Studies ", title: " Case studies " }, 1)).toEqual({ parentId: 1, label: "Case Studies", title: "Case studies", isVisible: true });
     expect(createPagePayload({ ...BLANK_PAGE_FORM, menuItem: "Case Studies", title: "T", description: " About it " }, 2)).toMatchObject({ parentId: 2, description: "About it" });
   });
-  const original = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, theme: {} };
-  const form = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, titleStyle: {}, descriptionStyle: {} };
+  const original = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, picture: "", theme: {} };
+  const form = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, titleStyle: {}, descriptionStyle: {}, picture: "" };
   it("sends nothing when nothing changed", () => expect(updatePagePayload(original, form, "/products")).toBeNull());
   it("sends only what changed, and leaves the address alone for any change but the name", () => {
     expect(updatePagePayload(original, { ...form, title: "New title" }, "/products")).toEqual({ title: "New title" });
@@ -117,8 +117,8 @@ describe("childrenUnder", () => {
 });
 
 describe("a page's title and description style", () => {
-  const original = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, theme: { title: { color: "#112233" }, cropSizing: { width: 1, height: 2, x: 3, y: 4 } } };
-  const form = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, titleStyle: { color: "#112233" }, descriptionStyle: {} };
+  const original = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, picture: "", theme: { title: { color: "#112233" }, cropSizing: { width: 1, height: 2, x: 3, y: 4 } } };
+  const form = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, titleStyle: { color: "#112233" }, descriptionStyle: {}, picture: "" };
 
   it("sends no styling for a new page that has none, and its theme when it has", () => {
     expect(createPagePayload({ ...BLANK_PAGE_FORM, menuItem: "Case Studies", title: "T" }, 1)).not.toHaveProperty("customPageTheme");
@@ -206,5 +206,40 @@ describe("matchLabels", () => {
     expect(matchLabels(options, "  EVENTS ")).toEqual([options[1]]);
     expect(matchLabels(options, "zzz")).toEqual([]);
     expect(matchLabels(options, "   ")).toEqual(options);
+  });
+});
+
+describe("a page's picture", () => {
+  const original = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, picture: "", theme: {} };
+  const form = { menuItem: "Case Studies", title: "Case studies", description: "About", subpageCards: true, titleStyle: {}, descriptionStyle: {}, picture: "" };
+
+  it("is sent only when it changed, and an empty one clears it", () => {
+    expect(updatePagePayload(original, form, "/products")).toBeNull();
+    expect(updatePagePayload(original, { ...form, picture: "scene:radar" }, "/products")).toEqual({ thumbnail: "scene:radar" });
+    expect(updatePagePayload({ ...original, picture: "scene:radar" }, form, "/products")).toEqual({ thumbnail: "" });
+  });
+
+  it("goes with a new page only when one is chosen", () => {
+    expect(createPagePayload({ ...BLANK_PAGE_FORM, menuItem: "Case Studies", title: "T" }, 1)).not.toHaveProperty("thumbnail");
+    expect(createPagePayload({ ...BLANK_PAGE_FORM, menuItem: "Case Studies", title: "T", picture: "scene:hud" }, 1)).toMatchObject({ thumbnail: "scene:hud" });
+  });
+
+  it("must be a flight picture or an https address", () => {
+    expect(validatePageForm({ ...form, picture: "http://images.example.com/a.png" }, [])).toHaveProperty("picture");
+    expect(validatePageForm({ ...form, picture: "scene:nope" }, [])).toHaveProperty("picture");
+    expect(validatePageForm({ ...form, picture: "https://images.example.com/a.png" }, [])).not.toHaveProperty("picture");
+    expect(validatePageForm({ ...form, picture: "scene:radar" }, [])).not.toHaveProperty("picture");
+  });
+
+  it("refuses a malformed https address", () => {
+    expect(validatePageForm({ ...form, picture: "https://" }, [])).toHaveProperty("picture");
+    expect(validatePageForm({ ...form, picture: "https://[bad]" }, [])).toHaveProperty("picture");
+  });
+
+  it("does not block an edit when the picture is the one the page already had", () => {
+    const old = "http://images.example.com/old.png";
+    expect(validatePageForm({ ...form, picture: old }, [], undefined, old)).not.toHaveProperty("picture");
+    expect(validatePageForm({ ...form, picture: ` ${old} ` }, [], undefined, old)).not.toHaveProperty("picture");
+    expect(validatePageForm({ ...form, picture: "http://images.example.com/new.png" }, [], undefined, old)).toHaveProperty("picture");
   });
 });

@@ -1,7 +1,7 @@
 # Novera chat — functional specification
 
-**Status:** built, behind the `novera` preview flag (off by default). **The flag must not be turned on
-in any environment until the token review in [Auth](#5-auth) is done.**
+**Status:** released. Novera is no longer behind a preview flag: it is on wherever
+`ONE_WSO2_NOVERA_URL` is set. The token review is described in [Auth](#5-auth).
 
 **Issues:** the feature, [wso2-digital-team-project-management#2423](https://github.com/wso2-enterprise/wso2-digital-team-project-management/issues/2423);
 the token review, [#2424](https://github.com/wso2-enterprise/wso2-digital-team-project-management/issues/2424).
@@ -22,19 +22,26 @@ Both are under the EPIC [#1596 Implement Novera frontend in OneWSO2](https://git
 
 ## 1. Purpose
 
-Novera is WSO2's assistant. In One WSO2 it answers questions about WSO2's legal policies and processes
+Novera is Choreo Labs' assistant. In One WSO2 it answers questions about WSO2's legal policies and processes
 (NDAs, governing law, gifts and hospitality…) and points people to the right One WSO2 app for things
 like leave and loans. It is its own app: the webapp sends questions to the agent orchestrator and shows
 its answers; it knows nothing about the domains behind it.
 
 ## 2. The page (`/novera`)
 
-- **Full screen**, over the rest of One WSO2. The close button (✕, or Esc) goes back to the page the
-  user came from, or to the home page when Novera was opened directly. When the page opens, the close
-  button's tooltip ("Close Novera — Go back to One WSO2 (Esc)") shows for 4 seconds.
-- **History** on the left, the **conversation** in the middle, the **composer** at the bottom. On small
-  screens (below `md`) history starts closed, opens over the conversation at full width, and closes
-  when a chat is picked or a new one started; New chat and Show history are in the header.
+- **An app like any other** (Legal, People Ops…): it is in the app switcher, and keeps One WSO2's top
+  bar and side rail. The **conversation** fills the content
+  area edge to edge (no padding; the area itself does not scroll, the messages do), with the
+  **composer** at the bottom. You leave it like any other app, from the rail or the app switcher:
+  there is no close button, and Esc does not leave it.
+- **The side rail is the history:** **New chat**, then the saved chats grouped by day (Today,
+  Yesterday, Previous 7 days, Older), newest first; the groups start open and move on at midnight
+  while the page stays open. Choosing a chat opens `/novera?chat=<id>` and replaces the history entry
+  (Back leaves Novera), and the open chat's row is selected. The rail's New chat starts a new chat
+  exactly like the header's, clearing an unsent draft. The chat's header has New chat and **Delete
+  chat** (for the open chat). The rail and the chat share one copy of the chats, so the rail lists a
+  new chat even when the browser can't store them. The conversation is part of the page, not a
+  dialog, so the top bar and the rail stay usable with a screen reader and the keyboard.
 - **An empty chat** shows a greeting and four starter questions.
 - **Composer:** Enter sends, Shift+Enter adds a line (on a touch screen, Enter adds a line and Send
   sends); an Enter that accepts an IME conversion never sends. At most 2,000 characters, with a counter
@@ -45,8 +52,11 @@ its answers; it knows nothing about the domains behind it.
 - **Answers** render as text: paragraphs (line breaks kept), bullet and numbered lists (numbering
   carries on across a sub-bullet or paragraph; indented bullets nest under their step), headings,
   `**bold**` and ```` ``` ```` code blocks. Long words wrap. HTML is never interpreted. A Markdown link
-  becomes a link only when its target is a One WSO2 path (`/me/leave`); it opens in the app. Any other
-  link shows its label only: its address is not shown, so an answer cannot send people to another site.
+  becomes a link only when its target is a One WSO2 path (`/me/leave`), which opens in the app, or the
+  Google Drive address of the source document the answer cites, in exactly the form the policy search
+  returns it (`https://drive.google.com/open?id=<file id>`), which opens in a new tab. Other Google
+  addresses (Forms, Docs pages, other Drive pages) are not links. Any other link shows its label
+  only: its address is not shown, so an answer cannot send people to another site.
 - **Copy** under each answer copies it as plain text (no Markdown symbols); "Copied" is also announced
   to screen readers. Messages from before today show their date as well as the time.
 - **Refusals and errors:** an out-of-scope refusal shows as an info notice; a failed request shows the
@@ -63,15 +73,13 @@ its answers; it knows nothing about the domains behind it.
 
 ## 3. Ways in from the search
 
-All behind the `novera` flag:
-
 - An **Ask Novera button** inside the top-bar search pill. It asks the text in the search bar, or
   opens Novera to start a chat when nothing (or only spaces) is typed. Below `md`, when pinned apps
   leave the pill only 200px, the button is hidden; the row below still reaches Novera.
 - An **"Ask Novera “…”" row** at the bottom of the search suggestions, below "Show all results".
 - On phones, the full-screen search adds an **Ask Novera** panel under the results ("Ask Novera “…”",
   for any text) and an **Ask Novera** button in its field, which behaves as the top-bar button.
-  Its placeholder reads "Search apps, or ask Novera a question…"; with the flag off it is unchanged.
+  Its placeholder reads "Search apps, or ask Novera a question…".
 
 **One rule on every screen size:** Novera is asked only when chosen (the button or the Ask Novera
 row/panel). **Enter always searches:** it opens the highlighted row, or the Best Match app, or with no
@@ -104,11 +112,11 @@ asked once, then removed from the history entry, so a reload or Back does not as
   site). If the browser still refuses, the oldest chats are dropped until it accepts, or the key is
   removed, so a deleted chat never comes back. Chats untouched for 30 days are dropped from every
   account's history when Novera loads.
-- Grouped in the sidebar by Today, Yesterday, Previous 7 days and Older, newest first within each day;
-  each day is a list labelled by its caption, and a chat without a title shows as "Untitled chat".
-- A chat can be deleted, except while it waits for an answer ("Waiting for the answer…"). Delete shows
-  on hover or focus, and always on touch screens. Deleting offers **Undo** for a few seconds, and moves
-  focus to the next chat, else the previous one, else New chat.
+- Grouped in the side rail by Today, Yesterday, Previous 7 days and Older, newest first within each
+  day (see section 2).
+- The open chat can be deleted from its header (**Delete chat**), except while it waits for an
+  answer. Deleting opens New chat, moves focus to the composer, and offers **Undo** for a few seconds,
+  which brings the chat back and reopens it.
 
 ## 5. Auth
 
@@ -122,8 +130,7 @@ asked once, then removed from the history entry, so a reload or Back does not as
 - **Forwarded, not exchanged:** the orchestrator relays the same token to each MCP it calls, over
   HTTPS. Every MCP it calls therefore holds a token that works against any One WSO2 backend that
   accepts this audience, until it expires.
-- **This boundary needs a security review before the flag is turned on** (tracked in the token-review
-  issue). Options: a token exchange to a Novera-only audience (or per-MCP audiences), or MCPs that
+- **This boundary needs a security review** (tracked in the token-review issue). Options: a token exchange to a Novera-only audience (or per-MCP audiences), or MCPs that
   accept an orchestrator credential plus a signed user assertion instead.
 
 ## 6. Configuration
@@ -131,7 +138,6 @@ asked once, then removed from the history entry, so a reload or Back does not as
 | Key | Where | What |
 |---|---|---|
 | `ONE_WSO2_NOVERA_URL` | `config.js` | The agent orchestrator's base URL. Unset: Novera is "not available". |
-| `novera` | `ONE_WSO2_PREVIEW_FEATURES` | Turns on the route, the button and the search rows. Off by default. |
 
 Turning Novera on in an environment also needs:
 
@@ -150,8 +156,15 @@ In development, Vite proxies `/novera-api` to an orchestrator on `localhost:8000
 
 - `features/novera/api/useNovera.test.tsx`: the request, sessions, refusals, empty answers, availability (configured, with no request).
 - `features/novera/noveraHistory.test.ts`: per account, sign-out, validation, the age and size limits.
-- `features/novera/RichAnswer.test.tsx`: blocks, bold, no HTML, in-app links only.
-- `features/novera/NoveraChatWindow*.test.tsx`, `components/*.test.tsx`: the chat, history at every
-  width, StrictMode.
-- `features/novera/pages/NoveraPage.test.tsx`: router state only, asked once, close.
-- `components/ask-novera/AskNoveraPalette.test.tsx`: the search entry points, with the flag on and off.
+- `features/novera/RichAnswer.test.tsx`: blocks, bold, no HTML, in-app links and cited Drive documents
+  (`open?id=`) only.
+- `features/novera/NoveraChatWindow*.test.tsx`, `components/*.test.tsx`: the chat, New chat, Delete
+  chat and Undo, the page's open chat, part of the page and not a dialog, StrictMode.
+- `features/novera/useNoveraRail.test.ts`, `components/side-rail/SideRail.novera*.test.tsx`: the rail's
+  New chat and chats by day (moving on at midnight), the selected chat, opening a chat from the rail
+  (replacing the entry), and `/novera` resolving to Novera's rail.
+- `features/novera/noveraApp.test.ts`, `layouts/fullPageRoutes.test.ts`: Novera in the registry and
+  edge to edge.
+- `features/novera/pages/NoveraPage.test.tsx`: router state only, asked once, the rail's New chat
+  starts a new chat.
+- `components/ask-novera/AskNoveraPalette.test.tsx`: the search entry points.

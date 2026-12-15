@@ -14,15 +14,16 @@
 // specific language governing permissions and limitations
 
 
-import { Box, Button, Chip, Dialog, DialogContent, Divider, IconButton, Typography } from "@wso2/oxygen-ui";
+import { Box, Button, Dialog, DialogContent, Divider, IconButton, Typography } from "@wso2/oxygen-ui";
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 import { dialogPaperSx } from "@components/confirmation-dialog/dialogPaperSx";
-import type { DashboardCampaignDetail, DashboardCampaignRow, DashboardPerson } from "../../api/amplifyTypes";
-import { usePersonLookup, type PersonRef } from "../../api/usePersonLookup";
+import type { DashboardCampaignDetail, DashboardCampaignRow } from "../../api/amplifyTypes";
+import type { PersonRef } from "../../api/usePersonLookup";
 import { SectionLabel } from "../../components/DashboardParts";
-import PersonLink from "../../components/PersonLink";
 import PostCard, { CategoryChip, PriorityChip } from "../../components/PostCard";
-import { announcementLabel, commentedReposts, num, plainReposts, rate } from "../../util/dashboardFormat";
+import { announcementLabel, commentedReposts, membersOf, num, plainReposts, rate } from "../../util/dashboardFormat";
+import { AMPLIFY_RADIUS, amplifyRadiusSx } from "../../util/radius";
+import CampaignMemberTable from "./CampaignMemberTable";
 
 function DayChart({ byDay }: { byDay: { day: number; reposts: number }[] }) {
   const max = Math.max(1, ...byDay.map((d) => d.reposts));
@@ -59,46 +60,10 @@ function Numbers({ sel }: { sel: DashboardCampaignDetail }) {
   );
 }
 
-/** One column of the people list: a header with the count, then a pill per name. A name opens that person's popup. */
-function PeopleColumn({ title, people, onPerson }: { title: string; people: DashboardPerson[]; onPerson: (p: PersonRef) => void }) {
-  const lookup = usePersonLookup();
-  return (
-    <Box component="section" aria-label={title} sx={{ minWidth: 0 }}>
-      <SectionLabel>
-        {title} ({people.length})
-      </SectionLabel>
-      {people.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          Nobody yet.
-        </Typography>
-      ) : (
-        <Box component="ul" sx={{ listStyle: "none", m: 0, mt: 1, p: 0, display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-          {people.map((p) => {
-            const name = lookup(p).name;
-            return (
-              <li key={p.employeeId}>
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  label={
-                    <PersonLink person={p} onSelect={onPerson}>
-                      {name}
-                    </PersonLink>
-                  }
-                />
-              </li>
-            );
-          })}
-        </Box>
-      )}
-    </Box>
-  );
-}
-
 /**
  * The popup behind a post name on Post Performance: the post's normal card in a carousel (arrows step through the
- * listed posts), a box with the numbers and the per-day graph, then who reposted it in two columns, Reposts and
- * With comments. Clicking a name hands off to the person popup.
+ * listed posts), a box with the numbers and the per-day graph, then everyone on the post in a table (with comments,
+ * reacted, commented, reach). Clicking a name hands off to the person popup.
  */
 export default function CampaignDetailDialog({
   sel,
@@ -130,7 +95,7 @@ export default function CampaignDetailDialog({
       fullWidth
       scroll="paper"
       aria-label={`Post detail: ${sel.title}`}
-      slotProps={{ paper: { sx: dialogPaperSx } }}
+      slotProps={{ paper: { sx: { ...dialogPaperSx, ...amplifyRadiusSx } } }}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2.5, pt: 2 }}>
         <Typography component="h2" sx={{ flexGrow: 1, fontSize: 17, fontWeight: 700 }}>
@@ -188,7 +153,7 @@ export default function CampaignDetailDialog({
           </Typography>
         )}
 
-        <Box sx={{ mt: 2, border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2 }}>
+        <Box sx={{ mt: 2, border: "1px solid", borderColor: "divider", borderRadius: AMPLIFY_RADIUS, p: 2 }}>
           <Numbers sel={sel} />
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             Novera: {announcementLabel(sel.announcement)}
@@ -203,9 +168,8 @@ export default function CampaignDetailDialog({
           </Box>
         </Box>
 
-        <Box sx={{ mt: 2.5, display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2.5 }}>
-          <PeopleColumn title="Reposts" people={sel.people?.reposts ?? []} onPerson={onPerson} />
-          <PeopleColumn title="With comments" people={sel.people?.withComments ?? []} onPerson={onPerson} />
+        <Box sx={{ mt: 2.5 }}>
+          <CampaignMemberTable key={sel.campaignId} members={membersOf(sel)} truncated={sel.membersTruncated ?? false} onPerson={onPerson} />
         </Box>
         <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2.5 }}>
           <Button onClick={onClose} variant="outlined">

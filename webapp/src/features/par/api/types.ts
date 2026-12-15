@@ -33,9 +33,12 @@ export interface ParEmployeeInfo {
 }
 
 // GET /meta/app-config: the settings the web app takes from the PAR
-// deployment. Each is absent when the deployment doesn't set it.
+// deployment. The Drive client ID is absent when the deployment doesn't set
+// it; the text limit is absent only from a backend from before it was sent.
 export interface ParAppConfig {
   googleOAuthClientId?: string;
+  // The longest text anyone can save, in characters of text, not formatting.
+  textMaxLength?: number;
 }
 
 export type ParCycleStatus =

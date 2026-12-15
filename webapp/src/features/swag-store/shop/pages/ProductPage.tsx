@@ -22,6 +22,7 @@ import { HttpError } from "@api/http";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { useDocumentTitle } from "@hooks/useDocumentTitle";
 import type { SwagStoreProductDetail, SwagStoreVariant } from "../../api/swagStoreTypes";
+import FlashAlert from "../../components/FlashAlert";
 import PriceTag from "../../components/PriceTag";
 import QuantityStepper from "../../components/QuantityStepper";
 import StockChip from "../../components/StockChip";
@@ -115,8 +116,8 @@ function ActiveProduct({ product }: { product: SwagStoreProductDetail }): JSX.El
   const variant = selectedVariant(product, selection);
   const missing = missingOptions(product, selection);
   const range = priceRange(product);
-  // The pickup and final-sale notes are for someone about to buy, so they go
-  // when nothing that matches the choice so far can be bought.
+  // The pickup note is for someone about to buy, so it goes when nothing that
+  // matches the choice so far can be bought.
   const orderable = canBuyFrom(product, selection);
 
   const choose = (next: OptionSelection) => setSearchParams(selectionToSearch(product, next), { replace: true });
@@ -155,14 +156,7 @@ function ActiveProduct({ product }: { product: SwagStoreProductDetail }): JSX.El
           )}
           {product.options.length > 0 && <OptionPicker product={product} selection={selection} onChange={choose} />}
           <BuyBox product={product} variant={variant} missing={missing} hasCombination={missing.length > 0 || Boolean(variant)} />
-          {orderable && (
-            <>
-              <PickupLine />
-              <Typography variant="body2" color="text.secondary">
-                Before you order: Paid orders are final. There are no cancellations, returns or refunds.
-              </Typography>
-            </>
-          )}
+          {orderable && <PickupLine />}
         </Box>
       </Box>
       <AlternativesRow items={product.alternatives} />
@@ -231,9 +225,8 @@ function BuyBox({ product, variant, missing, hasCombination }: BuyBoxProps): JSX
         <NotifyMeButton key={variant.id} variantId={variant.id} productSlug={product.slug} />
       )}
       {outcomeShown && add.isSuccess && (
-        <Alert
-          severity="success"
-          role="status"
+        <FlashAlert
+          onDismiss={() => add.reset()}
           action={
             <Button component={RouterLink} to={swagStorePaths.cart} color="inherit" size="small">
               View cart
@@ -241,7 +234,7 @@ function BuyBox({ product, variant, missing, hasCombination }: BuyBoxProps): JSX
           }
         >
           Added to your cart.
-        </Alert>
+        </FlashAlert>
       )}
       {outcomeShown && add.isError && <Alert severity="error">{messageFor(add.error)}</Alert>}
     </Box>

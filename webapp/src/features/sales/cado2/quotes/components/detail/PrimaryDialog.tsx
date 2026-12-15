@@ -21,6 +21,7 @@ import {
 import LifecycleDialog from "@features/sales/cado2/quotes/components/detail/LifecycleDialog";
 import { useCado2Toast } from "@features/sales/cado2/components/toast/toastContext";
 import { primaryLabel } from "@features/sales/cado2/quotes/lifecycle/lifecycle";
+import { MULTI_YEAR_SALESFORCE_NOTE } from "@features/sales/cado2/quotes/components/MultiYearNotice";
 
 interface PrimaryDialogProps {
   readonly quoteId: number;
@@ -29,6 +30,8 @@ interface PrimaryDialogProps {
   readonly isPrimary: boolean;
   /** The latest version's status: in approval or approved, making it primary writes it to Salesforce (D168). */
   readonly status?: string;
+  /** D189 (temporary): a multi-year quote, which isn't written to Salesforce for now. */
+  readonly multiYearHeld?: boolean;
   readonly onClose: () => void;
 }
 
@@ -42,13 +45,16 @@ export default function PrimaryDialog({
   opportunityId,
   isPrimary,
   status,
+  multiYearHeld = false,
   onClose,
 }: PrimaryDialogProps): JSX.Element {
   // D168: in approval or approved, it is written to the opportunity now; a draft waits for a sync or Submit.
   const writes =
-    status === "SUBMITTED" || status === "APPROVED"
-      ? " Its products are written to the opportunity in Salesforce now, if syncing to Salesforce is on."
-      : "";
+    status !== "SUBMITTED" && status !== "APPROVED"
+      ? ""
+      : multiYearHeld
+        ? ` ${MULTI_YEAR_SALESFORCE_NOTE}`
+        : " Its products are written to the opportunity in Salesforce now, if syncing to Salesforce is on.";
   const setPrimary = useSetPrimary();
   const notify = useCado2Toast();
   const quotes = useOpportunityQuotes(opportunityId);

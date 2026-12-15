@@ -30,7 +30,8 @@ import AppShellLayout from "@layouts/AppShellLayout";
 import IdleTimeoutProvider from "@context/idle-timeout/IdleTimeoutProvider";
 import SessionExpiryWatcher from "@components/session-expiry/SessionExpiryWatcher";
 import PageErrorBoundary from "@components/error-boundary/PageErrorBoundary";
-import { isFullPageLocation, isRaillessLocation } from "@layouts/fullPageRoutes";
+import { isEdgeToEdgeLocation, isFullPageLocation, isRaillessLocation } from "@layouts/fullPageRoutes";
+import { NoveraHistoryProvider } from "@features/novera/NoveraHistoryProvider";
 
 const SIDEBAR_COLLAPSED_KEY = "one-wso2.sidebar.collapsed";
 
@@ -112,6 +113,9 @@ export default function AppLayout(): JSX.Element {
           overflow: "hidden",
         }}
       >
+        {/* Novera's chats, shared by its page and its side rail (see
+            NoveraHistoryProvider). */}
+        <NoveraHistoryProvider>
         <AppShellLayout
           header={
             <TopBar
@@ -143,8 +147,11 @@ export default function AppLayout(): JSX.Element {
               minWidth: 0,
               display: "flex",
               flexDirection: "column",
-              overflow: "auto",
-              p: 3,
+              // A page that fills the area (Novera) lays itself out in it and
+              // scrolls its own parts; see isEdgeToEdgeLocation.
+              ...(isEdgeToEdgeLocation(location)
+                ? { position: "relative", overflow: "hidden", p: 0 }
+                : { overflow: "auto", p: 3 }),
             }}
           >
             {/* A crash in one page stays in this area; the top bar and the rail
@@ -155,6 +162,7 @@ export default function AppLayout(): JSX.Element {
           </Box>
           <AppFooter />
         </AppShellLayout>
+        </NoveraHistoryProvider>
 
         {waffleAnchor && (
           <WaffleOverlay

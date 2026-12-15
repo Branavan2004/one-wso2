@@ -23,9 +23,9 @@ import type { CalendarItem } from "./marketingCalendarTypes";
 export interface Field {
   label: string;
   value: string | readonly string[] | undefined;
-  // "date": a YYYY-MM-DD shown long. "text": an abstract or email body, shown as
-  // written with its line breaks — plain text, never HTML or markdown. "link":
-  // a link when it is an https URL, text otherwise.
+  // "date": a YYYY-MM-DD shown long. "text": an abstract, email body or social
+  // caption, shown as written with its line breaks — plain text, never HTML or
+  // markdown. "link": a link when it is an https URL, text otherwise.
   kind?: "date" | "text" | "link";
 }
 
@@ -71,6 +71,7 @@ export function itemFields(item: CalendarItem): { heading: string; fields: Field
           { label: "Platform", value: item.details.platform },
           { label: "Handle", value: item.details.handle },
           bu,
+          { label: "Social caption", value: item.details.caption, kind: "text" },
         ],
       };
     case "email":

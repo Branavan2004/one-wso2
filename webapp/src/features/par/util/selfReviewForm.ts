@@ -17,14 +17,7 @@
 import type { FormDefinition, FormQuestion, FormSection } from "../api/leadership360Types";
 import type { SelfReviewAnswers } from "../api/selfReviewTypes";
 import { isEmptyHtml, paragraphsToHtml } from "./parComment";
-
-/** The backend's limit on a self-review answer (selfReviewAnswerMaxLength), for a question that doesn't send one. */
-const DEFAULT_ANSWER_MAX_LENGTH = 10000;
-/** The share of its limit from which an answer shows how long it is. */
-const NEAR_LIMIT_SHARE = 0.9;
-/** How many times its limit an answer's stored HTML may be, as the backend allows: room for any real formatting (an
- * answer that's a list of links is about 2.5 times its text). */
-const STORED_LENGTH_FACTOR = 5;
+import { DEFAULT_TEXT_MAX_LENGTH, isTextRefused, textLimitNotice, type TextLimitNotice } from "./textLimit";
 
 // Answers are written in the rich-text editor, so they're HTML, which starts with one of the editor's blocks. An
 // answer saved before then is plain text: it's shown, and edited, as one paragraph per line.
@@ -49,38 +42,21 @@ export function isQuestionAnswered(question: FormQuestion, answers: SelfReviewAn
   return typeof value === "string" && !isEmptyHtml(answerHtml(value));
 }
 
-/** How many characters an answer counts against its limit: its text, as the backend counts it. Tags and line breaks
- * don't count, and an entity such as "&amp;" counts as the one character it shows, up to 32 characters between "&"
- * and ";" as no real entity is longer (a tag is taken not to hold "<", as the backend takes it). An answer saved
- * before the editor is plain text, counted as it is but for its line breaks. Characters are code points, so an emoji
- * is one. */
-export function answerLength(value: string): number {
-  const text = HTML_ANSWER.test(value) ? value.replace(/<[^<>]*>/g, "").replace(/&#?[a-z0-9]{1,32};/gi, "x") : value;
-  return Array.from(text.replace(/[\r\n]/g, "")).length;
-}
-
-/** What to say under an answer about its length: nothing until it's near its limit, then how long it is; over the
- * limit, or with more formatting than the backend stores, what stops it saving. */
-export type AnswerLimitNotice =
-  | { kind: "near"; length: number; limit: number }
-  | { kind: "tooLong"; over: number }
-  | { kind: "tooMuchFormatting" };
-
-export function answerLimitNotice(question: FormQuestion, answers: SelfReviewAnswers): AnswerLimitNotice | undefined {
+/** What to say under an answer about its length (textLimitNotice), against its question's limit: from the start. */
+export function answerLimitNotice(question: FormQuestion, answers: SelfReviewAnswers): TextLimitNotice {
   const value = answers[question.id];
-  if (typeof value !== "string" || !isQuestionAnswered(question, answers)) return undefined;
-  const limit = question.maxLength ?? DEFAULT_ANSWER_MAX_LENGTH;
-  const length = answerLength(value);
-  if (length > limit) return { kind: "tooLong", over: length - limit };
-  const storedLimit = limit * STORED_LENGTH_FACTOR;
-  if (value.length > storedLimit && Array.from(value).length > storedLimit) return { kind: "tooMuchFormatting" };
-  return length >= limit * NEAR_LIMIT_SHARE ? { kind: "near", length, limit } : undefined;
+  return textLimitNotice(typeof value === "string" ? value : "", question.maxLength ?? DEFAULT_TEXT_MAX_LENGTH);
 }
 
-/** Whether the backend would refuse an answer as it is: over its limit, or with too much formatting. */
+/** Whether the backend would refuse an answer as it is: over its limit, or with too much formatting. An unanswered one
+ * (only spaces or markup) isn't saved, so it's never refused. */
 function isAnswerRefused(question: FormQuestion, answers: SelfReviewAnswers): boolean {
-  const kind = answerLimitNotice(question, answers)?.kind;
-  return kind === "tooLong" || kind === "tooMuchFormatting";
+  const value = answers[question.id];
+  return (
+    typeof value === "string" &&
+    isQuestionAnswered(question, answers) &&
+    isTextRefused(value, question.maxLength ?? DEFAULT_TEXT_MAX_LENGTH)
+  );
 }
 
 /** Whether any answer would be refused, so nothing saves until it's fixed. */
@@ -98,8 +74,9 @@ export function shareBlockers(definition: FormDefinition, answers: SelfReviewAns
   const blockers: string[] = [];
   for (const section of definition.sections) {
     for (const q of section.questions) {
-      const limit = answerLimitNotice(q, answers)?.kind;
-      if (q.required && !isQuestionAnswered(q, answers)) blockers.push(`${section.title} is empty`);
+      const answered = isQuestionAnswered(q, answers);
+      const limit = answered ? answerLimitNotice(q, answers).kind : undefined;
+      if (q.required && !answered) blockers.push(`${section.title} is empty`);
       else if (limit === "tooLong") blockers.push(`${section.title} is too long`);
       else if (limit === "tooMuchFormatting") blockers.push(`${section.title} has too much formatting`);
     }

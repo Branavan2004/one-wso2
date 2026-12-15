@@ -47,6 +47,7 @@ import {
   salesPriceProblem,
   setLastYearEnd,
   toDateString,
+  shipToIsBillTo,
   toDraftInput,
   toPreviewBody,
   type DraftFormValues,
@@ -609,7 +610,8 @@ describe("fromVersion", () => {
     expect(v.lastYearEndDate).toBe("2027-06-30"); // a shortened Year 1
     expect(v.billingFrequency).toBe("ANNUAL");
     expect(v.netTermsDays).toBe("45");
-    expect(v.shipToSameAsBillTo).toBe(true);
+    // A partner deal: its ship-to opens as its own address, never "same as bill to" (D196).
+    expect(v.shipToSameAsBillTo).toBe(false);
     expect(v.securityContact).toMatchObject({
       mode: "salesforce",
       sfContactId: "003A",
@@ -858,5 +860,66 @@ describe("previewWithLine", () => {
   it("is null until the quote can be priced", () => {
     const v = { ...filled(), startDate: "" };
     expect(previewWithLine(v, v.lines[0], 0)).toBeNull();
+  });
+});
+
+// D196: a partner deal ships to the customer, never "same as bill to". A
+// draft cloned or refreshed into a partner deal could still carry the flag;
+// Commercials hides it there, and the save threw the ship-to edits away.
+describe("partner deal ship-to", () => {
+  const partnerCopy = {
+    type: "SHIP_TO",
+    source: "SAME_AS_BILL_TO",
+    sfAccountId: "001PARTNER00000001",
+    companyName: "Acme Reseller Ltd",
+    addressLine1: "1 Partner Way",
+    addressLine2: null,
+    city: "London",
+    stateProvince: null,
+    postalCode: null,
+    country: "United Kingdom",
+    taxId: null,
+  } as const;
+  const stuck: DraftResponse = {
+    ...ready,
+    version: {
+      ...ready.version,
+      dealType: "PARTNER",
+      addresses: [...ready.version.addresses.filter((a) => a.type !== "SHIP_TO"), partnerCopy],
+    },
+  };
+
+  // Its stored ship-to is a copy of the bill-to, the partner: it opens
+  // empty, so the AM enters the customer's before going on or submitting.
+  it("opens a partner deal saved 'same as bill to' with an empty ship-to to fill in", () => {
+    const v = fromVersion(stuck);
+    expect(v.shipToSameAsBillTo).toBe(false);
+    expect(v.shipTo).toEqual(emptyDraftForm().shipTo);
+  });
+
+  it("saves the ship-to the AM edited on such a draft", () => {
+    const v = fromVersion(stuck);
+    const input = toDraftInput({ ...v, shipTo: { ...v.shipTo, companyName: "Example Customer AB", city: "Exämpleby" } });
+    expect(input.shipToSameAsBillTo).toBe(false);
+    expect(input.shipTo).toMatchObject({ companyName: "Example Customer AB", city: "Exämpleby" });
+  });
+
+  it("never sends 'same as bill to' on a partner deal, even if the form still has it", () => {
+    const input = toDraftInput({ ...filled(), dealType: "PARTNER", shipToSameAsBillTo: true, shipTo: { ...filled().shipTo, city: "Exämpleby" } });
+    expect(input.shipToSameAsBillTo).toBe(false);
+    expect(input.shipTo?.city).toBe("Exämpleby");
+  });
+
+  it("has one rule for whether the ship-to is the bill-to", () => {
+    expect(shipToIsBillTo({ shipToSameAsBillTo: true, dealType: "DIRECT" })).toBe(true);
+    expect(shipToIsBillTo({ shipToSameAsBillTo: true, dealType: "PARTNER" })).toBe(false);
+    expect(shipToIsBillTo({ shipToSameAsBillTo: false, dealType: "DIRECT" })).toBe(false);
+  });
+
+  it("leaves a direct deal's 'same as bill to' as it was", () => {
+    expect(fromVersion(ready).shipToSameAsBillTo).toBe(true);
+    const input = toDraftInput({ ...filled(), dealType: "DIRECT", shipToSameAsBillTo: true });
+    expect(input.shipToSameAsBillTo).toBe(true);
+    expect(input.shipTo).toBeUndefined();
   });
 });

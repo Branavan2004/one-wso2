@@ -36,6 +36,7 @@ import {
   useMemberStatuses,
   useSaveFields,
   useSaveStatusOrder,
+  useTouchSources,
   useUpdateStatus,
 } from "../../api/useEvents";
 import type { FieldDef } from "../../events/eventsTypes";
@@ -82,6 +83,7 @@ export default function EventsSettingsPage() {
   const duplicateStatus = useDuplicateStatus();
   const saveFields = useSaveFields();
   const saveOrder = useSaveStatusOrder();
+  const touchSources = useTouchSources();
 
   const [wanted, setWanted] = useState<string>("");
   const [adding, setAdding] = useState(false);
@@ -174,6 +176,19 @@ export default function EventsSettingsPage() {
             </Box>
           ) : (
             <SettingsMasterDetail groups={groups} selected={selected} onSelect={setWanted}>
+              {touchSources.isError && (
+                <Alert
+                  severity="warning"
+                  sx={{ fontSize: 12.5, mb: 1.5 }}
+                  action={
+                    <Button size="small" onClick={() => void touchSources.refetch()}>
+                      Retry
+                    </Button>
+                  }
+                >
+                  Couldn't load the Salesforce sources. {describeError(touchSources.error)}
+                </Alert>
+              )}
               {current && (
                 // Keyed on the name so switching status remounts the editor: its local
                 // draft of the columns is seeded from props, and a remount is what makes
@@ -188,6 +203,7 @@ export default function EventsSettingsPage() {
                   key={`${current.name}:${fieldsRevision(fields[current.name])}`}
                   status={current}
                   fields={fields[current.name] ?? []}
+                  touchSources={touchSources.data}
                   onSaveStatus={async (patch) => {
                     const updated = await updateStatus.mutateAsync({
                       source: current.name,

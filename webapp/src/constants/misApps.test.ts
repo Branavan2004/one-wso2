@@ -42,13 +42,20 @@ describe("the Finance MIS registry", () => {
   // and `App.tsx` in the same change, never the registry alone.
   it("gives a path only to screens that have a route", () => {
     const routed = items.filter((item) => item.path !== undefined).map((item) => item.id);
-    expect(routed.sort()).toEqual(["mis-analysis", "mis-arr-build"]);
+    expect(routed.sort()).toEqual(["mis-analysis", "mis-arr-build", "mis-top-line"]);
   });
 
   // One row for the dashboard. Quarterly and Monthly stay routes of that row,
   // gated on their own ids, and are not rows of their own.
-  it("lists the dashboard and Portfolio", () => {
-    expect(items.map((item) => item.id).sort()).toEqual(["mis-analysis", "mis-arr-build"]);
+  it("lists the dashboard, Portfolio and Top Line Analysis", () => {
+    expect(items.map((item) => item.id).sort()).toEqual([
+      "mis-analysis",
+      "mis-arr-build",
+      "mis-top-line",
+    ]);
+    const topLine = items.find((item) => item.id === "mis-top-line");
+    expect(topLine?.label).toBe("Top Line Analysis");
+    expect(topLine?.path).toBe("/finance/mis/top-line-analysis");
     expect(items.find((item) => item.id === "mis-arr-build")?.label).toBe("ARR Dashboard");
   });
 

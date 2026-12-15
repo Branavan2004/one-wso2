@@ -20,7 +20,6 @@ import { sanitizeParHtml } from "./parComment";
 import { htmlToPdfText } from "./parPdf";
 import {
   answerHtml,
-  answerLength,
   answerLimitNotice,
   answersToSave,
   answerViewHtml,
@@ -45,6 +44,13 @@ const definition: FormDefinition = {
 };
 
 describe("selfReviewForm", () => {
+  it("doesn't let a blank answer block saving or sharing, however long it is", () => {
+    const answers = { impact: "<p>Shipped it</p>", growth: `<p>${" ".repeat(10001)}</p>` };
+    expect(anyAnswerOverLimit(definition, answers)).toBe(false);
+    // Only that it's empty, as it isn't saved.
+    expect(shareBlockers(definition, answers)).toEqual(["Growth & learning is empty"]);
+  });
+
   it("names the required sections left empty, which stop sharing", () => {
     expect(shareBlockers(definition, {})).toEqual(["Impact this cycle is empty", "Growth & learning is empty"]);
     expect(shareBlockers(definition, { impact: "Did things", growth: "  " })).toEqual(["Growth & learning is empty"]);
@@ -98,21 +104,7 @@ describe("selfReviewForm", () => {
     expect(htmlToPdfText(answerViewHtml(stored))).toContain("<Widget> & the queue");
   });
 
-  // The backend's own tests count the same answers, so both sides count alike.
-  it("counts an answer's text, not its formatting", () => {
-    expect(
-      answerLength("<p><strong>Shipped</strong> the port &amp; the queue</p><ul><li>Two&nbsp;&nbsp;spaces</li></ul>"),
-    ).toBe(39);
-    expect(answerLength("Line one\nLine two")).toBe(16);
-    expect(answerLength("<p>ශ්‍රී ලංකා</p>")).toBe(10);
-    expect(answerLength("<p>\u{1F389} done</p>")).toBe(6);
-    expect(answerLength("a <b> c")).toBe(7);
-    // No real entity is longer than 32 characters between "&" and ";", so a longer one counts in full.
-    expect(answerLength(`<p>&${"x".repeat(32)};</p>`)).toBe(1);
-    expect(answerLength(`<p>&${"x".repeat(33)};</p>`)).toBe(35);
-  });
-
-  it("says nothing of an answer's length until it's near its limit, and stops sharing one the backend would refuse", () => {
+  it("says how long an answer is from the start, and stops sharing one the backend would refuse", () => {
     const limited: FormDefinition = {
       ...definition,
       sections: [
@@ -120,15 +112,21 @@ describe("selfReviewForm", () => {
       ],
     };
     const question = limited.sections[0].questions[0];
-    expect(answerLimitNotice(question, { impact: `<p>${"x".repeat(17)}</p>` })).toBeUndefined();
-    expect(answerLimitNotice(question, { impact: `<p>${"x".repeat(18)}</p>` })).toEqual({ kind: "near", length: 18, limit: 20 });
+    expect(answerLimitNotice(question, {})).toEqual({ kind: "length", length: 0, limit: 20 });
+    expect(answerLimitNotice(question, { impact: "<p><br></p>" })).toEqual({ kind: "length", length: 0, limit: 20 });
+    expect(answerLimitNotice(question, { impact: `<p>${"x".repeat(3)}</p>` })).toEqual({
+      kind: "length",
+      length: 3,
+      limit: 20,
+    });
     expect(answerLimitNotice(question, { impact: "<p><strong>Twenty chars</strong> exactly</p>" })).toEqual({
-      kind: "near",
+      kind: "length",
       length: 20,
       limit: 20,
     });
     // Ten "&amp;" and ten letters are 20 characters.
-    expect(answerLimitNotice(question, { impact: `<p>${"&amp;".repeat(10)}${"x".repeat(10)}</p>` })?.kind).toBe("near");
+    const ampersands = `<p>${"&amp;".repeat(10)}${"x".repeat(10)}</p>`;
+    expect(answerLimitNotice(question, { impact: ampersands }).kind).toBe("length");
     expect(answerLimitNotice(question, { impact: `<p>${"x".repeat(21)}</p>` })).toEqual({ kind: "tooLong", over: 1 });
     expect(shareBlockers(limited, { impact: `<p>${"x".repeat(21)}</p>` })).toEqual(["Impact this cycle is too long"]);
     // Stored HTML over five times the limit (100), however short its text.
@@ -139,8 +137,11 @@ describe("selfReviewForm", () => {
     expect(anyAnswerOverLimit(limited, { impact: `<p>${"x".repeat(20)}</p>` })).toBe(false);
     // Without a limit of its own, the backend's default 10,000.
     const unlimited = definition.sections[0].questions[0];
-    expect(answerLimitNotice(unlimited, { impact: "x".repeat(8999) })).toBeUndefined();
-    expect(answerLimitNotice(unlimited, { impact: "x".repeat(9000) })?.kind).toBe("near");
+    expect(answerLimitNotice(unlimited, { impact: "x".repeat(10000) })).toEqual({
+      kind: "length",
+      length: 10000,
+      limit: 10000,
+    });
     expect(answerLimitNotice(unlimited, { impact: "x".repeat(10001) })).toEqual({ kind: "tooLong", over: 1 });
   });
 });

@@ -19,6 +19,7 @@ import { ChevronDownIcon } from "@wso2/oxygen-ui-icons-react";
 import { riseIn } from "../flight/motion";
 import { BOARD_PAGE_SIZE, usePinnedIds, useBoardSection, type BoardPanel as PanelId } from "../api/useFlightDeckHome";
 import type { FlightDeckContent } from "../api/flightDeckTypes";
+import { useBalancedRow } from "../util/useBalancedRow";
 import ContentCard from "./ContentCard";
 
 export default function BoardPanel({
@@ -52,6 +53,7 @@ export default function BoardPanel({
   const pinnedIds = new Set(pinned.data ?? []);
   const seen = new Set<number>();
   const items = (section.data?.pages ?? []).flatMap((p) => p.items).filter((c) => !seen.has(c.contentId) && seen.add(c.contentId));
+  const { attach: rowRef, sx: rowSx } = useBalancedRow(section.isPending ? 3 : items.length, 300, 300, 20, "start", false);
   const regionId = `board-${id}`;
 
   const toggle = () => {
@@ -68,7 +70,7 @@ export default function BoardPanel({
     );
   } else if (section.isPending) {
     body = (
-      <Box aria-busy="true" aria-label={`Loading ${title}`} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(3, 1fr)" }, gap: 2.5 }}>
+      <Box ref={rowRef} aria-busy="true" aria-label={`Loading ${title}`} sx={rowSx}>
         {[0, 1, 2].map((k) => <Skeleton key={k} variant="rectangular" height={250} sx={{ borderRadius: "20px" }} />)}
       </Box>
     );
@@ -82,7 +84,7 @@ export default function BoardPanel({
   } else {
     body = (
       <>
-        <Box role="list" aria-label={title} sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" }, gap: 2.5 }}>
+        <Box ref={rowRef} role="list" aria-label={title} sx={rowSx}>
           {items.map((item, k) => (
             <Box key={item.contentId} role="listitem">
               <ContentCard item={item} index={k % BOARD_PAGE_SIZE} pinned={id === "pinned" || pinnedIds.has(item.contentId)} onOpen={onOpen} onTogglePin={onTogglePin} onToggleLike={onToggleLike} />
@@ -109,8 +111,8 @@ export default function BoardPanel({
     <Card variant="outlined" sx={{ mb: 3, ...riseIn(index) }}>
       <CardActionArea onClick={toggle} aria-expanded={expanded} aria-controls={regionId} sx={{ px: 3, py: 2.25 }}>
         <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-          <Box sx={{ display: "flex", color: "light-dark(#B45309, #FFB547)" }}>{icon}</Box>
-          <Typography component="h2" sx={{ flex: 1, fontSize: 22, fontWeight: 400 }}>{title}</Typography>
+          <Box sx={{ display: "flex", color: "var(--fd-accent)" }}>{icon}</Box>
+          <Typography component="h2" sx={{ flex: 1, fontSize: 22, fontWeight: 600, letterSpacing: "-0.3px" }}>{title}</Typography>
           <ChevronDownIcon size={24} style={{ transform: expanded ? "rotate(180deg)" : "none", transition: "transform 200ms ease" }} aria-hidden />
         </Stack>
       </CardActionArea>

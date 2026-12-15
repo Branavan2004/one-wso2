@@ -33,6 +33,7 @@ import type {
   OverrideInput,
   PageOf,
   PageRequest,
+  ProcurementCategory,
   Person,
   Priority,
   PurchaseRequestInput,
@@ -256,15 +257,15 @@ export function useCancelRequest(requestId: string) {
   });
 }
 
-export function useApprovals(page: PageRequest, status?: RequestStatus) {
+export function useApprovals(page: PageRequest, status?: RequestStatus, search?: string) {
   const { api, userId, enabled } = useProcurementContext();
-  const queryKey = [...root(userId), "approvals", status ?? "waiting", page.limit, page.offset];
+  const queryKey = [...root(userId), "approvals", status ?? "waiting", search ?? "", page.limit, page.offset];
   return useQuery({
     queryKey,
     enabled,
     retry: defaultQueryRetry,
     placeholderData: keepSameList<PageOf<ApprovalItem>>(queryKey),
-    queryFn: () => api!.listApprovals(page, status),
+    queryFn: () => api!.listApprovals(page, status, search),
   });
 }
 
@@ -290,7 +291,7 @@ export function useDecideRequest(requestId: string) {
  */
 export function useTeamQueue(
   page: PageRequest,
-  filter: { status?: RequestStatus; priority?: Priority; assignee?: string },
+  filter: { status?: RequestStatus; priority?: Priority; assignee?: string; search?: string; category?: ProcurementCategory; businessUnit?: string; region?: string },
   active = true,
 ) {
   const { api, userId, enabled } = useProcurementContext();
@@ -300,6 +301,10 @@ export function useTeamQueue(
     filter.status ?? "all",
     filter.priority ?? "all",
     filter.assignee?.toLowerCase() ?? "anyone",
+    filter.search ?? "",
+    filter.category ?? "all",
+    filter.businessUnit ?? null,
+    filter.region ?? null,
     page.limit,
     page.offset,
   ];

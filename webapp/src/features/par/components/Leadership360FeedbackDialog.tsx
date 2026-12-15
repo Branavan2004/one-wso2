@@ -48,7 +48,15 @@ import type {
   Leadership360Draft,
   Leadership360Leader,
 } from "../api/leadership360Types";
-import { cleanAnswers, headerSections, missingRequired, stepSections } from "../util/leadership360Form";
+import {
+  anyTextAnswerRefused,
+  cleanAnswers,
+  headerSections,
+  missingRequired,
+  stepSections,
+  textQuestionLimit,
+} from "../util/leadership360Form";
+import { textLimitMessage, textLimitNotice } from "../util/textLimit";
 import { readLocalDraft, removeLocalDraft, writeLocalDraft } from "../util/leadership360LocalDraft";
 import { formatShortDate } from "../util/parDate";
 import { scaleTintSx } from "../util/scaleTint";
@@ -57,7 +65,6 @@ import { PICKED_FILLED_SX } from "../util/toggleSx";
 const AUTOSAVE_DELAY_MS = 5000;
 // A plain wrapper whose `disabled` locks every field inside.
 const FIELDSET_SX = { border: 0, p: 0, m: 0, minWidth: 0 };
-const DEFAULT_TEXT_MAX_LENGTH = 5000;
 const RATING_WIDTH = 44;
 
 type Answer = FormAnswers[string];
@@ -126,6 +133,8 @@ export default function Leadership360FeedbackDialog({
 
   const saveDraft = useSaveLeadership360Draft(surveyId);
   const submit = useSubmitLeadership360Feedback(surveyId);
+  // A written answer over its limit would be refused, so it isn't sent until it's shortened.
+  const refused = anyTextAnswerRefused(definition, answers);
   const latest = useRef({ answers, anonymous });
   latest.current = { answers, anonymous };
   // Whether the server holds a named draft that an anonymous one must replace.
@@ -167,6 +176,8 @@ export default function Leadership360FeedbackDialog({
         return false;
       }
     }
+    // An answer the backend would refuse isn't sent: it stays unsaved until it's shortened.
+    if (anyTextAnswerRefused(definition, current)) return false;
     setDirty(false);
     try {
       await write({ leaderEmail: leader.workEmail, answers: cleanAnswers(current), anonymous: false });
@@ -218,6 +229,7 @@ export default function Leadership360FeedbackDialog({
   };
 
   const trySubmit = () => {
+    if (refused) return;
     const missing = missingRequired(definition, answers);
     if (missing.length > 0) {
       setMissingIds(missing.map((q) => q.id));
@@ -406,10 +418,14 @@ export default function Leadership360FeedbackDialog({
           <Button size="small" onClick={close} disabled={closing || sending}>
             Close
           </Button>
-          <Button size="small" onClick={() => void save()} disabled={!dirty || saveDraft.isPending || closing || sending}>
+          <Button
+            size="small"
+            onClick={() => void save()}
+            disabled={!dirty || saveDraft.isPending || closing || sending || (refused && !anonymous)}
+          >
             Save draft
           </Button>
-          <Button size="small" variant="contained" onClick={trySubmit} disabled={sending || closing}>
+          <Button size="small" variant="contained" onClick={trySubmit} disabled={sending || closing || refused}>
             Submit
           </Button>
         </DialogActions>
@@ -644,6 +660,7 @@ function WrittenAnswer({
   onChange: (value: Answer) => void;
 }) {
   const text = typeof value === "string" ? value : "";
+  const notice = textLimitNotice(text, textQuestionLimit(question));
   if (readOnly) {
     return (
       <Box>
@@ -672,12 +689,12 @@ function WrittenAnswer({
         question.placeholder ?? "What would help them sustain or improve their effectiveness. A specific example helps."
       }
       sx={{ "& .MuiFormLabel-asterisk": { color: "error.main" } }}
+      error={notice.kind !== "length"}
+      helperText={textLimitMessage(notice)}
       slotProps={{
         inputLabel: { shrink: true },
-        htmlInput: {
-          maxLength: question.maxLength ?? DEFAULT_TEXT_MAX_LENGTH,
-          "aria-label": labelled ? undefined : question.text,
-        },
+        htmlInput: { "aria-label": labelled ? undefined : question.text },
+        formHelperText: { sx: { mx: 0 } },
       }}
     />
   );

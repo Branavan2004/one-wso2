@@ -52,6 +52,7 @@ export interface MisAppConfigs {
   helpEmail?: string;
   /** Whether the Portfolio screen is on. Ticket 13's, not this module's. */
   productsUsageEnabled?: boolean;
+  discountsProvidedEnabled?: boolean;
 }
 
 /**
@@ -123,6 +124,27 @@ const compare = (a: string, b: string): number =>
  */
 export function sortFilterOptions(values: readonly string[] | undefined): string[] {
   return Array.isArray(values) ? [...values].sort(compare) : [];
+}
+
+/** The lists whose order is the service's own, which Top Line Analysis lays its rows out in. */
+export interface MisServiceTaxonomy {
+  industries: string[];
+  salesRegions: string[];
+}
+
+const stringsOf = (values: unknown): string[] =>
+  Array.isArray(values) ? values.filter((value): value is string => typeof value === "string") : [];
+
+/**
+ * The industries and sales regions exactly as the service listed them.
+ *
+ * The filter menus sort theirs and add the client-side BFSI, which is right for
+ * a menu and wrong for a table: Top Line Analysis shows a row per industry, so a
+ * sorted list reorders the rows and an added one is a row for an industry no
+ * account has.
+ */
+export function misServiceTaxonomy(configs: MisAppConfigs | undefined): MisServiceTaxonomy {
+  return { industries: stringsOf(configs?.industries), salesRegions: stringsOf(configs?.salesRegions) };
 }
 
 /** The names, which is what a filter is written and sent in terms of. */

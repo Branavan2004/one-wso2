@@ -21,7 +21,6 @@
 import { describeError } from "@api/errors";
 import { authedDelete, authedGet, authedPost, authedPut, fetchWithReauth, HttpError } from "@api/http";
 import { isProcurementBackendConfigured, procurementServiceUrls as urls } from "@config/apiConfig";
-import { isPreviewEnabled } from "@config/previewFeatures";
 import type {
   ApprovalDecisionInput,
   ApprovalItem,
@@ -39,6 +38,7 @@ import type {
   OverrideInput,
   PageOf,
   PageRequest,
+  ProcurementCategory,
   PurchaseRequest,
   Priority,
   PurchaseRequestInput,
@@ -75,6 +75,7 @@ import {
   toAttachment,
   toBackendBudgetChange,
   toBackendScopes,
+  toBackendCategory,
   toBackendStatus,
   toBudgetApproverSettings,
   toBudgetApprovers,
@@ -112,7 +113,7 @@ export interface ProcurementApi {
   /** Edit a rejected request and send it back to the approvers. */
   resubmitRequest: (requestId: string, input: PurchaseRequestInput) => Promise<void>;
   /** Requests that name the user as an approver; the ones waiting for a decision when no status is given. */
-  listApprovals: (page: PageRequest, status?: RequestStatus) => Promise<PageOf<ApprovalItem>>;
+  listApprovals: (page: PageRequest, status?: RequestStatus, search?: string) => Promise<PageOf<ApprovalItem>>;
   /** Approve or reject a request that waits for the user's decision. */
   decideRequest: (requestId: string, decision: ApprovalDecisionInput) => Promise<void>;
   /** As a Procurement admin, confirm the approval of a request its team lead approved, or reject it. A rejection goes back to the requester. */
@@ -121,10 +122,14 @@ export interface ProcurementApi {
    * One page of the requests Procurement handles, the most urgent first.
    *
    * @param filter.assignee - Only the requests assigned to this email
+   * @param filter.search - Only the requests whose reference, title, requester or assignee contains this text
+   * @param filter.category - Only the requests of this category
+   * @param filter.businessUnit - Only the requests of this business unit, by code
+   * @param filter.region - Only the requests of this region, by code
    */
   listTeamQueue: (
     page: PageRequest,
-    filter?: { status?: RequestStatus; priority?: Priority; assignee?: string },
+    filter?: { status?: RequestStatus; priority?: Priority; assignee?: string; search?: string; category?: ProcurementCategory; businessUnit?: string; region?: string },
   ) => Promise<PageOf<QueueItem>>;
   /** Assign an approved request to the signed-in user, or to `email` when given. */
   assignRequest: (requestId: string, email?: string) => Promise<void>;
@@ -163,7 +168,7 @@ export interface ProcurementApi {
 
 /** Whether a dev build should serve sample data in place of the missing backend. */
 export function isProcurementMockActive(): boolean {
-  return import.meta.env.DEV && isPreviewEnabled("procurement") && !isProcurementBackendConfigured();
+  return import.meta.env.DEV && !isProcurementBackendConfigured();
 }
 
 /** Whether Procurement has any data source at all; false means "not connected". */
@@ -304,9 +309,9 @@ function createHttpProcurementApi(getAccessToken: () => Promise<string>, user: P
       await submitSaved(requestId, input.declarationAccepted);
       uploaded.delete(requestId);
     },
-    listApprovals: async (page, status) =>
+    listApprovals: async (page, status, search) =>
       toPage(
-        await get<BackendApprovalItem[]>(urls.approvals(page.limit + 1, status && toBackendStatus(status), page.offset)),
+        await get<BackendApprovalItem[]>(urls.approvals(page.limit + 1, status && toBackendStatus(status), page.offset, search)),
         page,
         toApprovalItem,
       ),
@@ -316,10 +321,20 @@ function createHttpProcurementApi(getAccessToken: () => Promise<string>, user: P
     overrideRequest: async (requestId, input) => {
       await authedPost(urls.overrideRequest(requestId), await getAccessToken(), toNewOverride(input));
     },
-    listTeamQueue: async (page, { status, priority, assignee } = {}) =>
+    listTeamQueue: async (page, { status, priority, assignee, search, category, businessUnit, region } = {}) =>
       toPage(
         await get<BackendProcurementItem[]>(
-          urls.teamQueue(page.limit + 1, status && toBackendStatus(status), priority, page.offset, assignee),
+          urls.teamQueue(
+            page.limit + 1,
+            status && toBackendStatus(status),
+            priority,
+            page.offset,
+            assignee,
+            search,
+            category && toBackendCategory(category),
+            businessUnit,
+            region,
+          ),
         ),
         page,
         toQueueItem,

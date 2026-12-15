@@ -30,6 +30,22 @@ export const PHOTO_VIEWS: readonly SwagStorePhotoView[] = [
   "detail-4",
 ];
 
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Whether a photo URL is tried at all: https only; a dev build also takes http from this machine (the local Blob
+ * emulator). Anything else shows the placeholder.
+ */
+export function loadablePhoto(src: string | null): boolean {
+  if (!src) return false;
+  try {
+    const u = new URL(src);
+    return u.protocol === "https:" || (import.meta.env.DEV && u.protocol === "http:" && LOOPBACK.has(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
 const MB = 1024 * 1024;
 
 /** The largest photo the backend accepts. */

@@ -118,6 +118,12 @@ function toBlocks(text: string): Block[] {
 
 // Only One WSO2 paths ("/me/leave"), never another site or a scheme.
 const IN_APP_PATH = /^\/(?!\/)[A-Za-z0-9\-._~/?=&%]*$/;
+// The source document an answer cites: the policy search returns each
+// document's Drive address in exactly this form, open?id=<Drive file id>, and
+// the answer links to it. Opened in a new tab. Nothing else on Google (Forms,
+// Docs paths, other Drive pages) and no other site becomes a link, so a
+// document or a prompt can't plant a trusted-looking link to a sign-in page.
+const SOURCE_DOCUMENT = /^https:\/\/drive\.google\.com\/open\?id=[A-Za-z0-9_-]{10,200}$/;
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 // A **bold** span, which may hold a link.
 const BOLD_SPAN = /\*\*(.+?)\*\*/g;
@@ -155,6 +161,18 @@ function inline(text: string, onOpenLink?: (path: string) => void): ReactNode[] 
             type="button"
             onClick={() => onOpenLink(target)}
             sx={{ fontWeight: 600, verticalAlign: "baseline", font: "inherit", color: "primary.main" }}
+          >
+            {boldText(label)}
+          </Link>,
+        );
+      } else if (SOURCE_DOCUMENT.test(target)) {
+        out.push(
+          <Link
+            key={key++}
+            href={target}
+            target="_blank"
+            rel="noopener noreferrer"
+            sx={{ fontWeight: 600, color: "primary.main" }}
           >
             {boldText(label)}
           </Link>,

@@ -29,12 +29,24 @@ import {
 } from "@wso2/oxygen-ui";
 import { type JSX, useEffect, useState } from "react";
 import { useAuthApiClient } from "@features/security/grc/shim/useAuthApiClient";
-import { fetchAuditScopeTeams, fetchScopeTeams, type Role, type ScopeTeam } from "../api/adminApi";
+import {
+  auditorCandidates,
+  EXTERNAL_AUDITOR_ADMIN_ROLE,
+  fetchAdminUsers,
+  fetchAuditScopeTeams,
+  fetchScopeTeams,
+  type AdminUser,
+  type Role,
+  type ScopeTeam,
+} from "../api/adminApi";
+import ManagedAuditorsPicker from "./ManagedAuditorsPicker";
 
 export interface PendingGrant {
   roleId: number;
   scopeType: "GLOBAL" | "RISK_TEAM" | "AUDIT_TEAM";
   scopeId: number;
+  // Set only for the External Auditor Admin role.
+  managedAuditorIds?: number[];
 }
 
 interface GrantPickerProps {
@@ -48,6 +60,12 @@ interface GrantPickerProps {
   // Omit while the person's type isn't chosen yet; the backend enforces the
   // same rule regardless of what this offers.
   userType?: "INTERNAL" | "EXTERNAL";
+  // The person being granted, when they already exist (GrantEditorDialog).
+  // Used to keep them out of their own managed-auditor candidates, and to stop
+  // offering External Auditor Admin to someone who already holds it — a
+  // re-grant would replace the stored managed set from a picker that starts
+  // empty. Edit the set in the Managed auditors panel instead.
+  targetUser?: { id: number; grants: { roleName: string }[] };
 }
 
 // Centres the resting label; the theme's top:-7px needs !important to undo.
@@ -71,14 +89,19 @@ const hubLabel: Record<Role["module"], string> = {
 // GrantEditorDialog. Scope locks to Global when the role is globalOnly (SHARED,
 // EXTERNAL-assignable, or backend-flagged GLOBAL-only); otherwise Global or a
 // team, per the role's module/scopeBasis.
-export default function GrantPicker({ roles, onAdd, userType }: GrantPickerProps): JSX.Element {
+export default function GrantPicker({ roles, onAdd, userType, targetUser }: GrantPickerProps): JSX.Element {
   const authFetch = useAuthApiClient();
   const [roleId, setRoleId] = useState<number | "">("");
   const [scopeId, setScopeId] = useState<number | "GLOBAL">("GLOBAL");
   const [teams, setTeams] = useState<ScopeTeam[]>([]);
   const [teamsLoading, setTeamsLoading] = useState(false);
+  const [managedAuditorIds, setManagedAuditorIds] = useState<number[]>([]);
+  const [auditorUsers, setAuditorUsers] = useState<AdminUser[]>([]);
+  const [auditorsLoading, setAuditorsLoading] = useState(false);
 
-  const offeredRoles = userType === "EXTERNAL" ? roles.filter((r) => r.assignableUserType === "EXTERNAL") : roles;
+  const holdsAuditorAdmin = !!targetUser?.grants.some((g) => g.roleName === EXTERNAL_AUDITOR_ADMIN_ROLE);
+  const byType = userType === "EXTERNAL" ? roles.filter((r) => r.assignableUserType === "EXTERNAL") : roles;
+  const offeredRoles = holdsAuditorAdmin ? byType.filter((r) => r.roleName !== EXTERNAL_AUDITOR_ADMIN_ROLE) : byType;
   const selectedRole = offeredRoles.find((r) => r.id === roleId);
 
   // Reset a selection that's no longer offered (e.g. the person's type just
@@ -89,6 +112,31 @@ export default function GrantPicker({ roles, onAdd, userType }: GrantPickerProps
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userType]);
+
+  // The External Auditor Admin role also takes the auditors it manages; the
+  // candidates come from the users list (EXTERNAL, ACTIVE, holding the
+  // external-auditor role).
+  const isAuditorAdminRole = selectedRole?.roleName === EXTERNAL_AUDITOR_ADMIN_ROLE;
+  useEffect(() => {
+    setManagedAuditorIds([]);
+    if (!isAuditorAdminRole) return;
+    let cancelled = false;
+    setAuditorsLoading(true);
+    fetchAdminUsers(authFetch)
+      .then((u) => {
+        if (!cancelled) setAuditorUsers(u);
+      })
+      .catch(() => {
+        if (!cancelled) setAuditorUsers([]);
+      })
+      .finally(() => {
+        if (!cancelled) setAuditorsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuditorAdminRole]);
 
   useEffect(() => {
     setScopeId("GLOBAL");
@@ -149,9 +197,18 @@ export default function GrantPicker({ roles, onAdd, userType }: GrantPickerProps
     const scopeName =
       scopeId === "GLOBAL" ? "Global (ALL)" : teams.find((t) => t.id === scopeId)?.name ?? "Global (ALL)";
     onAdd(
-      { roleId: selectedRole.id, scopeType, scopeId: scopeId === "GLOBAL" ? 0 : scopeId },
-      `${selectedRole.roleName} @ ${scopeName}`,
+      {
+        roleId: selectedRole.id,
+        scopeType,
+        scopeId: scopeId === "GLOBAL" ? 0 : scopeId,
+        ...(isAuditorAdminRole ? { managedAuditorIds } : {}),
+      },
+      `${selectedRole.roleName} @ ${scopeName}` +
+        (isAuditorAdminRole
+          ? ` · ${managedAuditorIds.length} managed auditor${managedAuditorIds.length === 1 ? "" : "s"}`
+          : ""),
     );
+    if (isAuditorAdminRole) setManagedAuditorIds([]);
   };
 
   const scopeLocked = !selectedRole || selectedRole.globalOnly;
@@ -232,6 +289,14 @@ export default function GrantPicker({ roles, onAdd, userType }: GrantPickerProps
           Add
         </Button>
       </Stack>
+      {isAuditorAdminRole && (
+        <ManagedAuditorsPicker
+          candidates={auditorCandidates(auditorUsers, targetUser?.id)}
+          loading={auditorsLoading}
+          value={managedAuditorIds}
+          onChange={setManagedAuditorIds}
+        />
+      )}
     </Box>
   );
 }

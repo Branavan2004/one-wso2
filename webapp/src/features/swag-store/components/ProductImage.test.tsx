@@ -18,8 +18,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import ProductImage from "./ProductImage";
 
-const FRONT = "https://acc.blob.core.windows.net/c/products/x/front-3f9a2c1d.jpg?sig=x";
-const BACK = "https://acc.blob.core.windows.net/c/products/x/back-0a1b2c3d.jpg?sig=y";
+const FRONT = "https://storage.example.com/c/products/x/front-3f9a2c1d.jpg?sig=x";
+const BACK = "https://storage.example.com/c/products/x/back-0a1b2c3d.jpg?sig=y";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -39,6 +39,14 @@ describe("ProductImage", () => {
     render(<ProductImage src={FRONT} alt="Front" />);
     fireEvent.error(screen.getByRole("img", { name: "Front" }));
     expect(screen.queryByRole("img", { name: "Front" })).toBeNull();
+  });
+
+  it("tells the caller which photo failed to load", () => {
+    const onFail = vi.fn();
+    render(<ProductImage src={FRONT} alt="Front" onFail={onFail} />);
+    expect(onFail).not.toHaveBeenCalled();
+    fireEvent.error(screen.getByRole("img", { name: "Front" }));
+    expect(onFail).toHaveBeenCalledWith(FRONT);
   });
 
   it("shows the next photo after an earlier one failed", () => {
@@ -61,7 +69,7 @@ describe("ProductImage", () => {
 
   it("never loads plain http from another host", () => {
     vi.stubEnv("DEV", true);
-    render(<ProductImage src="http://wso2.cachefly.net/swag/hoodie.png" alt="Plain" />);
+    render(<ProductImage src="http://storage.example.com/swag/hoodie.png" alt="Plain" />);
     expect(screen.queryByRole("img")).toBeNull();
   });
 });

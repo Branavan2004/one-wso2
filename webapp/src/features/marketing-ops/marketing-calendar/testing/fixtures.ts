@@ -180,6 +180,8 @@ export const SAMPLE_ITEMS: CalendarItem[] = [
     details: {
       platform: "LinkedIn",
       handle: "OpenChoreo",
+      caption:
+        "Community call 5 is live.\n\nWe cover brownfield adoption: moving existing services onto OpenChoreo.",
     },
     status: "Completed",
   },

@@ -80,7 +80,8 @@ import { useReviewEvidence } from "@features/security/grc/modules/audit/api/useR
 import { evidenceQueryKey, type EvidenceSubmission } from "@features/security/grc/modules/audit/api/useGetEvidence";
 import { useCurrentUserId } from "@features/security/grc/modules/audit/hooks/useCurrentUserId";
 import { useOverrideControlStatus } from "@features/security/grc/modules/audit/api/useOverrideControlStatus";
-import { isAssignedAuditor } from "@features/security/grc/modules/audit/utils/auditor";
+import { useManagedAuditorUuids } from "@features/security/grc/modules/audit/hooks/useManagedAuditorUuids";
+import { isActingOnBehalf, isAssignedAuditor } from "@features/security/grc/modules/audit/utils/auditor";
 import type { AuditControl, ControlStatus } from "@features/security/grc/modules/audit/types/audit";
 import { useAuditPrivileges } from "@features/security/grc/modules/audit/hooks/useAuditPrivileges";
 import { HandlerChip, DelayedBadge, UltimateStatusBadge } from "@features/security/grc/modules/audit/components/DeadlineBadges";
@@ -415,6 +416,7 @@ function DesignEvidenceSection({
             auditId={control.auditId}
             controlId={control.id}
             canDelete={canSubmitEvidence || canManageControls}
+            canDeleteAny={canManageControls}
             rejectionReason={control.status === "EVIDENCE_PENDING" ? (control.comments ?? null) : undefined}
             onStatusChange={(s) => onStatusChange(s as ControlStatus)}
           />
@@ -441,6 +443,7 @@ function DesignEvidenceSection({
             auditId={control.auditId}
             controlId={control.id}
             canDelete={canSubmitEvidence || canManageControls}
+            canDeleteAny={canManageControls}
             onStatusChange={(s) => onStatusChange(s as ControlStatus)}
           />
           {canSubmitEvidence && (
@@ -470,7 +473,7 @@ function DesignEvidenceSection({
               canDelete is ManageControls-only here, for the same admin
               cleanup case as a status override landing the control back on
               this step. */}
-          <SubmittedEvidenceList auditId={control.auditId} controlId={control.id} canDelete={canManageControls} />
+          <SubmittedEvidenceList auditId={control.auditId} controlId={control.id} canDelete={canManageControls} canDeleteAny={canManageControls} />
           <Box sx={{ mt: 1.5, py: 1, px: 1.5, borderRadius: 1.5, bgcolor: "action.hover", display: "flex", alignItems: "center", gap: 1 }}>
             <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: "#7c3aed", flexShrink: 0 }} />
             <Typography variant="body2" color="text.secondary">Passed internal review. External auditor is validating.</Typography>
@@ -1379,6 +1382,7 @@ function OEEvidenceSection({
                 auditId={control.auditId}
                 controlId={control.id}
                 canDelete={canSubmitEvidence || canManageControls}
+                canDeleteAny={canManageControls}
                 onStatusChange={(s) => onStatusChange(s as ControlStatus)}
               />
               <Box sx={{ mt: 2, pt: 2, borderTop: "1px solid", borderColor: "divider" }}>
@@ -1411,6 +1415,7 @@ function OEEvidenceSection({
               auditId={control.auditId}
               controlId={control.id}
               canDelete={canSubmitEvidence || canManageControls}
+              canDeleteAny={canManageControls}
               rejectionReason={control.status === "EVIDENCE_PENDING" ? (control.comments ?? null) : undefined}
               onStatusChange={(s) => onStatusChange(s as ControlStatus)}
             />
@@ -1438,6 +1443,7 @@ function OEEvidenceSection({
               auditId={control.auditId}
               controlId={control.id}
               canDelete={canSubmitEvidence || canManageControls}
+              canDeleteAny={canManageControls}
               onStatusChange={(s) => onStatusChange(s as ControlStatus)}
             />
             {canSubmitEvidence && (
@@ -1474,7 +1480,7 @@ function OEEvidenceSection({
                 canDelete is ManageControls-only here, for the same admin
                 cleanup case as a status override landing the control back on
                 this step. */}
-            <SubmittedEvidenceList auditId={control.auditId} controlId={control.id} canDelete={canManageControls} />
+            <SubmittedEvidenceList auditId={control.auditId} controlId={control.id} canDelete={canManageControls} canDeleteAny={canManageControls} />
             <Box sx={{ mt: 1.5, py: 1, px: 1.5, borderRadius: 1.5, bgcolor: "action.hover", display: "flex", alignItems: "center", gap: 1 }}>
               <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: "#7c3aed", flexShrink: 0 }} />
               <Typography variant="body2" color="text.secondary">Passed internal review. External auditor is validating.</Typography>
@@ -1581,7 +1587,11 @@ export default function ControlDrawer({ control, open, onClose }: ControlDrawerP
   // requireAssignedAuditor). Kept as two flags rather than one isAuditor so a
   // card is never offered to an auditor whose grants can't back it. Admins
   // (ManageControls) bypass the assignment check the same way they do server-side.
-  const isControlAuditor = Boolean(control) && isAssignedAuditor(control as AuditControl, currentUserId);
+  const managedAuditorUuids = useManagedAuditorUuids();
+  const isControlAuditor =
+    Boolean(control) && isAssignedAuditor(control as AuditControl, currentUserId, managedAuditorUuids);
+  const actingOnBehalf =
+    Boolean(control) && isActingOnBehalf(control as AuditControl, currentUserId, managedAuditorUuids);
   const canSelectSample = canManageControls || (isControlAuditor && can(AuditPrivilege.SelectSample));
   const canValidateEvidence = canManageControls || (isControlAuditor && can(AuditPrivilege.ValidateEvidence));
   const validateEvidence = useValidateEvidence();
@@ -1751,6 +1761,12 @@ export default function ControlDrawer({ control, open, onClose }: ControlDrawerP
               {control.description}
             </Typography>
           </Box>
+
+          {actingOnBehalf && (
+            <Alert severity="info" sx={{ mx: 3, mb: 1.5, fontSize: "0.8rem", flexShrink: 0 }}>
+              Acting on behalf of {control.auditorName ?? "the assigned auditor"}
+            </Alert>
+          )}
 
           {/* ── Tabs ── */}
           <Tabs

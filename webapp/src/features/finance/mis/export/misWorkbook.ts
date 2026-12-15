@@ -71,6 +71,10 @@ export const MIS_NUMBER_FORMATS = {
    * pasted out of the file cannot.
    */
   PERCENTAGE: "0.00%",
+  /** A percentage a screen shows to one decimal, so the file does not show a longer one. */
+  PERCENTAGE_ONE_DECIMAL: "0.0%",
+  /** A percentage a screen shows as a whole number. */
+  PERCENTAGE_WHOLE: "0%",
 } as const;
 
 export interface MisWorkbookCell {

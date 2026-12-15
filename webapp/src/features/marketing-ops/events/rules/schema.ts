@@ -56,6 +56,8 @@ export interface MemberStatus {
   /** What one row on this tab is worth. */
   score: number
   enabled: boolean
+  /** The lead's first and last touch these leads record, one of Salesforce's values. */
+  touch_source?: string
 }
 
 /** One configured column of one member status. */
@@ -216,6 +218,38 @@ export const COMPUTED_LABEL: Record<Field, string> = {
   opt_in_method: 'Opt-in method',
   opt_in_timestamp: 'Opt-in Timestamp1',
   score: 'Add to Score',
+}
+
+// ---- first and last touch -----------------------------------------------------------------------
+//
+// A lead's first and last touch in Salesforce ("Source" and "Most Recent Lead Source") are
+// restricted pick lists of how a person reached WSO2. What the push sends is a setting of
+// each lead type in Settings → Events: "Events" to start with, "Lists" for Content
+// Syndication, whose leads come from a vendor's list. A file's own Lead Sub Channel Source
+// and Most Recent Source columns still map, for the Pardot import, but aren't sent.
+
+export const DEFAULT_TOUCH = 'Events'
+
+/** The touch a list of this lead type records: its Salesforce source in Settings. */
+export function touchSource(config: EventsConfig, tab: Tab): string {
+  return config.statuses.find(s => s.name === tab)?.touch_source || DEFAULT_TOUCH
+}
+
+/** The lead types a list has rows on: the ones its Salesforce source is read from. */
+export function tabsWithRows(tabs: Record<Tab, readonly unknown[] | undefined> | undefined): Tab[] {
+  return Object.keys(tabs ?? {}).filter(t => tabs?.[t]?.length)
+}
+
+/** What a list sends Salesforce as its leads' Source, for the lead types it has rows on:
+ *  "Events" when they all agree, "Booth: Events · Content Syndication: Lists" when not.
+ *  Empty for a list without rows, and until the lead types have loaded: guessing
+ *  "Events" then could name the wrong source. */
+export function listTouches(config: EventsConfig, tabs: Tab[]): string {
+  if (!config.statuses.length) return ''
+  const touches = tabs.map(tab => [tab, touchSource(config, tab)] as const)
+  if (!touches.length) return ''
+  if (touches.every(([, t]) => t === touches[0][1])) return touches[0][1]
+  return touches.map(([tab, t]) => `${tab}: ${t}`).join(' · ')
 }
 
 // ---- reading the configuration ----------------------------------------------------------------

@@ -867,6 +867,72 @@ describe("QuoteWizardPage — Salesforce sync", () => {
     expect(dialog.getByRole("button", { name: "Sync" })).toBeDisabled();
   });
 
+  // D189, D194 (temporary): a multi-year quote isn't synced; Submit says who updates Salesforce instead.
+  // A primary 2-year quote, the same products in both years, multi-year sync held.
+  const twoYearPrimary = () => ({
+    ...primary,
+    quote: { ...primary.quote, multiYearSyncOff: true },
+    version: {
+      ...primary.version,
+      yearCount: 2,
+      subscriptionEndDate: "2028-09-30",
+      // The same products in Year 2, so every step is complete.
+      lines: [
+        ...primary.version.lines,
+        ...primary.version.lines.map((l, i) => ({
+          ...l,
+          id: l.id + 100,
+          lineNumber: primary.version.lines.length + i + 1,
+          yearNumber: 2,
+          startDate: "2027-10-01",
+          endDate: "2028-09-30",
+        })),
+      ],
+      years: [
+        { yearNumber: 1, startDate: "2026-10-01", endDate: "2027-09-30", net: null, arr: null },
+        { yearNumber: 2, startDate: "2027-10-01", endDate: "2028-09-30", net: null, arr: null },
+      ],
+    },
+  });
+
+  it("holds a multi-year quote back from Salesforce, saying so", async () => {
+    Object.assign(version, { data: twoYearPrimary() });
+    const user = await openTermAndProducts();
+    expect(screen.getByRole("button", { name: "Sync to Salesforce" })).toBeDisabled();
+    expect(screen.getByText("Multi-year quotes aren't synced for now")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    await user.click(screen.getByRole("button", { name: "Submit version 1" }));
+    const dialog = await screen.findByRole("dialog", { name: "Submit version 1?" });
+    // The notice is off here: the note alone, in the warning box under its title (2026-12-08).
+    const box = within(dialog).getByRole("alert", { name: "Multi-year deal" });
+    expect(box).toHaveTextContent("Multi-year deal" + "QuickQuote doesn't write multi-year quotes to Salesforce for now; RevOps updates the opportunity.");
+    expect(within(dialog).queryByText(/Submitting also updates the Salesforce opportunity/)).toBeNull();
+  });
+
+  // With the teammate's notice on (D193): one warning box, the notice then the note.
+  it("puts the Salesforce note in the multi-year notice's box", async () => {
+    Object.assign(version, { data: twoYearPrimary() });
+    featureFlags.on = true;
+    try {
+      const user = await openTermAndProducts();
+      await user.click(screen.getByRole("button", { name: "Review" }));
+      await user.click(screen.getByRole("button", { name: "Submit version 1" }));
+      const dialog = await screen.findByRole("dialog", { name: "Submit version 1?" });
+      const boxes = within(dialog).getAllByRole("alert");
+      expect(boxes).toHaveLength(1);
+      expect(boxes[0]).toHaveTextContent("Multi-year deal" + MULTI_YEAR_NOTICE.message + "QuickQuote doesn't write multi-year quotes to Salesforce for now; RevOps updates the opportunity.");
+    } finally {
+      featureFlags.on = false;
+    }
+  });
+
+  it("still syncs a one-year quote while multi-year ones are held", async () => {
+    Object.assign(version, { data: { ...primary, quote: { ...primary.quote, multiYearSyncOff: true } } });
+    await openTermAndProducts();
+    expect(screen.getByRole("button", { name: "Sync to Salesforce" })).toBeEnabled();
+  });
+
   it("is greyed on a quote that isn't primary, saying why; absent with the sync off", async () => {
     Object.assign(version, { data: { ...ready, quote: { ...ready.quote, syncSwitchOn: true, canSync: false } } });
     await openTermAndProducts();

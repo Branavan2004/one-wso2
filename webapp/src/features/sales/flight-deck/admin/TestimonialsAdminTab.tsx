@@ -56,9 +56,9 @@ export default function TestimonialsAdminTab({ onMessage }: { onMessage: Notify 
       {list.isError && !list.data ? (
         <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void list.refetch()}>Retry</Button>}>Couldn&apos;t load the customers.</Alert>
       ) : list.isPending ? (
-        <Box aria-busy="true" aria-label="Loading the customers">{[0, 1, 2].map((k) => <Skeleton key={k} variant="rectangular" height={56} sx={{ mb: 1, borderRadius: 1 }} />)}</Box>
+        <Box aria-busy="true" aria-label="Loading the customers">{[0, 1, 2].map((k) => <Skeleton key={k} variant="rectangular" height={56} sx={{ mb: 1, borderRadius: "12px" }} />)}</Box>
       ) : (
-        <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1.5 }}>
+        <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: "14px" }}>
           <Table size="small" aria-label="Customers">
             <TableHead>
               <TableRow>

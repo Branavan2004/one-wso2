@@ -15,8 +15,8 @@
 // under the License.
 
 import { useState } from "react";
-import { useNavigate } from "react-router";
-import { Alert, Box } from "@wso2/oxygen-ui";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { Alert, Box, Chip } from "@wso2/oxygen-ui";
 import SalesShell from "../components/SalesShell";
 import { isSalesBackendConfigured } from "../api/useSalesData";
 import { describeError, isForbidden } from "../util/salesError";
@@ -25,6 +25,14 @@ import DealsTable from "../meddpicc/components/DealsTable";
 import { dealPath, meetingPath } from "../util/salesPaths";
 import { isEchoBackendConfigured, useDeals, useMeddpiccGates } from "../meddpicc/api/useMeddpiccData";
 import type { DealSummary } from "../meddpicc/types";
+import { SALES_REGIONS } from "../meddpicc/util/salesRegions";
+import { filterDealsBy, parseDealShow, type DealShow } from "../dashboard/util/overviewDeals";
+
+const SHOW_LABELS: Record<DealShow, string> = {
+  attention: "Deals that need attention",
+  proposals: "Deals with proposals to review",
+  closing: "Deals closing in 30 days",
+};
 
 /** The owners seen so far, so filtering to one owner doesn't empty the list of owners. */
 function mergeOwners(known: OwnerOption[], deals: DealSummary[] | undefined): OwnerOption[] {
@@ -47,17 +55,30 @@ function mergeOwners(known: OwnerOption[], deals: DealSummary[] | undefined): Ow
  * Either URL missing shows the shell's not-connected state for that key.
  */
 export default function SalesDealsPage() {
+  // The URL only sets the starting filters, so every navigation (the rail's Opportunities row,
+  // an Overview link) starts the page afresh from the address it was given.
+  return <SalesDealsContent key={useLocation().key} />;
+}
+
+function SalesDealsContent() {
   const meetAppConfigured = isSalesBackendConfigured();
   const echoConfigured = isEchoBackendConfigured();
 
+  // The Overview opens this page filtered: ?scope=mine|all, ?region=, ?owner= (an email) and
+  // ?show=attention|proposals|closing. They only set the starting filters.
+  const [params] = useSearchParams();
   const [search, setSearch] = useState<string | null>(null);
-  const [owner, setOwner] = useState<string | null>(null);
+  const [owner, setOwner] = useState<string | null>(() => params.get("owner"));
+  const [show, setShow] = useState<DealShow | null>(() => parseDealShow(params.get("show")));
   const [stage, setStage] = useState<string | null>(null);
   const [hideClosed, setHideClosed] = useState(true);
   // Every opportunity first: an account manager arriving here sees the whole list, and
   // narrows it to their own with My opportunities.
-  const [scope, setScope] = useState<DealScope>("all");
-  const [region, setRegion] = useState<string | null>(null);
+  const [scope, setScope] = useState<DealScope>(() => (params.get("scope") === "mine" ? "mine" : "all"));
+  const [region, setRegion] = useState<string | null>(() => {
+    const value = params.get("region");
+    return value && SALES_REGIONS.includes(value) ? value : null;
+  });
   const navigate = useNavigate();
 
   const gatesQuery = useMeddpiccGates();
@@ -69,7 +90,8 @@ export default function SalesDealsPage() {
     mine: scope === "mine",
     region,
   });
-  const deals = dealsQuery.data?.items ?? [];
+  // The slice is worked out in the browser, with the same counting as the Overview number.
+  const deals = filterDealsBy(dealsQuery.data?.items ?? [], show, new Date());
 
   // Adjusted during render rather than in an effect, as MeetingFilters does.
   const [owners, setOwners] = useState<OwnerOption[]>([]);
@@ -107,6 +129,12 @@ export default function SalesDealsPage() {
           hideClosed={hideClosed}
           onHideClosedChange={setHideClosed}
         />
+
+        {show && (
+          <Box sx={{ mb: 2 }}>
+            <Chip label={SHOW_LABELS[show]} onDelete={() => setShow(null)} />
+          </Box>
+        )}
 
         {dealsQuery.error && !forbidden && (
           <Alert severity="error" sx={{ mb: 2 }}>

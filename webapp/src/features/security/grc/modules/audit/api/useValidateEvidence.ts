@@ -17,6 +17,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthApiClient } from "@features/security/grc/shim/useAuthApiClient";
 import { BACKEND_BASE_URL } from "@features/security/grc/shim/apiConfig";
+import { trailQueryKey } from "@features/security/grc/modules/audit/api/useGetTrail";
 import { controlsQueryKey } from "@features/security/grc/modules/audit/api/useGetControls";
 import { auditQueryKey } from "@features/security/grc/modules/audit/api/useGetAudit";
 import { evidenceQueryKey } from "@features/security/grc/modules/audit/api/useGetEvidence";
@@ -55,6 +56,7 @@ export function useValidateEvidence() {
     },
     onSuccess: (_data, { auditId, controlId }) => {
       void queryClient.invalidateQueries({ queryKey: controlsQueryKey(auditId) });
+      void queryClient.invalidateQueries({ queryKey: trailQueryKey(auditId, controlId) });
       void queryClient.invalidateQueries({ queryKey: auditQueryKey(auditId) });
       void queryClient.invalidateQueries({ queryKey: evidenceQueryKey(auditId, controlId) });
     },

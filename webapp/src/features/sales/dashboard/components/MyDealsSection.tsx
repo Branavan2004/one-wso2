@@ -24,8 +24,9 @@ import {
   closingSoonDeals,
   dealsNeedingAttention,
   summariseDeals,
+  type DealShow,
 } from "../util/overviewDeals";
-import { dealListSx } from "../util/dealListLayout";
+import { dealListSx, opportunitiesPath } from "../util/dealListLayout";
 import { DealLine, SeeAll, Stat } from "./DealParts";
 import OverviewCard from "./OverviewCard";
 
@@ -60,20 +61,21 @@ export default function MyDealsSection({ now }: { now: Date }) {
 
   const deals = query.data.items;
   const summary = summariseDeals(deals, now);
+  const link = (show?: DealShow) => opportunitiesPath({ scope: "mine", show });
   const attention = dealsNeedingAttention(deals);
   const closing = closingSoonDeals(deals, now);
 
   return (
     <Stack spacing={2}>
       <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" } }}>
-        <Stat label="Open deals" value={summary.open} />
-        <Stat label="Need attention" value={summary.needingAttention} />
-        <Stat label="With proposals to review" value={summary.withProposals} />
-        <Stat label={`Closing in ${CLOSING_SOON_DAYS} days`} value={summary.closingSoon} />
+        <Stat label="Open deals" value={summary.open} to={link()} />
+        <Stat label="Need attention" value={summary.needingAttention} to={link("attention")} />
+        <Stat label="With proposals to review" value={summary.withProposals} to={link("proposals")} />
+        <Stat label={`Closing in ${CLOSING_SOON_DAYS} days`} value={summary.closingSoon} to={link("closing")} />
       </Box>
 
       <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", lg: "1fr 1fr" } }}>
-        <OverviewCard title="Needs attention" action={<SeeAll count={attention.length} />}>
+        <OverviewCard title="Needs attention" action={<SeeAll count={attention.length} to={link("attention")} />}>
           {attention.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
               None of your open deals is flagged.
@@ -96,7 +98,7 @@ export default function MyDealsSection({ now }: { now: Date }) {
           )}
         </OverviewCard>
 
-        <OverviewCard title={`Closing in ${CLOSING_SOON_DAYS} days`} action={<SeeAll count={closing.length} />}>
+        <OverviewCard title={`Closing in ${CLOSING_SOON_DAYS} days`} action={<SeeAll count={closing.length} to={link("closing")} />}>
           {closing.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
               None of your open deals closes in the next {CLOSING_SOON_DAYS} days.

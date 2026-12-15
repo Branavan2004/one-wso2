@@ -127,7 +127,7 @@ export function formFromRow(row: AdminContentRow, transcriptLink = ""): ContentF
 export type FormErrors = Partial<Record<"where" | "contentLink" | "transcriptLink" | "description" | "thumbnail", string>>;
 
 /** `mode` "add" also needs a place; a page tile has no type, and the stand-in document is only asked for when it applies. */
-export function validateForm(form: ContentForm, mode: "add" | "edit", isTile = false, placed = false, original?: { contentLink: string; transcriptLink: string }): FormErrors {
+export function validateForm(form: ContentForm, mode: "add" | "edit", isTile = false, placed = false, original?: { contentLink: string; transcriptLink: string; thumbnail?: string }): FormErrors {
   const errors: FormErrors = {};
   // `placed`: the place is already decided (Essentials), so there is no page and section to choose.
   if (mode === "add" && !placed && (!form.pagePath || !form.where)) errors.where = "Choose the page and the section.";
@@ -138,7 +138,9 @@ export function validateForm(form: ContentForm, mode: "add" | "edit", isTile = f
   if (!isTile && needsTranscript(form.contentType, form.contentSubtype) && form.transcriptLink.trim() !== "" && form.transcriptLink.trim() !== original?.transcriptLink.trim() && !isValidLink(form.transcriptLink)) {
     errors.transcriptLink = "That doesn't look like a web address.";
   }
-  if (!isValidPictureValue(form.thumbnail)) errors.thumbnail = "A picture address must start with https://";
+  // A picture saved before this check was stricter stays as it is, so it never blocks an edit of something else.
+  const pictureUnchanged = original?.thumbnail !== undefined && form.thumbnail.trim() === original.thumbnail.trim();
+  if (!pictureUnchanged && !isValidPictureValue(form.thumbnail)) errors.thumbnail = "A picture address must start with https://";
   return errors;
 }
 

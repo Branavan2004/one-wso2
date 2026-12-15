@@ -16,7 +16,6 @@
 import { useState } from "react";
 import { Alert, Box, Button, Card, CardActionArea, Skeleton, Stack, Typography } from "@wso2/oxygen-ui";
 import { ExternalLinkIcon } from "@wso2/oxygen-ui-icons-react";
-import { SectionTitle } from "../flight/kit";
 import { useContentActions } from "../api/useContentActions";
 import { usePinnedIds } from "../api/useFlightDeckHome";
 import { useSectionContents } from "../api/useFlightDeckPages";
@@ -24,6 +23,7 @@ import type { FlightDeckContent, FlightDeckSection } from "../api/flightDeckType
 import { validCrop } from "../util/cropImage";
 import { cssOf } from "../util/pageStyle";
 import SectionAdminRow, { type SectionAdmin } from "../admin/SectionAdminRow";
+import { useBalancedRow } from "../util/useBalancedRow";
 import ContentCard from "./ContentCard";
 
 const httpsOrNull = (value: string | undefined): string | null => {
@@ -92,34 +92,34 @@ function ContentSection({ section, onOpen, onProblem, admin }: { section: Flight
   const pinnedIds = new Set(pinned.data ?? []);
   const seen = new Set<number>();
   const items = (contents.data?.pages ?? []).flatMap((p) => p.items).filter((c) => !seen.has(c.contentId) && seen.add(c.contentId));
+  const { attach: rowRef, sx: rowSx } = useBalancedRow(contents.isPending ? 4 : items.length, 300, 300, 20, "start", false);
   const id = `page-section-${section.sectionId}`;
   const related = httpsOrNull(section.redirectUrl);
 
   return (
     <Box component="section" aria-labelledby={id} sx={{ mb: 5 }}>
-      <SectionTitle
-        id={id}
-        title={section.title}
-        sub={section.description}
-        titleStyle={cssOf(section.customSectionTheme?.title)}
-        subStyle={cssOf(section.customSectionTheme?.description)}
-        action={related ? <Button component="a" href={related} target="_blank" rel="noopener noreferrer" size="small" endIcon={<ExternalLinkIcon size={14} />} aria-label={`View related contents of ${section.title} (opens in a new tab)`} sx={{ flexShrink: 0 }}>View related contents</Button> : undefined}
-      />
+      <Box sx={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 1, flexWrap: "wrap", mb: "20px" }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography id={id} component="h2" sx={{ m: 0, display: "flex", alignItems: "center", gap: "14px", fontSize: 26, fontWeight: 600, letterSpacing: "-0.4px", overflowWrap: "anywhere", "&::before": { content: '""', flex: "none", width: 4, height: 24, bgcolor: "var(--fd-accent)" } }} style={cssOf(section.customSectionTheme?.title)}>{section.title}</Typography>
+          {section.description && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, ml: "18px", overflowWrap: "anywhere" }} style={cssOf(section.customSectionTheme?.description)}>{section.description}</Typography>}
+        </Box>
+        {related && <Button component="a" href={related} target="_blank" rel="noopener noreferrer" size="small" endIcon={<ExternalLinkIcon size={14} />} aria-label={`View related contents of ${section.title} (opens in a new tab)`} sx={{ flexShrink: 0 }}>View related contents</Button>}
+      </Box>
       {admin && <SectionAdminRow section={section} admin={admin} />}
       {contents.isError && items.length === 0 ? (
         <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void contents.refetch()}>Retry</Button>}>Couldn&apos;t load {section.title}.</Alert>
       ) : contents.isPending ? (
-        <Box aria-busy="true" aria-label={`Loading ${section.title}`} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 2.5 }}>
-          {[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={250} sx={{ borderRadius: "20px" }} />)}
+        <Box aria-busy="true" ref={rowRef} aria-label={`Loading ${section.title}`} sx={rowSx}>
+          {[0, 1, 2, 3].map((k) => <Skeleton key={k} variant="rectangular" height={310} sx={{ borderRadius: "18px" }} />)}
         </Box>
       ) : items.length === 0 ? (
         <Typography variant="body2" color="text.secondary">Nothing here yet.</Typography>
       ) : (
         <>
-          <Box role="list" aria-label={section.title} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 2.5 }}>
+          <Box ref={rowRef} role="list" aria-label={section.title} sx={rowSx}>
             {items.map((item, k) => (
               <Box key={item.contentId} role="listitem">
-                <ContentCard item={item} index={k % 12} pinned={pinnedIds.has(item.contentId)} onOpen={onOpen} onTogglePin={togglePin} onToggleLike={toggleLike} />
+                <ContentCard deck item={item} index={k % 12} pinned={pinnedIds.has(item.contentId)} onOpen={onOpen} onTogglePin={togglePin} onToggleLike={toggleLike} />
               </Box>
             ))}
           </Box>

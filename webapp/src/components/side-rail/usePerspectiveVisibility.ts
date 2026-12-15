@@ -43,6 +43,7 @@ import {
   swagStoreAdminVisibility,
   useSwagStoreAdminRailGate,
 } from "@features/swag-store/admin/api/useSwagStoreAdminGate";
+import { rewardsAdminVisibility, useRewardsAdminRailGate } from "@features/rewards/admin/api/useRewardsAdminGate";
 import { subscriptionVisibility, useSubscriptionGate } from "@features/subscriptions/api/useSubscriptionGate";
 import { parVisibility } from "@features/par/api/parVisibility";
 import { useParCanSeeLeadPortal, useParEmployeeItemVisible } from "@features/par/api/useParData";
@@ -57,8 +58,10 @@ import {
 import {
   amplifyVisibility,
   useAmplifyAdminAccess,
+  useAmplifyCanAdminAccess,
   useAmplifyDashboardAccess,
   useAmplifyEditorAccess,
+  useAmplifyPointsAccess,
 } from "@features/amplify/api/useAmplifyEditorAccess";
 import { isSriLankaWorkLocation } from "@utils/locationGate";
 import { otherAppsVisibility, useOtherAppsGate } from "@hooks/useOtherAppsGate";
@@ -230,6 +233,8 @@ export function usePerspectiveVisibility(): PerspectiveVisibility {
   // The Swag Store admin rows sit in People Ops only while the store's flag is
   // on; its /users/me is asked only then -- see useSwagStoreAdminGate.
   const swagStoreAdminGate = useSwagStoreAdminRailGate(active.key === "people" && isPreviewEnabled("swagStore"));
+  // Rewards' admin rows, likewise, on Rewards' own /users/me and flag -- see useRewardsAdminGate.
+  const rewardsAdminGate = useRewardsAdminRailGate(active.key === "people" && isPreviewEnabled("rewards"));
   // The Procurement team's row is decided by the procurement backend's roles -- see useProcurementRailGate.
   const procurementGate = useProcurementRailGate(active.key === "procurement");
 
@@ -303,8 +308,14 @@ export function usePerspectiveVisibility(): PerspectiveVisibility {
   const amplifyEditorGate = useAmplifyEditorAccess(active.key === "amplify");
   // Dashboarding → the five boards need the CAN_DASHBOARD grant.
   const amplifyDashboardGate = useAmplifyDashboardAccess(active.key === "amplify");
+  // The PO team's screens: Points & corrections and Amplify Admin, each on its
+  // own grant. The same /me answer, so no extra request.
+  const amplifyPoGates = {
+    points: useAmplifyPointsAccess(active.key === "amplify"),
+    admin: useAmplifyAdminAccess(active.key === "amplify"),
+  };
   // Past Leaderboards needs the CAN_ADMIN grant.
-  const amplifyAdminGate = useAmplifyAdminAccess(active.key === "amplify");
+  const amplifyCanAdminGate = useAmplifyCanAdminAccess(active.key === "amplify");
   // Linked apps restricted to some groups (ONE_WSO2_OTHER_APP_GROUPS).
   const otherAppsGate = useOtherAppsGate();
 
@@ -367,6 +378,8 @@ export function usePerspectiveVisibility(): PerspectiveVisibility {
         return engagementVisibility(engagementGate);
       case "swag-store-admin":
         return swagStoreAdminVisibility(swagStoreAdminGate);
+      case "rewards-admin":
+        return rewardsAdminVisibility(rewardsAdminGate);
       case "procurement":
         return procurementRailVisibility(procurementGate);
       case "promotion":
@@ -385,7 +398,7 @@ export function usePerspectiveVisibility(): PerspectiveVisibility {
           resolving: engineeringAdminGate.isResolving,
         });
       case "amplify":
-        return amplifyVisibility(amplifyEditorGate, amplifyDashboardGate, amplifyAdminGate);
+        return amplifyVisibility(amplifyEditorGate, amplifyDashboardGate, amplifyPoGates, amplifyCanAdminGate);
       case "other-apps":
         return otherAppsVisibility(otherAppsGate);
       default: {

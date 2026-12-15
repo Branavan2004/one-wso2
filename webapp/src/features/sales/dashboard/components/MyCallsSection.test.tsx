@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 describe("MyCallsSection", () => {
-  it("asks for the caller's own calls from the last seven days, five of them", () => {
+  it("asks for the caller's own calls from the last seven days, in a page of the 10 the backend allows at least", () => {
     state.query = { data: { count: 0, calls: [] }, error: null, isLoading: false };
     renderSection();
     expect(state.seen[0]).toEqual({
@@ -75,7 +75,7 @@ describe("MyCallsSection", () => {
         from: "2026-12-01",
         to: "2026-12-07",
         page: 0,
-        pageSize: 5,
+        pageSize: 10,
       }),
     });
   });
@@ -126,5 +126,14 @@ describe("MyCallsSection", () => {
     state.query = { data: undefined, error: new HttpError("https://x/calls", 500, ""), isLoading: false };
     renderSection();
     expect(screen.getByRole("alert")).toHaveTextContent("Your calls did not load.");
+  });
+
+  it("lists only the latest five of the ten it fetched", () => {
+    const calls = Array.from({ length: 10 }, (_, n) => call(100 - n, `Call ${n + 1}`, null));
+    state.query = { data: { count: 10, calls }, error: null, isLoading: false };
+    renderSection();
+    expect(screen.getByRole("link", { name: "Call 5" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Call 6" })).not.toBeInTheDocument();
+    expect(screen.getByText("10 calls, latest first.")).toBeInTheDocument();
   });
 });

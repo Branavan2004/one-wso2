@@ -16,7 +16,7 @@
 import { usePageTimeTracker } from "../api/usePageTimeTracker";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSyncExternalStore } from "react";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import type { FlightDeckContent, FlightDeckPageDetails, FlightDeckRoute, FlightDeckSection } from "../api/flightDeckTypes";
@@ -73,7 +73,14 @@ vi.mock("../api/useFlightDeckPages", () => ({
   },
 }));
 
+// A flight picture is shown as a marker with its name, so a test can tell which picture a place was given.
+vi.mock("../flight/art", async (original) => ({ ...(await original<typeof import("../flight/art")>()), FlightScene: ({ scene }: { scene: string }) => <i data-testid="scene" data-scene={scene} /> }));
+
 import FlightDeckPagePage from "./FlightDeckPagePage";
+import { aiJourneyOn, restoreFlags, setAiJourney } from "../testFlags";
+
+beforeEach(aiJourneyOn);
+afterEach(restoreFlags);
 
 const content = (id: number, over: Partial<FlightDeckContent> = {}): FlightDeckContent => ({
   contentId: id,
@@ -111,6 +118,41 @@ beforeEach(() => {
   [mocks.trackView, mocks.refetch, mocks.fetchNextPage, mocks.retryIdentity].forEach((m) => m.mockReset());
 });
 afterEach(() => vi.restoreAllMocks());
+
+describe("the Sales journey switch of a product page", () => {
+  it("opens that product's journey, on a page directly under Products", () => {
+    renderPage("/products/api");
+    expect(screen.getByRole("link", { name: "Sales journey" })).toHaveAttribute("href", "/sales/flight-deck/journeys/api");
+  });
+
+  it("is on a product that is hidden too, which only an admin can open", () => {
+    mocks.admin = true;
+    renderPage("/products/old");
+    expect(screen.getByRole("link", { name: "Sales journey" })).toHaveAttribute("href", "/sales/flight-deck/journeys/old");
+  });
+
+  it("is not there while the AI Sales Journey is switched off, on a product page or any other", () => {
+    setAiJourney(false);
+    mocks.admin = true;
+    renderPage("/products/api");
+    expect(screen.queryByRole("link", { name: "Sales journey" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "All content" })).not.toBeInTheDocument();
+  });
+
+  it("is not on the Products page itself", () => {
+    renderPage("/products");
+    expect(screen.queryByRole("link", { name: "Sales journey" })).not.toBeInTheDocument();
+  });
+
+  it("is not on a page under a product, or on a page that is not a product", () => {
+    mocks.routes = ready([route(3, "/products", { children: [route(31, "/products/api", { children: [route(311, "/products/api/deep")] })] }), route(4, "/essentials")]);
+    renderPage("/products/api/deep");
+    expect(screen.queryByRole("link", { name: "Sales journey" })).not.toBeInTheDocument();
+    cleanup();
+    renderPage("/essentials");
+    expect(screen.queryByRole("link", { name: "Sales journey" })).not.toBeInTheDocument();
+  });
+});
 
 describe("a page before the page tree is known", () => {
   it("shows nothing of the page while the tree loads, even when the page's own details have arrived", () => {
@@ -218,6 +260,24 @@ describe("a Flight Deck page", () => {
     const tile = screen.getByRole("link", { name: "WSO2 API Platform" });
     expect(tile).toHaveAttribute("href", "/sales/flight-deck/library/page?path=%2Fproducts%2Fapi");
     expect(screen.queryByText("Old version")).not.toBeInTheDocument();
+  });
+
+  it("keeps the pages under it in their own list, apart from the page's links", () => {
+    mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external" })] }));
+    renderPage();
+    const list = screen.getByRole("list", { name: "Pages in this page" });
+    expect(within(list).getByRole("link", { name: "WSO2 API Platform" })).toBeInTheDocument();
+    expect(within(list).queryByText("Old version")).not.toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: "Price list" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Price list" })).toBeInTheDocument();
+  });
+
+  it("has no list of pages when there are none under it, and still shows the links", () => {
+    mocks.routes = ready([route(3, "/products")]);
+    mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external" })] }));
+    renderPage();
+    expect(screen.queryByRole("list", { name: "Pages in this page" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Price list" })).toBeInTheDocument();
   });
 
   it("shows links attached to the page as tiles that open in a new tab, only when they are https", async () => {
@@ -647,3 +707,54 @@ describe("a retired link tile on a page", () => {
   });
 });
 
+describe("the picture an admin chose for a page and its tiles", () => {
+  const IMAGE = "https://images.example.com/chosen.png";
+  const hero = () => screen.getByRole("region", { name: "Products" });
+  const withChildren = (picture?: string) => {
+    mocks.routes = ready([route(3, "/products", { children: [route(31, "/products/api", { menuItem: "WSO2 API Platform", routeOrder: 1, thumbnail: picture })] })]);
+  };
+
+  it("shows a chosen picture address in the hero and in a page tile", async () => {
+    mocks.details = ready(details({ thumbnail: IMAGE }));
+    withChildren(IMAGE);
+    renderPage();
+    await screen.findByRole("heading", { name: "Products" });
+    expect(hero().querySelector(`img[src="${IMAGE}"]`)).not.toBeNull();
+    expect(screen.getByRole("link", { name: "WSO2 API Platform" }).querySelector("img")).toBeNull();
+  });
+
+  it("shows a chosen flight picture in the hero and in a page tile, never as an address", async () => {
+    mocks.details = ready(details({ thumbnail: "scene:radar" }));
+    withChildren("scene:radar");
+    const { container } = renderPage();
+    await screen.findByRole("heading", { name: "Products" });
+    expect(within(hero()).getByTestId("scene")).toHaveAttribute("data-scene", "radar");
+    expect(container.querySelector('img[src^="scene:"]')).toBeNull();
+  });
+
+  it("falls back to a flight picture in the hero when the chosen address can't be loaded", async () => {
+    mocks.details = ready(details({ thumbnail: IMAGE }));
+    renderPage();
+    await screen.findByRole("heading", { name: "Products" });
+    const picture = hero().querySelector(`img[src="${IMAGE}"]`) as HTMLImageElement;
+    fireEvent.error(picture);
+    expect(hero().querySelector("img")).toBeNull();
+    expect(within(hero()).getByTestId("scene")).toBeInTheDocument();
+  });
+
+  it("shows a link as a plain tile, without a picture", async () => {
+    mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external", thumbnail: IMAGE })] }));
+    renderPage();
+    await screen.findByRole("heading", { name: "Products" });
+    expect(screen.getByRole("button", { name: "Price list" }).querySelector("img")).toBeNull();
+  });
+
+  it("picks a flight picture itself when none was chosen, and never leaves a place without one", async () => {
+    mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external" })] }));
+    withChildren(undefined);
+    renderPage();
+    await screen.findByRole("heading", { name: "Products" });
+    expect(hero().querySelector("img")).toBeNull();
+    expect(within(hero()).getByTestId("scene")).toBeInTheDocument();
+  });
+});

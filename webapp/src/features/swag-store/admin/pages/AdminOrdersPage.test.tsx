@@ -116,9 +116,9 @@ describe("the admin orders list", () => {
 
   it("names who placed an order by email when the backend has no name for them", async () => {
     backend();
-    http.authedPost.mockResolvedValue({ items: [adminOrder({ userName: "", userEmail: "kim@wso2.com" })], total: 1 });
+    http.authedPost.mockResolvedValue({ items: [adminOrder({ userName: "", userEmail: "kim@example.com" })], total: 1 });
     renderPage();
-    expect(await screen.findByRole("row", { name: /SS-10482.*kim@wso2\.com/ })).toBeInTheDocument();
+    expect(await screen.findByRole("row", { name: /SS-10482.*kim@example\.com/ })).toBeInTheDocument();
   });
 
   it("filters by status chip and by search, keeping the status in the address and the search out of it", async () => {
@@ -127,10 +127,10 @@ describe("the admin orders list", () => {
     await screen.findByRole("row", { name: /SS-10482/ });
     await userEvent.click(screen.getByRole("button", { name: "Ready for pickup", pressed: false }));
     await waitFor(() => expect(searches()).toContainEqual({ filters: { status: "READY_FOR_PICKUP" }, pagination: { limit: 25, offset: 0 } }));
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search orders" }), "sam@wso2.com{Enter}");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search orders" }), "sam@example.com{Enter}");
     await waitFor(() =>
       expect(searches()).toContainEqual({
-        filters: { status: "READY_FOR_PICKUP", searchQuery: "sam@wso2.com" },
+        filters: { status: "READY_FOR_PICKUP", searchQuery: "sam@example.com" },
         pagination: { limit: 25, offset: 0 },
       }),
     );
@@ -142,19 +142,19 @@ describe("the admin orders list", () => {
     backend();
     const first = renderPage();
     await screen.findByRole("row", { name: /SS-10482/ });
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search orders" }), "sam@wso2.com{Enter}");
-    await waitFor(() => expect(searches().at(-1)).toMatchObject({ filters: { searchQuery: "sam@wso2.com" } }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search orders" }), "sam@example.com{Enter}");
+    await waitFor(() => expect(searches().at(-1)).toMatchObject({ filters: { searchQuery: "sam@example.com" } }));
     await userEvent.click(screen.getByRole("link", { name: "SS-10482" }));
     const drawer = await openDrawer();
     expect(screen.getByTestId("where")).not.toHaveTextContent("sam");
     await userEvent.click(within(drawer).getByRole("button", { name: "Close" }));
-    expect(screen.getByRole("searchbox", { name: "Search orders" })).toHaveValue("sam@wso2.com");
+    expect(screen.getByRole("searchbox", { name: "Search orders" })).toHaveValue("sam@example.com");
 
     first.unmount();
     http.authedPost.mockClear();
     renderPage();
-    expect(screen.getByRole("searchbox", { name: "Search orders" })).toHaveValue("sam@wso2.com");
-    await waitFor(() => expect(searches()[0]).toMatchObject({ filters: { searchQuery: "sam@wso2.com" } }));
+    expect(screen.getByRole("searchbox", { name: "Search orders" })).toHaveValue("sam@example.com");
+    await waitFor(() => expect(searches()[0]).toMatchObject({ filters: { searchQuery: "sam@example.com" } }));
   });
 
   it("exports the same search as CSV", async () => {

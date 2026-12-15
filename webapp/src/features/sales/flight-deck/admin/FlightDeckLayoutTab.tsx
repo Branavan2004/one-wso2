@@ -14,6 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { isPreviewEnabled } from "@config/previewFeatures";
 import { useState } from "react";
 import { Alert, Autocomplete, Box, Button, Card, Chip, IconButton, Menu, MenuItem, Skeleton, Stack, Switch, TextField, Tooltip, Typography } from "@wso2/oxygen-ui";
 import { ChevronDownIcon, ChevronUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "@wso2/oxygen-ui-icons-react";
@@ -35,6 +36,7 @@ import {
   readLayout,
   scheduleLabel,
   SECTION_LABEL,
+  withBanner,
   withCards,
   withQuickExtra,
   withSections,
@@ -44,6 +46,7 @@ import {
 } from "../layout/homeLayout";
 import { formatFlightDeckDate } from "../util/contentLook";
 import { findRoute, flattenRoutes } from "../util/routeTree";
+import BannerEditorDialog from "./BannerEditorDialog";
 import CardEditorDialog from "./CardEditorDialog";
 import { matchLabels, pageChoices } from "./pageAdmin";
 import { HttpError } from "@api/http";
@@ -88,11 +91,15 @@ function cardName(card: HomeCard, tree: readonly FlightDeckRoute[] | undefined):
 const isSetUp = (card: HomeCard): boolean => (card.type === "featured" ? Boolean(card.pagePath) : card.type === "material" ? Boolean(card.material) : true);
 
 function Preview({ layout, today }: { layout: HomeLayout; today: string }) {
+  // On a wide screen the card fills its column, which is as tall as the settings beside it; its own contents scroll when they are longer,
+  // and that scrolling stays inside the card.
   return (
-    <Card variant="outlined" sx={{ p: 2.5, position: { lg: "sticky" }, top: { lg: 112 }, maxHeight: { lg: "calc(100vh - 136px)" }, overflowY: { lg: "auto" } }}>
-      <Typography component="h2" variant="h6" sx={{ fontWeight: 700 }}>Preview</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Home as people will see it. The feed and customers show sample content; Recently viewed and Must-reads are real.</Typography>
-      <HomePreview layout={layout} today={today} />
+    <Card variant="outlined" sx={{ p: 2.5, display: "flex", flexDirection: "column", height: { lg: "100%" }, minHeight: 0 }}>
+      <Typography component="h2" variant="h6" sx={{ fontWeight: 600 }}>Preview</Typography>
+      <Typography variant="body2" sx={{ mb: 2, color: "var(--fd-muted)" }}>Home as people will see it. The feed and customers show sample content; Recently viewed and Must-reads are real.</Typography>
+      <Box sx={{ flex: { lg: 1 }, minHeight: { lg: 0 }, overflowY: { lg: "auto" }, overscrollBehavior: "contain" }}>
+        <HomePreview layout={layout} today={today} />
+      </Box>
     </Card>
   );
 }
@@ -101,6 +108,7 @@ function Preview({ layout, today }: { layout: HomeLayout; today: string }) {
 function LayoutEditor({ published, onMessage, reload }: { published: PublishedHomeLayout; onMessage: Notify; reload: () => Promise<PublishedHomeLayout | undefined> }) {
   const [draft, setDraft] = useState<HomeLayout>(published.layout);
   const [editing, setEditing] = useState<{ card: HomeCard; isNew: boolean } | null>(null);
+  const [editingBanner, setEditingBanner] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const today = useLocalToday();
   const routes = useRoutes();
@@ -159,8 +167,28 @@ function LayoutEditor({ published, onMessage, reload }: { published: PublishedHo
         <Tooltip title={dirty ? "" : "Nothing has changed yet, so there is nothing to publish"}><span><Button variant="contained" disabled={!dirty || publish.isPending} onClick={() => void doPublish()}>{publish.isPending ? "Publishing…" : "Publish"}</Button></span></Tooltip>
       </Card>
 
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 0.8fr) minmax(0, 1.2fr)" }, gap: 3, alignItems: "start" }}>
-        <Box>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 0.8fr) minmax(0, 1.2fr)" }, gap: 3, alignItems: "stretch", height: { lg: "calc(100vh - 220px)" }, minHeight: { lg: 520 } }}>
+        {/* The settings and the preview each scroll on their own, and both end on the same line. The rest of the page scrolls from anywhere else. */}
+        <Box sx={{ minHeight: 0, overflowY: { lg: "auto" }, overscrollBehavior: "contain", pr: { lg: 0.5 }, "& > :last-child": { mb: 0 } }}>
+          <Panel title="Hero banner" sub="A short message above the Ask Wingman text, with one link that opens in a new tab.">
+            {draft.banner ? (
+              <Box sx={{ ...rowSx, flexWrap: "wrap" }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography sx={{ fontWeight: 600 }}>{draft.banner.tag ? `${draft.banner.tag} · ` : ""}{draft.banner.text}</Typography>
+                  <Typography variant="caption" color="text.secondary">{draft.banner.available === false ? "What it opens is gone or hidden, so it isn't shown." : draft.banner.kind === "page" ? "Opens a page" : draft.banner.kind === "material" ? "Opens a piece of content" : "Opens a web address"}</Typography>
+                </Box>
+                <Switch checked={draft.banner.visible} onChange={(e) => setDraft((d) => (d.banner ? withBanner(d, { ...d.banner, visible: e.target.checked }) : d))} slotProps={{ input: { "aria-label": "Show the banner" } }} />
+                <Button size="small" onClick={() => setEditingBanner(true)}>Edit</Button>
+                <Button size="small" color="error" onClick={() => setDraft((d) => withBanner(d, undefined))}>Remove</Button>
+              </Box>
+            ) : (
+              <Box sx={rowSx}>
+                <Box sx={{ flex: 1 }}><Typography variant="body2" color="text.secondary">No banner.</Typography></Box>
+                <Button size="small" variant="outlined" onClick={() => setEditingBanner(true)}>Add a banner</Button>
+              </Box>
+            )}
+          </Panel>
+
           <Panel title="Home sections" sub="The Ask bar stays at the top. Then these, in this order.">
             {draft.sections.map((s, i) => (
               <Box key={s.id} sx={rowSx}>
@@ -184,7 +212,7 @@ function LayoutEditor({ published, onMessage, reload }: { published: PublishedHo
                 <MenuItem key={type} disabled={!canAddCard(draft, type)} onClick={() => addCard(type)}>
                   <Box>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>{CARD_LABEL[type].label}</Typography>
-                    <Typography variant="caption" color="text.secondary">{CARD_LABEL[type].once && draft.today.some((c) => c.type === type) ? "Already on the briefing" : CARD_LABEL[type].hint}</Typography>
+                    <Typography variant="caption" color="text.secondary">{CARD_LABEL[type].once && draft.today.some((c) => c.type === type) ? "Already on the briefing" : type === "journey" && isPreviewEnabled("aiSalesJourney") ? "A path for each product" : CARD_LABEL[type].hint}</Typography>
                   </Box>
                 </MenuItem>
               ))}
@@ -222,13 +250,13 @@ function LayoutEditor({ published, onMessage, reload }: { published: PublishedHo
               <Box sx={{ flex: 1 }}><Typography sx={{ fontWeight: 600 }}>My Board</Typography><Typography variant="caption" color="text.secondary">Always shown, first</Typography></Box>
             </Box>
             <Box sx={rowSx}>
-              <Box sx={{ flex: 1 }}><Typography sx={{ fontWeight: 600 }}>Sales journeys</Typography><Typography variant="caption" color="text.secondary">Always shown, last. Coming soon.</Typography></Box>
+              <Box sx={{ flex: 1 }}><Typography sx={{ fontWeight: 600 }}>Sales journeys</Typography><Typography variant="caption" color="text.secondary">{isPreviewEnabled("aiSalesJourney") ? "Always shown, last. Opens the Sales journeys." : "Always shown, last. Coming soon."}</Typography></Box>
             </Box>
             <Box sx={{ ...rowSx, display: "block", pt: 2 }}>
               {routes.isError ? (
                 <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void routes.refetch()}>Retry</Button>}>Couldn&apos;t load the navigation.</Alert>
               ) : routes.isPending ? (
-                <Skeleton variant="rectangular" height={40} sx={{ borderRadius: 1 }} />
+                <Skeleton variant="rectangular" height={40} sx={{ borderRadius: "12px" }} />
               ) : (
                 <Autocomplete
                   multiple
@@ -262,6 +290,7 @@ function LayoutEditor({ published, onMessage, reload }: { published: PublishedHo
         <Preview layout={draft} today={today} />
       </Box>
 
+      {editingBanner && <BannerEditorDialog banner={draft.banner} onClose={() => setEditingBanner(false)} onSave={(banner) => setDraft((d) => withBanner(d, banner))} />}
       {editing && (
         <CardEditorDialog
           key={editing.card.id}
@@ -287,7 +316,7 @@ export default function FlightDeckLayoutTab({ onMessage }: { onMessage: Notify }
     return <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void published.refetch()}>Retry</Button>}>Couldn&apos;t load the Home layout.</Alert>;
   }
   if (!published.data) {
-    return <Box aria-busy="true" aria-label="Loading the layout"><Skeleton variant="rectangular" height={120} sx={{ borderRadius: 1.5, mb: 2 }} /><Skeleton variant="rectangular" height={300} sx={{ borderRadius: 1.5 }} /></Box>;
+    return <Box aria-busy="true" aria-label="Loading the layout"><Skeleton variant="rectangular" height={120} sx={{ borderRadius: "14px", mb: 2 }} /><Skeleton variant="rectangular" height={300} sx={{ borderRadius: "14px" }} /></Box>;
   }
   const reload = async () => (await published.refetch()).data;
   return (

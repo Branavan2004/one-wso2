@@ -25,10 +25,12 @@ import {
   Paper,
   Skeleton,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableRow,
+  Tabs,
   TextField,
   Typography,
 } from "@wso2/oxygen-ui";
@@ -47,6 +49,7 @@ import {
   type ListLayout,
 } from "@features/sales/cado2/components/list-table/listTable";
 import SlaChip from "@features/sales/cado2/approvals/components/SlaChip";
+import DecidedList from "@features/sales/cado2/approvals/components/DecidedList";
 import ErrorNotice from "@components/error-notice/ErrorNotice";
 import { Choice } from "@features/sales/cado2/insights/components/ReportFilterBar";
 import { REGIONS } from "@features/sales/cado2/insights/components/RegionSwitch";
@@ -252,6 +255,18 @@ export default function MyApprovalsPage(): JSX.Element {
   useDocumentTitle("My Approvals");
   const [params, setParams] = useSearchParams();
   const layout = layoutFrom(params.get("layout"), LAYOUT_KEY);
+  // D195: what's waiting, or what the caller decided; in the address, so Back returns to it.
+  const decidedTab = params.get("tab") === "decided";
+  const setTab = (decided: boolean) =>
+    setParams(
+      (cur) => {
+        const next = new URLSearchParams(cur);
+        if (decided) next.set("tab", "decided");
+        else next.delete("tab");
+        return next;
+      },
+      { replace: true },
+    );
   const [search, setSearch] = useState("");
   const [deadline, setDeadline] = useState<DeadlineFilter>("ALL");
   const [region, setRegion] = useState("");
@@ -292,7 +307,15 @@ export default function MyApprovalsPage(): JSX.Element {
     <Stack spacing={2} sx={{ maxWidth: 1400 }}>
       {/* No role or region chips beside the title (2026-11-07: they meant nothing to readers). */}
       <PageHeader title="My Approvals" />
-      {inbox.isPending ? (
+      <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
+        <Tabs value={decidedTab ? 1 : 0} onChange={(_, v: number) => setTab(v === 1)} aria-label="My Approvals">
+          <Tab label={inbox.data ? `Waiting for you (${items.length})` : "Waiting for you"} />
+          <Tab label="Decided by you" />
+        </Tabs>
+      </Box>
+      {decidedTab ? (
+        <DecidedList regions={REGION_FILTERS} />
+      ) : inbox.isPending ? (
         // A list loads as skeleton rows, like the Quotes list (2026-10-13).
         <Paper variant="outlined" sx={{ borderRadius: 2, p: 2 }} aria-label="Loading your approvals">
           {[0, 1, 2].map((i) => (

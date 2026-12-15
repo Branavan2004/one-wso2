@@ -15,6 +15,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 
 // Stand-ins for the data hooks: they pull Asgardeo in, which does not resolve under vitest's ESM loader.
@@ -33,15 +34,20 @@ beforeEach(() => {
 
 describe("the Smart Search Index page", () => {
   it("shows an admin its two tabs, on Unindexed Content first", () => {
-    render(<SmartSearchIndexPage />);
+    render(<MemoryRouter><SmartSearchIndexPage /></MemoryRouter>);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Smart Search Index");
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Unindexed Content", "Index Existing Content"]);
     expect(screen.getByText("The unindexed tab")).toBeInTheDocument();
   });
 
+  it("links an admin back to the Flight Deck Editor", () => {
+    render(<MemoryRouter><SmartSearchIndexPage /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Flight Deck Editor" })).toHaveAttribute("href", "/sales/admin-panel/flight-deck-editor");
+  });
+
   it("switches to Index Existing Content and back", async () => {
     const user = userEvent.setup();
-    render(<SmartSearchIndexPage />);
+    render(<MemoryRouter><SmartSearchIndexPage /></MemoryRouter>);
     await user.click(screen.getByRole("tab", { name: "Index Existing Content" }));
     expect(screen.getByText("The index tab")).toBeInTheDocument();
     expect(screen.queryByText("The unindexed tab")).not.toBeInTheDocument();
@@ -51,7 +57,7 @@ describe("the Smart Search Index page", () => {
 
   it("says it is for admins to anyone else, and shows neither tab", () => {
     mocks.gate = { ...mocks.gate, isAdmin: false };
-    render(<SmartSearchIndexPage />);
+    render(<MemoryRouter><SmartSearchIndexPage /></MemoryRouter>);
     expect(screen.getByText(/for flight deck admins/i)).toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(screen.queryByText("The unindexed tab")).not.toBeInTheDocument();
@@ -60,18 +66,18 @@ describe("the Smart Search Index page", () => {
   it("waits while the access check is on its way, and offers a retry when it fails", async () => {
     const user = userEvent.setup();
     mocks.gate = { ...mocks.gate, isAdmin: false, isResolving: true };
-    const first = render(<SmartSearchIndexPage />);
+    const first = render(<MemoryRouter><SmartSearchIndexPage /></MemoryRouter>);
     expect(screen.getByLabelText("Checking your access")).toBeInTheDocument();
     first.unmount();
     mocks.gate = { ...mocks.gate, isResolving: false, isError: true };
-    render(<SmartSearchIndexPage />);
+    render(<MemoryRouter><SmartSearchIndexPage /></MemoryRouter>);
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(mocks.gate.retry).toHaveBeenCalledTimes(1);
   });
 
   it("says Flight Deck isn't connected when there is no backend", () => {
     mocks.basis = { configured: false };
-    render(<SmartSearchIndexPage />);
+    render(<MemoryRouter><SmartSearchIndexPage /></MemoryRouter>);
     expect(screen.getByText(/isn't connected yet/i)).toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });

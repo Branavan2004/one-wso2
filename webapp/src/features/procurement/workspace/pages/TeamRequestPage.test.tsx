@@ -34,8 +34,8 @@ vi.mock("../components/HandlingPanel", () => ({ default: () => <h2>Assignment</h
 const person = (email: string) => ({ id: email, name: email, email });
 const request = { id: "1", reference: "PR-1", title: "Licences", status: "approved", requester: person("alex@example.com"), teamLead: person("lead@example.com"), additionalApprovers: ["second@example.com"] } as unknown as PurchaseRequest;
 
-function renderPageAs(me: string) {
-  state.request = request;
+function renderPageAs(me: string, current: PurchaseRequest = request) {
+  state.request = current;
   state.me = me;
   return render(
     <MemoryRouter initialEntries={["/procurement/requests/1"]}>
@@ -50,6 +50,12 @@ describe("TeamRequestPage", () => {
   it("offers the assignment to a Procurement user who is not involved in the request", () => {
     renderPageAs("pat@example.com");
     expect(screen.getByRole("heading", { name: "Assignment" })).toBeInTheDocument();
+  });
+
+  it("shows a rejected request to the Procurement team without the assignment", () => {
+    renderPageAs("pat@example.com", { ...request, status: "rejected" });
+    expect(screen.getByText(/Licences/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Assignment" })).toBeNull();
   });
 
   it.each([["the requester", "alex@example.com"], ["the team lead", "lead@example.com"], ["an additional approver", "Second@example.com"]])(

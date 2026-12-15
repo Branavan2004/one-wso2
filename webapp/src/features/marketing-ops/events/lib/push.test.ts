@@ -33,6 +33,16 @@ describe("pushSummary", () => {
     );
   });
 
+  it("says how many existing leads got this list as their last touch", () => {
+    expect(pushSummary({ leads_created: 1, leads_found: 2, members_added: 3, last_touch_updated: 2 })).toBe(
+      "1 new lead, 2 already in Salesforce. 3 added to the campaign. 2 existing leads got this list " +
+        "as their Most Recent Lead Source.",
+    );
+    expect(pushSummary({ leads_found: 1, members_updated: 1, last_touch_updated: 1 })).toContain(
+      "1 existing lead got this list as its Most Recent Lead Source.",
+    );
+  });
+
   it("says when rows were merged as the same person", () => {
     expect(pushSummary({ leads_created: 2, merged: 1, members_added: 2 })).toBe(
       "2 new leads, 0 already in Salesforce. 2 added to the campaign. 1 row for someone listed " +

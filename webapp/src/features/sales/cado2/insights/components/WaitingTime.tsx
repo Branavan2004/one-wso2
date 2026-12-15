@@ -19,6 +19,7 @@ import { Link as RouterLink } from "react-router";
 import { Box, Link, Typography } from "@wso2/oxygen-ui";
 import { cado2Paths } from "@features/sales/cado2/cado2Paths";
 import type { AgingBucket, OldestWait } from "../api/insightsTypes";
+import { useCanOpenQuotes } from "../api/useCanOpenQuotes";
 import { compactMoney } from "../utils/format";
 import { useInsightsPalette } from "./insightsPalette";
 
@@ -38,6 +39,7 @@ export default function WaitingTime({
   readonly currency: string;
 }): JSX.Element {
   const c = useInsightsPalette();
+  const canOpen = useCanOpenQuotes();
   const colors = [c.ok, c.okPale, c.soon, c.late];
   const total = buckets.reduce((n, b) => n + b.quotes, 0);
   if (total === 0) {
@@ -81,9 +83,15 @@ export default function WaitingTime({
       {oldest ? (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2, fontSize: 13 }}>
           Longest wait:{" "}
-          <Link component={RouterLink} to={cado2Paths.quote(oldest.quoteId, "approvals")} sx={{ fontWeight: 700, color: "text.primary" }}>
-            {oldest.quoteNumber ?? `Quote ${oldest.quoteId}`}
-          </Link>
+          {canOpen ? (
+            <Link component={RouterLink} to={cado2Paths.quote(oldest.quoteId, "approvals")} sx={{ fontWeight: 700, color: "text.primary" }}>
+              {oldest.quoteNumber ?? `Quote ${oldest.quoteId}`}
+            </Link>
+          ) : (
+            <Box component="b" sx={{ color: "text.primary" }}>
+              {oldest.quoteNumber ?? `Quote ${oldest.quoteId}`}
+            </Box>
+          )}
           {oldest.accountName ? ` (${oldest.accountName})` : ""},{" "}
           <Box component="b" sx={{ color: "text.primary" }}>
             {oldest.days} {oldest.days === 1 ? "day" : "days"}

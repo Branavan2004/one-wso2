@@ -15,7 +15,7 @@
 // under the License.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Review360Form } from "../api/review360Types";
 
 const saveMutate = vi.fn();
@@ -37,7 +37,7 @@ const OWNERSHIP_HINT = "Follows through without being chased; owns outcomes, not
 
 function pending(answers: Review360Form["answers"] = {}, reviewStatus: Review360Form["reviewStatus"] = "PENDING") {
   return {
-    employeeEmail: "alex@wso2.com",
+    employeeEmail: "alex@example.com",
     answers,
     reviewStatus,
     template: {
@@ -68,7 +68,7 @@ function pending(answers: Review360Form["answers"] = {}, reviewStatus: Review360
           {
             id: "comments",
             title: "Written feedback",
-            questions: [{ id: "feedback", type: "TEXT", text: "Written feedback", maxLength: 5000 }],
+            questions: [{ id: "feedback", type: "TEXT", text: "Written feedback", maxLength: 10000 }],
           },
         ],
       },
@@ -82,7 +82,7 @@ function renderDialog() {
       open
       onClose={() => {}}
       parCycleId={2}
-      employeeEmail="alex@wso2.com"
+      employeeEmail="alex@example.com"
       employeeName="Alex Morgan"
       deadline="9999-12-31"
     />,
@@ -136,5 +136,28 @@ describe("Par360FeedbackDialog", () => {
     expect(screen.queryByText("Optional")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  });
+
+  it("shows how long the written feedback is from the start, and neither saves nor submits it over the limit", () => {
+    vi.useFakeTimers();
+    try {
+      renderDialog();
+      expect(screen.getByText("0 of 10,000 characters")).toBeInTheDocument();
+      const box = screen.getByRole("textbox", { name: "Written feedback" });
+      // A long paste isn't cut short: it's counted, and said to be too long.
+      expect(box).not.toHaveAttribute("maxlength");
+      fireEvent.change(box, { target: { value: "x".repeat(10001) } });
+      expect(screen.getByText("Too long by 1 character. Shorten it to save.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+      act(() => vi.advanceTimersByTime(2000));
+      expect(saveMutate).not.toHaveBeenCalled();
+
+      fireEvent.change(box, { target: { value: "x".repeat(10000) } });
+      expect(screen.getByText("10,000 of 10,000 characters")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(2000));
+      expect(saveMutate).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

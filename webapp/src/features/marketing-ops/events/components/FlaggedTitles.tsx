@@ -19,21 +19,40 @@
 // Claude's answer for a title is kept for good, so one wrong "not English" would flag the
 // title on every list. Here an admin sees what has been flagged and marks a title that is
 // really English (a role the company uses, say "Evangelista Técnico"); no list flags it
-// again.
+// again. The list comes in pages of PAGE_SIZE, so a long one doesn't run down the page.
 
 import { useState } from "react";
-import { Alert, Box, Button, CircularProgress, Stack, TextField, Typography } from "@wso2/oxygen-ui";
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Pagination,
+  Stack,
+  TextField,
+  Typography,
+} from "@wso2/oxygen-ui";
 import { describeEventsError } from "../lib/serverError";
 import { useFlaggedTitles, useMarkTitleEnglish } from "../../api/useEvents";
 import { sinceText } from "../lib/geography";
 import { quietBtn } from "./eventsStyles";
 
+const PAGE_SIZE = 20;
+
 export default function FlaggedTitles() {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const flagged = useFlaggedTitles(search);
   const mark = useMarkTitleEnglish();
   const items = flagged.data ?? [];
+  // Marking the last title on the last page leaves that page empty: show the one before.
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  // Kept clamped, so a list that grows back doesn't jump to the old page.
+  if (flagged.data && page > pageCount) setPage(pageCount);
+  const current = Math.min(page, pageCount);
+  const start = (current - 1) * PAGE_SIZE;
+  const shown = items.slice(start, start + PAGE_SIZE);
 
   return (
     <Box sx={{ mt: 4, pt: 3, borderTop: "1px solid", borderColor: "divider", maxWidth: 800 }}>
@@ -52,6 +71,7 @@ export default function FlaggedTitles() {
         onSubmit={(e) => {
           e.preventDefault();
           setSearch(query.trim());
+          setPage(1);
         }}
       >
         <TextField
@@ -88,7 +108,7 @@ export default function FlaggedTitles() {
         </Typography>
       ) : (
         <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-          {items.map((t) => (
+          {shown.map((t) => (
             <Stack
               component="li"
               key={t.key}
@@ -116,10 +136,27 @@ export default function FlaggedTitles() {
           ))}
         </Box>
       )}
-      {items.length >= 200 && (
-        <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 1 }}>
-          Showing the 200 most recent. Find a title to narrow the list.
-        </Typography>
+      {items.length > 0 && (
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mt: 1.5 }}
+        >
+          <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+            {start + 1}–{start + shown.length} of {items.length}
+            {items.length >= 200 && " most recent. Find a title to narrow the list."}
+          </Typography>
+          {pageCount > 1 && (
+            <Pagination
+              count={pageCount}
+              page={current}
+              onChange={(_, p) => setPage(p)}
+              size="small"
+              shape="rounded"
+              color="primary"
+              aria-label="Flagged job title pages"
+            />
+          )}
+        </Stack>
       )}
     </Box>
   );
