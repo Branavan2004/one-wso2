@@ -64,12 +64,22 @@ export default function HandoverSection({
   showErrors = false,
   disabled = false,
 }: {
+  /** The handover rows, in the order shown. */
   readonly handovers: HandoverDraft[];
+  /** Called with the new rows when one is added, removed or changed. */
   readonly onHandoversChange: (next: HandoverDraft[]) => void;
+  /** The emergency contact number as typed; "" when left empty. */
   readonly emergencyContact: string;
+  /** Called with the new number as it is typed. */
   readonly onEmergencyContactChange: (next: string) => void;
+  /**
+   * Email of the employee the leave is for, left out of the person picker.
+   * When absent (not loaded yet), no one is left out.
+   */
   readonly applicantEmail: string | null | undefined;
+  /** First day of the leave (yyyy-mm-dd), for the on-leave check. */
   readonly startDate: string;
+  /** Last day of the leave (yyyy-mm-dd), for the on-leave check. */
   readonly endDate: string;
   /** Only a valid range is checked for people on leave. */
   readonly rangeValid: boolean;
@@ -81,6 +91,7 @@ export default function HandoverSection({
   readonly sharedWith?: "team" | "lead" | "sabbatical";
   /** Show what is missing, once the user has tried to submit. */
   readonly showErrors?: boolean;
+  /** Turn off every input, for example while the leave is being submitted. */
   readonly disabled?: boolean;
 }) {
   const employees = useLeaveEmployees();
@@ -201,6 +212,7 @@ export default function HandoverSection({
                     inputProps={{
                       ...params.inputProps,
                       "aria-label": `Person taking over, row ${index + 1}`,
+                      "aria-required": true,
                     }}
                     helperText={
                       row.email && onLeaveSet.has(row.email.toLowerCase()) ? (
@@ -226,6 +238,7 @@ export default function HandoverSection({
                 inputProps={{
                   maxLength: HANDOVER_NOTE_MAX,
                   "aria-label": `${HANDOVER_COPY.noteLabel}, row ${index + 1}`,
+                  "aria-required": true,
                 }}
                 helperText={`${row.note.length}/${HANDOVER_NOTE_MAX}`}
                 FormHelperTextProps={{ sx: { textAlign: "right", mr: 0 } }}

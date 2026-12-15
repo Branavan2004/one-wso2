@@ -201,7 +201,9 @@ export interface LeavePayload extends LeaveValidationPayload {
 
 // One person taking over part of the applicant's work during a leave.
 export interface Handover {
+  /** Work email of the employee taking over; not the applicant. */
   email: string;
+  /** The work they take over, at most 200 characters. */
   note: string;
 }
 

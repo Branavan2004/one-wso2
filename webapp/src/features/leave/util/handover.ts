@@ -19,18 +19,24 @@
 
 import type { Handover } from "../api/leaveTypes";
 
+/** Most people the work can be handed over to. */
 export const MAX_HANDOVERS = 10;
+/** Longest handover note, in characters. */
 export const HANDOVER_NOTE_MAX = 200;
+/** Longest emergency contact number, in characters, spaces and symbols included. */
 export const EMERGENCY_CONTACT_MAX = 30;
 const MIN_CONTACT_DIGITS = 6;
 const MAX_CONTACT_DIGITS = 15;
 
 /** A handover row as it is being filled in: the person may not be chosen yet. */
 export interface HandoverDraft {
+  /** Work email of the person taking over, or null while no one is chosen. */
   email: string | null;
+  /** The work they take over, as typed. */
   note: string;
 }
 
+/** A new, empty handover row. */
 export const EMPTY_HANDOVER: HandoverDraft = { email: null, note: "" };
 
 /**

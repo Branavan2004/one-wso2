@@ -182,10 +182,9 @@ describe("who gets notified by default", () => {
   });
 
   it("lists the lead once, and as a chip that cannot be removed", async () => {
-    // lead@example.com is in BOTH the mandatory and optional lists. The source
-    // filters the mandatory ones out of the optional seed (NotifyPeople.tsx:87)
-    // so it appears once — as a fixed tag the user cannot delete, since the
-    // backend notifies them regardless.
+    // lead@example.com is in BOTH the mandatory and optional lists, but must
+    // show once, as a chip that can't be removed: the backend always notifies
+    // the lead.
     show();
     await waitFor(() => expect(screen.getByText("buddy@example.com")).toBeInTheDocument());
 
@@ -850,6 +849,13 @@ describe("France leave on Apply", () => {
 // Who takes over the applicant's work: required for every leave, sent with the
 // request, and only a warning when the person is on leave themselves.
 describe("the responsibility handover", () => {
+  it("marks the person and the note as required, and the emergency number as optional", async () => {
+    show();
+    expect(await screen.findByLabelText("Person taking over, row 1")).toHaveAttribute("aria-required", "true");
+    expect(screen.getByLabelText("Work they'll take over, row 1")).toHaveAttribute("aria-required", "true");
+    expect(screen.getByLabelText("Emergency contact number (optional)")).not.toHaveAttribute("aria-required");
+  });
+
   it("says what is missing instead of asking to confirm", async () => {
     const u = userEvent.setup();
     show();
