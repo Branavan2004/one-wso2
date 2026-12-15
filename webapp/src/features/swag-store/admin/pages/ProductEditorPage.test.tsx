@@ -381,8 +381,9 @@ describe("an existing product", () => {
     // Focus moves from the removed button to the one that replaced it.
     expect(within(options).getByRole("button", { name: "Add a swatch for Black" })).toHaveFocus();
     await userEvent.click(within(options).getByRole("button", { name: "Remove the swatch for Matte" }));
-    // Finish isn't named like a colour, so with its last swatch gone the field goes too.
+    // Finish isn't named like a colour, so with its last swatch gone the field goes too, and focus moves to the value.
     expect(within(options).queryByRole("button", { name: "Add a swatch for Matte" })).not.toBeInTheDocument();
+    expect(within(options).getByRole("textbox", { name: "Finish value 1" })).toHaveFocus();
 
     await userEvent.click(within(options).getByRole("button", { name: "Save options" }));
     expect(http.authedPut).toHaveBeenCalledWith("/admin/products/p-hoodie/options", "token", {

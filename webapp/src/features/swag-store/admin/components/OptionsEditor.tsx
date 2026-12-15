@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import { Alert, Box, Button, CircularProgress, IconButton, TextField, Typography } from "@wso2/oxygen-ui";
 import { PlusIcon, Trash2Icon } from "@wso2/oxygen-ui-icons-react";
 import type { SwagStoreAdminProduct } from "../../api/swagStoreTypes";
@@ -55,6 +55,16 @@ export default function OptionsEditor({ product, onSaved, onEdit }: OptionsEdito
     product.options.map((o) => ({ key: newKey(), name: o.name, values: o.values.map((v) => valueRow(v.value, v.swatchHex ?? "")) })),
   );
   const problem = checkOptions(options);
+  const valueInputs = useRef(new Map<string, HTMLInputElement>());
+  // The value row whose swatch field is about to go, so focus can move to its value instead of the page.
+  const focusValue = useRef<string | null>(null);
+
+  useEffect(() => {
+    const key = focusValue.current;
+    if (!key) return;
+    focusValue.current = null;
+    valueInputs.current.get(key)?.focus();
+  }, [options]);
 
   const setOptions = (change: (all: OptionRow[]) => OptionRow[]) => {
     setOptionRows(change);
@@ -103,6 +113,10 @@ export default function OptionsEditor({ product, onSaved, onEdit }: OptionsEdito
             <Box key={v.key} sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
               <TextField
                 size="small"
+                inputRef={(el: HTMLInputElement | null) => {
+                  if (el) valueInputs.current.set(v.key, el);
+                  else valueInputs.current.delete(v.key);
+                }}
                 value={v.value}
                 onChange={(e) =>
                   update(i, { ...option, values: option.values.map((x, m) => (m === k ? { ...x, value: e.target.value } : x)) })
@@ -113,9 +127,12 @@ export default function OptionsEditor({ product, onSaved, onEdit }: OptionsEdito
                 <SwatchField
                   value={v.swatchHex}
                   valueName={v.value || `value ${k + 1}`}
-                  onChange={(swatchHex) =>
-                    update(i, { ...option, values: option.values.map((x, m) => (m === k ? { ...x, swatchHex } : x)) })
-                  }
+                  onChange={(swatchHex) => {
+                    const next = { ...option, values: option.values.map((x, m) => (m === k ? { ...x, swatchHex } : x)) };
+                    // Removing the last swatch of an option not named like a colour removes the whole field.
+                    if (!hasSwatches(next)) focusValue.current = v.key;
+                    update(i, next);
+                  }}
                 />
               )}
               <IconButton
