@@ -184,7 +184,7 @@ describe("when the backend is not set", () => {
 describe("the start screen", () => {
   it("offers the search box, the privacy line and five topics", () => {
     renderAt("/sales/library");
-    expect(screen.getByRole("heading", { name: "Ask Sales" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "AI Wingman on standby" })).toBeInTheDocument();
     expect(screen.getByRole("search")).toBeInTheDocument();
     expect(screen.getByText(/Searches Pitstop content only/)).toBeInTheDocument();
     for (const topic of ["Security", "Pricing", "Competitors", "Demos", "Onboarding"]) {

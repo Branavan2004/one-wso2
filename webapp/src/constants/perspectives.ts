@@ -874,7 +874,7 @@ const SALES_FLIGHT_DECK_BASE: PerspectiveSection = {
   children: [
     { id: "sales-flight-deck-home", label: "Home", icon: HouseIcon, path: SALES_FLIGHT_DECK_HOME_PATH },
     { id: "sales-flight-deck-library", label: "Library", icon: LibraryIcon, path: SALES_FLIGHT_DECK_LIBRARY_PATH },
-    { id: "sales-library", label: "Ask Sales", icon: BookOpenIcon, path: SMART_SEARCH_LIBRARY_PATH },
+    { id: "sales-library", label: "AI Wingman", icon: BookOpenIcon, path: SMART_SEARCH_LIBRARY_PATH },
   ],
 };
 
@@ -890,14 +890,14 @@ const SALES_FLIGHT_DECK_WITH_ADMIN: PerspectiveSection = {
   ],
 };
 
-// Sales Pitstop's Library, as it was before Flight Deck: Ask Sales alone in a group. Shown while the `flightDeck` flag is off.
+// Sales Pitstop's Library, as it was before Flight Deck: AI Wingman alone in a group. Shown while the `flightDeck` flag is off.
 const SALES_PITSTOP_SECTION: PerspectiveSection = {
   id: "sales-pitstop",
   label: "Sales Pitstop",
   icon: SalesFlightDeckLogoIcon,
   alwaysGroup: true,
   children: [
-    { id: "sales-library", label: "Ask Sales", icon: BookOpenIcon, path: SMART_SEARCH_LIBRARY_PATH },
+    { id: "sales-library", label: "AI Wingman", icon: BookOpenIcon, path: SMART_SEARCH_LIBRARY_PATH },
     ...otherAppRow("sales-pitstop"),
   ],
 };
