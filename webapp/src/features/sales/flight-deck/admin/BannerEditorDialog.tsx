@@ -57,6 +57,9 @@ export default function BannerEditorDialog({ banner, onClose, onSave }: { banner
     if (kind === "page") next.pagePath = pagePath;
     else if (kind === "material" && material) next.material = material;
     else next.url = url.trim();
+    // Still the same target, so still gone or hidden: keep saying so, or the draft would differ from what is published for no reason.
+    const sameTarget = banner?.kind === kind && (kind === "page" ? banner.pagePath === pagePath : kind === "material" ? banner.material?.contentId === material?.contentId : banner.url === next.url);
+    if (banner?.available === false && sameTarget) next.available = false;
     onSave(next);
     onClose();
   };
