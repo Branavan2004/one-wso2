@@ -339,11 +339,16 @@ describe("an existing product", () => {
       await userEvent.type(names[names.length - 1], "Colour");
       await userEvent.type(within(options).getByRole("textbox", { name: "Colour value 1" }), "Navy");
       await userEvent.click(within(options).getByRole("button", { name: "Add a swatch for Navy" }));
-      const swatch = within(options).getByLabelText("Swatch for Navy");
-      expect(swatch).toHaveFocus();
       expect(showPicker).toHaveBeenCalledTimes(1);
+      // Until a colour is picked there is no swatch, so a dismissed picker adds none.
+      expect(within(options).getByRole("button", { name: "Add a swatch for Navy" })).toBeInTheDocument();
+      expect(within(options).queryByText("#000000")).not.toBeInTheDocument();
+      const swatch = within(options).getByLabelText("Swatch for Navy");
       fireEvent.change(swatch, { target: { value: "#1a2b3c" } });
       expect(within(options).getByText("#1A2B3C")).toBeInTheDocument();
+      expect(within(options).queryByRole("button", { name: "Add a swatch for Navy" })).not.toBeInTheDocument();
+      // The same input is now the visible swatch.
+      expect(within(options).getByLabelText("Swatch for Navy")).toBe(swatch);
 
       await userEvent.click(within(options).getByRole("button", { name: "Save options" }));
       expect(http.authedPut).toHaveBeenCalledWith("/admin/products/p-hoodie/options", "token", {
