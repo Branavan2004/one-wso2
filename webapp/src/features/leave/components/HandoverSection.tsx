@@ -47,8 +47,7 @@ import {
 import { HANDOVER_COPY } from "../util/leaveUiText";
 
 // Who takes over the applicant's work, and an optional emergency contact
-// number. Shared by the General and Sabbatical apply forms. Neither is saved
-// with the leave: the backend puts them in the emails and the calendar event.
+// number. Shared by the General and Sabbatical apply forms.
 //
 // A person already on leave in the range only raises a warning. The leave can
 // still be submitted.

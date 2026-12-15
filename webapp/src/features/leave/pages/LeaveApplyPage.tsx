@@ -445,13 +445,11 @@ function ApplyForm() {
   }
 
   return (
-    // Full width, like the other tabs. The fields in the first three cards
-    // stop at a readable width; the comment card is unchanged.
-    <Stack spacing={1.75}>
+    <Stack spacing={1.75} sx={{ maxWidth: 880 }}>
       {/* Dates + working-day validity */}
-      <Card variant="outlined" sx={FIELDS_CARD_SX}>
+      <Card variant="outlined" sx={{ p: 2 }}>
         <FieldLabel>Dates</FieldLabel>
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "flex-end", "& > :nth-of-type(-n+2)": { flex: "1 1 170px", minWidth: 0 } }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr auto auto" }, gap: 1.5, alignItems: "end" }}>
           <LeaveDateField
             label="Start"
             value={startDate}
@@ -489,7 +487,7 @@ function ApplyForm() {
       </Card>
 
       {/* Leave type + portion */}
-      <Card variant="outlined" sx={FIELDS_CARD_SX}>
+      <Card variant="outlined" sx={{ p: 2 }}>
         <FieldLabel>Leave type</FieldLabel>
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2, alignItems: "flex-start" }}>
           {availableLeaveTypes.map((t) => {
@@ -576,7 +574,7 @@ function ApplyForm() {
       </Card>
 
       {/* Who takes over the applicant's work, and an emergency contact */}
-      <Card variant="outlined" sx={FIELDS_CARD_SX}>
+      <Card variant="outlined" sx={{ p: 2 }}>
         <HandoverSection
           {...handover.sectionProps}
           startDate={startDate}
@@ -752,9 +750,6 @@ function ApplyForm() {
 </Stack>
   );
 }
-
-// A full-width card whose fields stop at a readable width on a wide screen.
-const FIELDS_CARD_SX = { p: 2, "& > *": { maxWidth: 960 } } as const;
 
 const CHIP_SX = { height: 22, fontSize: 11, fontWeight: 600 } as const;
 

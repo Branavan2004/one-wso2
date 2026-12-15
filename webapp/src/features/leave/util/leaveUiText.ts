@@ -102,11 +102,7 @@ export const HANDOVER_COPY = {
   where: "Shared in the leave email and your calendar event. The people you add get the leave email.",
   /** Where the details go when the lead decides Other Authorized leave: the request email goes to the lead only. */
   whereLeadApproval: "Shared only in the application email to your lead. The people you add aren't notified.",
-  /**
-   * Where the details go for a sabbatical: the application email goes to People
-   * Operations, you, your lead and your functional lead (the backend's
-   * getRecipientsForSabbaticalNotifications).
-   */
+  /** Where the details go for a sabbatical. */
   whereSabbatical:
     "Shared only in the application email to People Operations, your lead and your functional lead. The people you add aren't notified.",
   /** When the employee list for the picker couldn't be loaded. */

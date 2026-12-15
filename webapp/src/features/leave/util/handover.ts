@@ -15,8 +15,7 @@
 // under the License.
 
 // Pure rules for the responsibility handover and emergency contact number on
-// the apply forms. They mirror the leave backend's policy module
-// (normaliseHandovers, normaliseEmergencyContact), which has the final say.
+// the apply forms.
 
 import type { Handover } from "../api/leaveTypes";
 
@@ -59,11 +58,7 @@ export function handoverProblem(drafts: HandoverDraft[], applicantEmail: string 
 
 /**
  * Returns a message when the emergency contact number is invalid, or "" when it is acceptable (including empty).
- *
- * Deliberately stricter than `isPhoneNumber` in features/my/util/phoneNumber.ts:
- * it mirrors the leave backend's normaliseEmergencyContact (at most one leading
- * +, 6 to 15 digits, at most 30 characters), so the form refuses exactly what the
- * backend would.
+ * A valid number has at most one leading +, 6 to 15 digits and at most 30 characters.
  */
 export function emergencyContactProblem(value: string): string {
   const trimmed = value.trim();
@@ -75,12 +70,12 @@ export function emergencyContactProblem(value: string): string {
   return "";
 }
 
-/** The rows as the backend takes them, trimmed. Only call once `handoverProblem` returns "". */
+/** The rows as the leave request takes them, trimmed. Only call once `handoverProblem` returns "". */
 export function toHandoverPayload(drafts: HandoverDraft[]): Handover[] {
   return drafts.map((draft) => ({ email: (draft.email ?? "").trim(), note: draft.note.trim() }));
 }
 
-/** The emergency contact number as the backend takes it: trimmed, or null when empty. */
+/** The emergency contact number as the leave request takes it: trimmed, or null when empty. */
 export function toEmergencyContactPayload(value: string): string | null {
   const trimmed = value.trim();
   return trimmed ? trimmed : null;

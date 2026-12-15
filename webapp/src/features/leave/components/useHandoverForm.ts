@@ -38,9 +38,9 @@ export interface HandoverForm {
     /** Replaces the emergency contact number. */
     onEmergencyContactChange: (next: string) => void;
     /**
-     * The applicant's work email, so they can't pick themselves. Null or
-     * undefined while their profile is still loading: nobody is left out of the
-     * picker yet, and the backend still refuses a handover to the applicant.
+     * The applicant's work email, left out of the picker so they can't choose
+     * themselves. Null or undefined while their profile is loading, when nobody
+     * is left out.
      */
     applicantEmail: string | null | undefined;
     /** Whether to show what's missing: true once Submit found a problem. */

@@ -191,9 +191,8 @@ export interface LeavePayload extends LeaveValidationPayload {
   isPublicComment?: boolean;
   emailSubject?: string | null;
   /**
-   * Who takes over the applicant's work. Required by the backend for every
-   * leave. Sent in the emails and the calendar event only, never saved, so it
-   * never comes back on a fetched leave.
+   * Who takes over the applicant's work during the leave. Not returned on a
+   * fetched leave.
    */
   handovers?: Handover[];
   /** Optional, and like `handovers` only sent on, never saved. */
