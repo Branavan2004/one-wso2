@@ -62,6 +62,7 @@ export interface HomeBanner {
   tag?: string;
   text: string;
   linkLabel?: string;
+  /** What the link opens, and which one field below it needs: page → pagePath, material → material, external → url (https). */
   kind: BannerKind;
   pagePath?: string;
   material?: CardMaterial;
@@ -79,6 +80,7 @@ export interface HomeLayout {
   banner?: HomeBanner;
 }
 
+/** The longest a banner's tag, message, link words and web address may be, in characters. */
 export const BANNER_TAG_MAX = 16;
 export const BANNER_TEXT_MAX = 160;
 export const BANNER_LABEL_MAX = 40;
@@ -240,6 +242,7 @@ export function moved<T>(list: readonly T[], from: number, by: number): T[] {
 
 export const withSections = (layout: HomeLayout, sections: HomeSectionSetting[]): HomeLayout => ({ ...layout, sections });
 export const withCards = (layout: HomeLayout, today: HomeCard[]): HomeLayout => ({ ...layout, today });
+/** The layout with this banner in place of any other; undefined takes the banner away. */
 export const withBanner = (layout: HomeLayout, banner: HomeBanner | undefined): HomeLayout => {
   const next: HomeLayout = { ...layout };
   delete next.banner;
