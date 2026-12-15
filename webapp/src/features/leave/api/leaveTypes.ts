@@ -207,7 +207,7 @@ export interface Handover {
 
 // GET /leaves/handover-availability response.
 export interface HandoverAvailability {
-  /** Emails of the people taking over who have approved or pending leave in the range. */
+  /** Emails of the people taking over who have approved leave, other than sabbatical, in the range. */
   onLeave: string[];
 }
 
