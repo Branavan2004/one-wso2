@@ -190,6 +190,7 @@ import IsacLeadDetailPage from "@features/marketing-ops/isac/leads/LeadDetailPag
 import IsacAdvancedSearchPage from "@features/marketing-ops/isac/search/AdvancedSearchPage";
 import IsacDataManagementPage from "@features/marketing-ops/isac/admin/DataManagementPage";
 import IsacActivityLogPage from "@features/marketing-ops/isac/admin/ActivityLogPage";
+import IsacIndustryMappingPage from "@features/marketing-ops/isac/admin/IndustryMappingPage";
 import {
   CrmUploadPipelinesPage,
   CrmUploadRecordsPage,
@@ -1176,6 +1177,7 @@ export default function App() {
             <Route path="events-notifications" element={<EventsNotificationsPage />} />
             {isPreviewEnabled("isac") && <Route path="isac-data" element={<IsacDataManagementPage />} />}
             {isPreviewEnabled("isac") && <Route path="isac-activity" element={<IsacActivityLogPage />} />}
+            {isPreviewEnabled("isac") && <Route path="isac-industry-mapping" element={<IsacIndustryMappingPage />} />}
           </Route>
           {/* Events → Lead Import. */}
           <Route path="marketing-ops/events/lead-import" element={<EventsLeadImportPage />} />
