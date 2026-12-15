@@ -100,10 +100,10 @@ export function HeroFrame({ label, image, objectPosition, minHeight, eyebrow, ti
 }
 
 /** The hero of the other Flight Deck pages: a flight picture (or an address), a small label, the page title and, if there is one, a line under it. */
-export function PageHero({ eyebrow = "Flight Deck", title, scene, image, children }: { eyebrow?: string; title: ReactNode; scene: Scene; image?: string; children?: ReactNode }) {
+export function PageHero({ eyebrow = "Flight Deck", title, scene, image, label, children }: { eyebrow?: string; title: ReactNode; scene: Scene; image?: string; /** The name screen readers give the hero; the title when that is plain text, else the eyebrow. */ label?: string; children?: ReactNode }) {
   return (
     <HeroFrame
-      label={typeof title === "string" ? title : eyebrow}
+      label={label ?? (typeof title === "string" ? title : eyebrow)}
       image=""
       objectPosition="center"
       minHeight={380}
