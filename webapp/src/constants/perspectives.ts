@@ -890,7 +890,7 @@ const SALES_FLIGHT_DECK_WITH_ADMIN: PerspectiveSection = {
   ],
 };
 
-// Sales Pitstop's Library, as it was before Flight Deck: AI Wingman alone in a group. Shown while the `flightDeck` flag is off.
+// Sales Pitstop's Library, as it was before Flight Deck: AI Wingman in a group, with a row for the Sales Pitstop app when its address is set. Shown while the `flightDeck` flag is off.
 const SALES_PITSTOP_SECTION: PerspectiveSection = {
   id: "sales-pitstop",
   label: "Sales Pitstop",
