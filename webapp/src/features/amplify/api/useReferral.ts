@@ -21,6 +21,7 @@ import { foldIdentityError } from "@hooks/useAsgardeoSub";
 import { amplifyServiceUrls } from "@config/apiConfig";
 import { amplifyRetry } from "../util/amplifyError";
 import { isAmplifyPhase3Enabled } from "../util/phase3";
+import { COLLEAGUE_SEARCH_MAX_LENGTH, COLLEAGUE_SEARCH_MIN_LENGTH } from "../util/referral";
 import type { ReferralAnswer, ReferralChannel, ReferralColleague } from "./amplifyTypes";
 import { amplifyKey, useAmplifyQueryBasis } from "./useAmplifyData";
 
@@ -58,17 +59,20 @@ export function useSaveReferral() {
     onSuccess: (saved) => {
       if (saved) qc.setQueryData(amplifyKey(REFERRAL, sub), saved);
     },
-    onError: () => qc.invalidateQueries({ queryKey: amplifyKey(REFERRAL, sub) }),
+    // Start the refetch without returning it, so the caller's onError (a failed skip closing) doesn't wait for it.
+    onError: () => {
+      void qc.invalidateQueries({ queryKey: amplifyKey(REFERRAL, sub) });
+    },
   });
 }
 
-/** Colleagues whose name contains `query` (GET /referral/colleagues?q=); off under 2 characters. */
+/** Colleagues whose name contains `query` (GET /referral/colleagues?q=); off outside 2 to 50 characters. */
 export function useReferralColleagues(query: string) {
   const { getAccessToken, subState, retryIdentity, userSub, ready } = useAmplifyQueryBasis();
   const q = query.trim();
   const result = useQuery<ReferralColleague[]>({
     queryKey: amplifyKey("referral-colleagues", userSub, q),
-    enabled: ready && q.length >= 2 && q.length <= 50,
+    enabled: ready && q.length >= COLLEAGUE_SEARCH_MIN_LENGTH && q.length <= COLLEAGUE_SEARCH_MAX_LENGTH,
     queryFn: async () => {
       const url = `${amplifyServiceUrls.referralColleagues}?q=${encodeURIComponent(q)}`;
       const body = await authedGet<{ items: ReferralColleague[] }>(url, await getAccessToken());

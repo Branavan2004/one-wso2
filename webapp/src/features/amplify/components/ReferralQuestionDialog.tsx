@@ -35,19 +35,22 @@ import { dialogPaperSx } from "@components/confirmation-dialog/dialogPaperSx";
 import { useNotifications } from "@context/notifications/NotificationsContext";
 import type { ReferralChannel, ReferralColleague } from "../api/amplifyTypes";
 import { useReferralColleagues, useSaveReferral, type ReferralBody } from "../api/useReferral";
-import { OTHER_MAX_LENGTH, referralBody } from "../util/referral";
+import { useDebouncedValue } from "@hooks/useDebouncedValue";
+import {
+  COLLEAGUE_SEARCH_MAX_LENGTH,
+  COLLEAGUE_SEARCH_MIN_LENGTH,
+  OTHER_MAX_LENGTH,
+  REFERRAL_LABELS,
+  REFERRAL_ORDER,
+  referralBody,
+} from "../util/referral";
+
+/** How long the colleague search waits for typing to pause, like the PO people search. */
+export const COLLEAGUE_SEARCH_DEBOUNCE_MS = 300;
 import { describeAmplifyError } from "../util/amplifyError";
 import { amplifyRadiusSx } from "../util/radius";
 import { ClosableDialogTitle } from "./ShareDialog";
 
-/** The answers, in the order the question lists them. Skip is the dialog's button, not an option. */
-const REFERRAL_OPTIONS: { channel: Exclude<ReferralChannel, "SKIPPED">; label: string }[] = [
-  { channel: "COLLEAGUE", label: "A colleague" },
-  { channel: "NOVERA", label: "Novera notification" },
-  { channel: "GOOGLE_CHAT", label: "Google Chat announcement" },
-  { channel: "MANAGER", label: "My manager or team lead" },
-  { channel: "OTHER", label: "Other" },
-];
 
 /**
  * "How did you hear about Amplify?" (#2576), opened once after an Amplify for someone who hasn't answered. Skip is
@@ -69,7 +72,9 @@ export default function ReferralQuestionDialog({
   const [colleague, setColleague] = useState<ReferralColleague | null>(null);
   const [search, setSearch] = useState("");
   const [otherText, setOtherText] = useState("");
-  const colleagues = useReferralColleagues(channel === "COLLEAGUE" ? search : "");
+  const debounced = useDebouncedValue(search, COLLEAGUE_SEARCH_DEBOUNCE_MS);
+  const colleagues = useReferralColleagues(channel === "COLLEAGUE" ? debounced : "");
+  const tooShort = search.trim().length < COLLEAGUE_SEARCH_MIN_LENGTH;
   const busy = save.isPending;
   const body = referralBody(channel, colleague, otherText);
 
@@ -110,27 +115,33 @@ export default function ReferralQuestionDialog({
               onChange={(e) => setChannel(e.target.value as ReferralChannel)}
               aria-labelledby="amplify-referral-title"
             >
-              {REFERRAL_OPTIONS.map((o) => (
-                <FormControlLabel key={o.channel} value={o.channel} control={<Radio />} label={o.label} />
+              {REFERRAL_ORDER.map((c) => (
+                <FormControlLabel key={c} value={c} control={<Radio />} label={REFERRAL_LABELS[c]} />
               ))}
             </RadioGroup>
           </FormControl>
 
           {channel === "COLLEAGUE" && (
             <Autocomplete<ReferralColleague>
-              options={colleagues.data ?? []}
+              options={tooShort ? [] : (colleagues.data ?? [])}
               value={colleague}
               onChange={(_, v) => setColleague(v)}
               inputValue={search}
-              onInputChange={(_, v) => setSearch(v)}
+              onInputChange={(_, v) => setSearch(v.slice(0, COLLEAGUE_SEARCH_MAX_LENGTH))}
               getOptionLabel={(c) => c.displayName}
               isOptionEqualToValue={(a, b) => a.employeeId === b.employeeId}
               filterOptions={(x) => x}
-              loading={colleagues.isFetching}
-              noOptionsText={search.trim().length < 2 ? "Type at least 2 letters of their name" : "No colleague found"}
+              loading={!tooShort && colleagues.isFetching}
+              noOptionsText={
+                tooShort
+                  ? `Type at least ${COLLEAGUE_SEARCH_MIN_LENGTH} letters of their name`
+                  : colleagues.isError
+                    ? "Couldn't search. Try again."
+                    : "No colleague found"
+              }
               disabled={busy}
-              renderOption={(props, c) => (
-                <li {...props} key={c.employeeId}>
+              renderOption={({ key, ...props }, c) => (
+                <li key={key} {...props}>
                   <Box>
                     <Box>{c.displayName}</Box>
                     {c.team && (
@@ -158,7 +169,7 @@ export default function ReferralQuestionDialog({
           <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, color: "text.secondary" }}>
             <LockIcon size={14} style={{ marginTop: 3, flexShrink: 0 }} aria-hidden="true" />
             <Typography variant="caption">
-              Only the Amplify team and leadership see who you named.
+              Only people with access to Amplify dashboards see who you named.
             </Typography>
           </Box>
         </Box>

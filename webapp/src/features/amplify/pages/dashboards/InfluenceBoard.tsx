@@ -20,19 +20,12 @@ import { useDashboardInfluence } from "../../api/useAmplifyDashboards";
 import AmplifyShell from "../../components/AmplifyShell";
 import { Bar, Block, BoardState, Empty, StatCard } from "../../components/DashboardParts";
 import { num, percentOf, updatedStamp } from "../../util/dashboardFormat";
+import { REFERRAL_LABELS } from "../../util/referral";
 
-/** How each answer reads on the board. */
-const CHANNEL_LABELS: Record<DashboardInfluence["channels"][number]["channel"], string> = {
-  COLLEAGUE: "A colleague",
-  NOVERA: "Novera notification",
-  GOOGLE_CHAT: "Google Chat announcement",
-  MANAGER: "Manager or team lead",
-  OTHER: "Other",
-};
 
 /**
- * Influence (#2576): how people heard about Amplify in the last 30 days and the colleagues named most. Answers come
- * from the one-time question after an Amplify; skips are counted apart. Names are for dashboard users only.
+ * The Influence board for `data.days` days: new users, answers and skips, people who named a colleague, each
+ * channel's share of the answers, and the colleagues named most with their colleagues' shares.
  */
 export function InfluenceBoard({ data }: { data: DashboardInfluence }) {
   const asked = data.answered + data.skipped;
@@ -58,10 +51,10 @@ export function InfluenceBoard({ data }: { data: DashboardInfluence }) {
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1.75 }}>
               {data.channels.map((c) => (
                 <Box component="li" key={c.channel} sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-                  <Box sx={{ flex: "0 0 190px" }}>{CHANNEL_LABELS[c.channel]}</Box>
+                  <Box sx={{ flex: "0 0 190px" }}>{REFERRAL_LABELS[c.channel]}</Box>
                   <Bar
                     fraction={data.answered > 0 ? c.count / data.answered : 0}
-                    label={`${CHANNEL_LABELS[c.channel]}: ${c.count} of ${data.answered}`}
+                    label={`${REFERRAL_LABELS[c.channel]}: ${c.count} of ${data.answered}`}
                     color="#FF7300"
                   />
                   <Box sx={{ flex: "0 0 72px", textAlign: "right" }}>
@@ -113,6 +106,7 @@ export function InfluenceBoard({ data }: { data: DashboardInfluence }) {
   );
 }
 
+/** The Influence page: loads GET /dashboards/influence and shows the board, or its loading and error states. */
 export default function InfluencePage() {
   const q = useDashboardInfluence();
   return (

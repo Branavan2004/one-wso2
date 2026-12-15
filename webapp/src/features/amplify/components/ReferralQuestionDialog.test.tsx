@@ -14,16 +14,23 @@
 // specific language governing permissions and limitations
 // under the License.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 const mutate = vi.hoisted(() => vi.fn());
+const search = vi.hoisted(() => ({ isError: false, asked: [] as string[] }));
+// No debounce in these tests (the hook has its own); the search is recorded so a test can see what was asked.
+vi.mock("@hooks/useDebouncedValue", () => ({ useDebouncedValue: <T,>(v: T) => v }));
 const showError = vi.hoisted(() => vi.fn());
 vi.mock("../api/useReferral", () => ({
   useSaveReferral: () => ({ mutate, isPending: false }),
-  useReferralColleagues: (q: string) => ({
-    data: q.trim().length >= 2 ? [{ employeeId: "e-jordan", displayName: "Jordan Lee", team: "Marketing" }] : [],
-    isFetching: false,
-  }),
+  useReferralColleagues: (q: string) => {
+    if (q) search.asked.push(q);
+    return {
+      data: search.isError || q.trim().length < 2 ? undefined : [{ employeeId: "e-jordan", displayName: "Jordan Lee", team: "Marketing" }],
+      isFetching: false,
+      isError: search.isError,
+    };
+  },
 }));
 vi.mock("@context/notifications/NotificationsContext", () => ({
   useNotifications: () => ({ showError, showSuccess: vi.fn() }),
@@ -52,7 +59,10 @@ describe("ReferralQuestionDialog", () => {
   beforeEach(() => {
     mutate.mockReset();
     showError.mockReset();
+    search.isError = false;
+    search.asked = [];
   });
+  const succeed = () => mutate.mockImplementation((_b, opts: { onSuccess: () => void }) => opts.onSuccess());
   const open = (onClose = vi.fn()) =>
     render(<ReferralQuestionDialog open onClose={onClose} queuedMessage="Queued for LinkedIn." />);
 
@@ -61,7 +71,7 @@ describe("ReferralQuestionDialog", () => {
     expect(screen.getByText("Queued for LinkedIn.")).toBeTruthy();
     for (const label of ["A colleague", "Novera notification", "Google Chat announcement", "My manager or team lead", "Other"])
       expect(screen.getByRole("radio", { name: label })).toBeTruthy();
-    expect(screen.getByText(/Only the Amplify team and leadership see who you named/)).toBeTruthy();
+    expect(screen.getByText(/Only people with access to Amplify dashboards see who you named/)).toBeTruthy();
   });
 
   it("keeps Submit off until there is an answer", () => {
@@ -99,5 +109,56 @@ describe("ReferralQuestionDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(onClose).not.toHaveBeenCalled();
     expect(showError).toHaveBeenCalled();
+  });
+
+  it("sends the colleague picked in Who was it?, then closes", async () => {
+    succeed();
+    const onClose = vi.fn();
+    open(onClose);
+    fireEvent.click(screen.getByRole("radio", { name: "A colleague" }));
+    const input = screen.getByLabelText("Who was it?");
+    fireEvent.change(input, { target: { value: "Jor" } });
+    await act(async () => {});
+    fireEvent.click(await screen.findByRole("option", { name: /Jordan Lee/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(mutate.mock.calls[0][0]).toEqual({ channel: "COLLEAGUE", referrerId: "e-jordan" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("says the search failed, not that nobody was found", async () => {
+    search.isError = true;
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: "A colleague" }));
+    fireEvent.change(screen.getByLabelText("Who was it?"), { target: { value: "Jor" } });
+    expect(await screen.findByText("Couldn't search. Try again.")).toBeTruthy();
+  });
+
+  it("keeps the search to 50 characters", () => {
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: "A colleague" }));
+    const input = screen.getByRole("combobox", { name: "Who was it?" }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "x".repeat(60) } });
+    expect(input.value).toHaveLength(50);
+    expect(search.asked.every((q) => q.length <= 50)).toBe(true);
+  });
+
+  it("sends Other's text", () => {
+    succeed();
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: "Other" }));
+    fireEvent.change(screen.getByLabelText(/Tell us more/), { target: { value: " town hall " } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(mutate.mock.calls[0][0]).toEqual({ channel: "OTHER", otherText: "town hall" });
+  });
+
+  it("records a skip and closes, from Skip, the close button and Escape", () => {
+    succeed();
+    const onClose = vi.fn();
+    open(onClose);
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(mutate.mock.calls.map((c) => c[0])).toEqual([{ channel: "SKIPPED" }, { channel: "SKIPPED" }, { channel: "SKIPPED" }]);
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 });

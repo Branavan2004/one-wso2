@@ -56,12 +56,6 @@ describe("Amplify Dashboarding menu", () => {
     ]);
   });
 
-  it("leaves Influence out with the amplifyPhase3 flag off", async () => {
-    const m = await load({ phase3: false });
-    const group = m.PERSPECTIVES.find((p) => p.key === "amplify")?.sections?.find((s) => s.label === "Dashboarding");
-    expect(group?.children?.map((c) => c.label)).not.toContain("Influence");
-  });
-
   it("claims every board id so the role gate answers for them", async () => {
     const m = await load();
     const group = m.PERSPECTIVES.find(
@@ -118,5 +112,8 @@ describe("Amplify rail with the amplifyPhase3 preview flag off", () => {
       "Past Leaderboards",
       "Dashboarding",
     ]);
+    // Influence (#2576) is phase 2-4 too.
+    const group = amplify?.sections?.find((s) => s.label === "Dashboarding");
+    expect(group?.children?.map((c) => c.label)).not.toContain("Influence");
   });
 });

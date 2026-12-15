@@ -19,6 +19,22 @@ import type { ReferralBody } from "../api/useReferral";
 
 export const OTHER_MAX_LENGTH = 200;
 
+/** The colleague search runs from 2 to 50 characters (GET /referral/colleagues). */
+export const COLLEAGUE_SEARCH_MIN_LENGTH = 2;
+export const COLLEAGUE_SEARCH_MAX_LENGTH = 50;
+
+/** How each answer reads, in the question and on the Influence board. */
+export const REFERRAL_LABELS: Record<Exclude<ReferralChannel, "SKIPPED">, string> = {
+  COLLEAGUE: "A colleague",
+  NOVERA: "Novera notification",
+  GOOGLE_CHAT: "Google Chat announcement",
+  MANAGER: "My manager or team lead",
+  OTHER: "Other",
+};
+
+/** The answers, in the order the question lists them. Skip is the dialog's button, not an option. */
+export const REFERRAL_ORDER: Exclude<ReferralChannel, "SKIPPED">[] = ["COLLEAGUE", "NOVERA", "GOOGLE_CHAT", "MANAGER", "OTHER"];
+
 /** The body Submit sends, or null while the answer is incomplete (no option, or A colleague with nobody picked). */
 export function referralBody(
   channel: ReferralChannel | null,
