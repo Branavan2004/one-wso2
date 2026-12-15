@@ -304,6 +304,8 @@ describe("isBannerAddress", () => {
     "https://example.com:0",
     "https://-example.com",
     "https://example.com/\u202Eevil",
+    "https://999.999.999.999/news",
+    "HTTPS://example.com/news",
     `https://example.com/${"a".repeat(500)}`,
   ])("refuses %s", (url) => expect(isBannerAddress(url)).toBe(false));
 

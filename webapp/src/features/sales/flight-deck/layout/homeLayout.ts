@@ -89,11 +89,17 @@ export const BANNER_URL_MAX = 500;
 /** Control characters and the ones that flip the reading direction: never kept in a banner. */
 export const HIDDEN_CHARACTERS = /[\p{Cc}\p{Bidi_Control}]/u;
 
-/** A web address a banner may open: https, a plain host (no user name), a usable port, no spaces or markup. The backend checks the same. */
+/** A web address a banner may open: https, a plain host (no user name), a usable port, no spaces or markup, and one a browser can read. The backend checks the same, bar that last part. */
 export function isBannerAddress(url: unknown): url is string {
   if (typeof url !== "string" || url.length > BANNER_URL_MAX || HIDDEN_CHARACTERS.test(url) || !/^https:\/\/[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][^\s<>"'\\]*)?$/.test(url)) return false;
   const port = /^https:\/\/[^/?#:]+:([0-9]{1,5})/.exec(url)?.[1];
-  return port === undefined || (Number(port) >= 1 && Number(port) <= 65535);
+  if (port !== undefined && (Number(port) < 1 || Number(port) > 65535)) return false;
+  try {
+    new URL(url);
+    return true;
+  } catch {
+    return false; // such as https://999.999.999.999, which the pattern allows but no browser can open
+  }
 }
 
 export const QUICK_EXTRA_MAX = 4;
