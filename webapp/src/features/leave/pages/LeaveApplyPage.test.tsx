@@ -478,9 +478,10 @@ describe("picking someone to notify", () => {
 
   it("can be searched by name, now that names are what is on screen", async () => {
     const { user, field } = await openPicker();
-    await user.type(field, "Marked");
+    // Pasted in one go: typed letter by letter, "M" alone would match here@example.com.
+    await user.click(field);
+    await user.paste("Marked");
     expect(await screen.findByText("Marked Leaver")).toBeInTheDocument();
-    // "M" alone matches here@example.com, so wait for the list to catch up.
     await waitFor(() => expect(screen.queryByText("Still Here")).toBeNull());
   });
 
