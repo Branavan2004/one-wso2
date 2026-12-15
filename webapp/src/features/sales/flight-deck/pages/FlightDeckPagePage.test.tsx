@@ -262,6 +262,24 @@ describe("a Flight Deck page", () => {
     expect(screen.queryByText("Old version")).not.toBeInTheDocument();
   });
 
+  it("keeps the pages under it in their own list, apart from the page's links", () => {
+    mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external" })] }));
+    renderPage();
+    const list = screen.getByRole("list", { name: "Pages in this page" });
+    expect(within(list).getByRole("link", { name: "WSO2 API Platform" })).toBeInTheDocument();
+    expect(within(list).queryByText("Old version")).not.toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: "Price list" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Price list" })).toBeInTheDocument();
+  });
+
+  it("has no list of pages when there are none under it, and still shows the links", () => {
+    mocks.routes = ready([route(3, "/products")]);
+    mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external" })] }));
+    renderPage();
+    expect(screen.queryByRole("list", { name: "Pages in this page" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Price list" })).toBeInTheDocument();
+  });
+
   it("shows links attached to the page as tiles that open in a new tab, only when they are https", async () => {
     const user = userEvent.setup();
     mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external" }), content(51, { description: "Unsafe", contentLink: "javascript:alert(1)" })] }));
@@ -702,7 +720,7 @@ describe("the picture an admin chose for a page and its tiles", () => {
     renderPage();
     await screen.findByRole("heading", { name: "Products" });
     expect(hero().querySelector(`img[src="${IMAGE}"]`)).not.toBeNull();
-    expect(within(screen.getByRole("link", { name: "WSO2 API Platform" })).getByRole("presentation", { hidden: true }, ).getAttribute("src")).toBe(IMAGE);
+    expect(screen.getByRole("link", { name: "WSO2 API Platform" }).querySelector("img")).toBeNull();
   });
 
   it("shows a chosen flight picture in the hero and in a page tile, never as an address", async () => {
@@ -711,7 +729,6 @@ describe("the picture an admin chose for a page and its tiles", () => {
     const { container } = renderPage();
     await screen.findByRole("heading", { name: "Products" });
     expect(within(hero()).getByTestId("scene")).toHaveAttribute("data-scene", "radar");
-    expect(within(screen.getByRole("link", { name: "WSO2 API Platform" })).getByTestId("scene")).toHaveAttribute("data-scene", "radar");
     expect(container.querySelector('img[src^="scene:"]')).toBeNull();
   });
 
@@ -725,11 +742,11 @@ describe("the picture an admin chose for a page and its tiles", () => {
     expect(within(hero()).getByTestId("scene")).toBeInTheDocument();
   });
 
-  it("shows a chosen picture on a link tile", async () => {
+  it("shows a link as a plain tile, without a picture", async () => {
     mocks.details = ready(details({ routeContents: [content(50, { description: "Price list", contentType: "external", thumbnail: IMAGE })] }));
     renderPage();
     await screen.findByRole("heading", { name: "Products" });
-    expect(screen.getByRole("button", { name: "Price list" }).querySelector(`img[src="${IMAGE}"]`)).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Price list" }).querySelector("img")).toBeNull();
   });
 
   it("picks a flight picture itself when none was chosen, and never leaves a place without one", async () => {
@@ -739,7 +756,5 @@ describe("the picture an admin chose for a page and its tiles", () => {
     await screen.findByRole("heading", { name: "Products" });
     expect(hero().querySelector("img")).toBeNull();
     expect(within(hero()).getByTestId("scene")).toBeInTheDocument();
-    expect(within(screen.getByRole("link", { name: "WSO2 API Platform" })).getByTestId("scene")).toBeInTheDocument();
-    expect(within(screen.getByRole("button", { name: "Price list" })).getByTestId("scene")).toBeInTheDocument();
   });
 });

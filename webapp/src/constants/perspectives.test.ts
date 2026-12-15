@@ -193,17 +193,17 @@ describe("CadO2's rail entries", () => {
   });
 });
 
-describe("the Ask Sales rail entry", () => {
+describe("the AI Wingman rail entry", () => {
   const salesIdsIn = (perspectives: Perspectives) =>
     (perspectives.findPerspectiveByKey("sales")?.sections ?? []).map((section) => section.id);
 
-  it("is an Ask Sales row in a Sales Pitstop group, after Echo, with no preview flags set", async () => {
+  it("is an AI Wingman row in a Sales Pitstop group, after Echo, with no preview flags set", async () => {
     const perspectives = await load({});
     const group = perspectives.findPerspectiveByKey("sales")?.sections?.find((s) => s.id === "sales-pitstop");
     expect(group?.label).toBe("Sales Pitstop");
     expect(group?.alwaysGroup).toBe(true);
     expect(group?.children?.map((c) => [c.id, c.label, c.path])).toEqual([
-      ["sales-library", "Ask Sales", "/sales/library"],
+      ["sales-library", "AI Wingman", "/sales/library"],
     ]);
     expect(salesIdsIn(perspectives)).toEqual(["sales-deals", "sales-echo", "sales-pitstop"]);
   });
@@ -238,7 +238,7 @@ describe("Flight Deck in the Sales rail, behind its flag", () => {
   const salesIdsIn = (perspectives: Perspectives) =>
     (perspectives.findPerspectiveByKey("sales")?.sections ?? []).map((section) => section.id);
 
-  it("replaces the Sales Pitstop group with a Flight Deck group of Home, Library and Ask Sales, and an Admin Panel group after it", async () => {
+  it("replaces the Sales Pitstop group with a Flight Deck group of Home, Library and AI Wingman, and an Admin Panel group after it", async () => {
     const perspectives = await load({ flightDeck: true });
     expect(salesIdsIn(perspectives)).toEqual(["sales-deals", "sales-echo", "sales-flight-deck", "sales-admin-panel"]);
     const sections = perspectives.findPerspectiveByKey("sales")?.sections ?? [];
@@ -248,7 +248,7 @@ describe("Flight Deck in the Sales rail, behind its flag", () => {
     expect(group?.children?.map((c) => [c.id, c.label, c.path])).toEqual([
       ["sales-flight-deck-home", "Home", "/sales/flight-deck"],
       ["sales-flight-deck-library", "Library", "/sales/flight-deck/library"],
-      ["sales-library", "Ask Sales", "/sales/flight-deck/search"],
+      ["sales-library", "AI Wingman", "/sales/flight-deck/search"],
     ]);
     const admin = sections.find((s) => s.id === "sales-admin-panel");
     expect(admin?.label).toBe("Admin Panel");
@@ -333,14 +333,14 @@ describe("The Sales rail across the `flightDeck` and `salesDashboard` flags", ()
     ]);
   });
 
-  it("puts Home, Library, Ask Sales, Insights and Admin in Flight Deck, with no Admin Panel group", async () => {
+  it("puts Home, Library, AI Wingman, Insights and Admin in Flight Deck, with no Admin Panel group", async () => {
     const sections = sectionsOf(await load({ flightDeck: true, salesDashboard: true }));
     expect(sections.find((s) => s.id === "sales-admin-panel")).toBeUndefined();
     const group = sections.find((s) => s.id === "sales-flight-deck");
     expect(group?.children?.map((c) => [c.id, c.label, c.path])).toEqual([
       ["sales-flight-deck-home", "Home", "/sales/flight-deck"],
       ["sales-flight-deck-library", "Library", "/sales/flight-deck/library"],
-      ["sales-library", "Ask Sales", "/sales/flight-deck/search"],
+      ["sales-library", "AI Wingman", "/sales/flight-deck/search"],
       ["sales-admin-panel-insights", "Insights", "/sales/admin-panel/insights"],
       ["sales-admin-panel-admin", "Admin", "/sales/admin-panel"],
     ]);

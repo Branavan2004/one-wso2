@@ -83,8 +83,8 @@ export default function LibraryStart({ onSearch }: LibraryStartProps): JSX.Eleme
 
   return (
     <Box ref={page}>
-      <PageHero title="Ask Sales" scene="hud">
-        <Typography sx={{ maxWidth: 560, color: "rgba(226,232,240,.82)" }}>{`Ask a question in plain language. Ask Sales finds the exact page, slide, sheet or video moment in ${SMART_SEARCH_SOURCE_NAME} content that answers it.`}</Typography>
+      <PageHero eyebrow="" label="AI Wingman on standby" title={<>AI Wingman{" "}<br />on standby</>} scene="hud">
+        <Typography sx={{ maxWidth: 560, color: "rgba(226,232,240,.82)" }}>{`Ask a question in plain language. AI Wingman finds the exact page, slide, sheet or video moment in ${SMART_SEARCH_SOURCE_NAME} content that answers it.`}</Typography>
       </PageHero>
       <Box>
         <SearchBox
